@@ -1017,6 +1017,11 @@
                   💾
                 </button>
 
+                <!-- Sub-btn G: Suara Notifikasi — pilih suara pengingat & centang -->
+                <button class="desk-config-floating-btn desk-submenu-btn" @click="showNotifSoundModal = true; showSettingsGroup = false" title="Suara Notifikasi — pilih nada pengingat & centang">
+                  🔔
+                </button>
+
               </div>
             </transition>
 
@@ -1372,6 +1377,11 @@
         @close="showPageGuideModal = false"
         @go="(k) => { showPageGuideModal = false; navigateTo(k); }">
       </page-guide>
+
+      <notif-sound-settings
+        :show="showNotifSoundModal"
+        @close="showNotifSoundModal = false">
+      </notif-sound-settings>
 
       <wish-list-2026
         :show="showWishListModal"

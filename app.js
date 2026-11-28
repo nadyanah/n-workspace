@@ -24,6 +24,7 @@ const App = {
     const showWishListModal = ref(false);
     const showDailyStokModal = ref(false);
     const showPageGuideModal = ref(false);
+    const showNotifSoundModal = ref(false);
 
     // --- TAB BAR STATE (mirip Chrome) ---
     // Lucide SVG path strings — dirender via v-html di tab favicon
@@ -689,6 +690,7 @@ const App = {
       showWishListModal,
       showDailyStokModal,
       showPageGuideModal,
+      showNotifSoundModal,
       showSettingsGroup,
       // Tab bar
       openTabs,
@@ -1292,6 +1294,7 @@ app.component('quran-reader', QuranReader);
 app.component('wish-list-2026', WishList2026);
 app.component('daily-stok', DailyStok);
 app.component('page-guide', PageGuide);
+app.component('notif-sound-settings', NotifSoundSettings);
 app.component('push-notif-toggle', PushNotifToggle);
 app.component('daily-question-float', DailyQuestionFloat);
 app.component('daily-question-float-circle', DailyQuestionFloatCircle);

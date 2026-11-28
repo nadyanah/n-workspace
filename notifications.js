@@ -21,8 +21,273 @@
 // ============================================================================
 
 // ── Web Audio: generate suara pakai AudioContext (no file needed) ──
+// Pilihan suara bisa diganti user lewat tombol 🔔 di menu ✦ Pengaturan & Tema.
+// Pilihan disimpan di key BARU 'ws_notif_sound_prefs' (tidak menyentuh data lama).
+// Default = suara lama (marimba / ceria), jadi tampilan awal tidak berubah.
+const NotifSoundLib = {
+  PREFS_KEY: 'ws_notif_sound_prefs',
 
-// ── Web Audio: generate suara pakai AudioContext (no file needed) ──
+  // Helper: satu nada dengan envelope attack → decay
+  tone(ctx, dest, o) {
+    const now = o.now, t = o.t || 0;
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(o.freq, now + t);
+    if (o.freqEnd) osc.frequency.exponentialRampToValueAtTime(o.freqEnd, now + t + o.dur);
+    const a = o.attack || 0.012, vol = o.vol == null ? 0.4 : o.vol;
+    g.gain.setValueAtTime(0, now + t);
+    g.gain.linearRampToValueAtTime(vol, now + t + a);
+    g.gain.exponentialRampToValueAtTime(0.001, now + t + o.dur);
+    osc.connect(g); g.connect(dest);
+    osc.start(now + t); osc.stop(now + t + o.dur + 0.05);
+  },
+
+  // ── Suara NOTIFIKASI (pengingat) ──
+  notif: [
+    { id: 'marimba', name: 'Marimba Hangat', emoji: '🎹', desc: 'Suara bawaan', play(c, d, n, L) {
+      [{f:523.25,t:0,dur:.55,v:.55},{f:659.25,t:.18,dur:.55,v:.5},{f:783.99,t:.36,dur:.75,v:.48},{f:1046.5,t:.54,dur:.65,v:.38}].forEach(x => {
+        L.tone(c, d, { now:n, t:x.t, freq:x.f, dur:x.dur, vol:x.v, type:'triangle', attack:.015 });
+        L.tone(c, d, { now:n, t:x.t, freq:x.f*2, dur:x.dur*.6, vol:x.v*.2, type:'sine', attack:.01 });
+      });
+      L.tone(c, d, { now:n, t:.5, freq:2093, dur:.8, vol:.12, type:'sine', attack:.02 });
+    }},
+    { id: 'bell', name: 'Lonceng', emoji: '🔔', desc: 'Dentang jernih', play(c, d, n, L) {
+      [[880,0,1.6,.4],[1760,0,1.1,.16],[2637,0,.8,.08],[880,.55,1.6,.3],[1760,.55,1.1,.12]].forEach(([f,t,dur,v]) =>
+        L.tone(c, d, { now:n, t, freq:f, dur, vol:v, type:'sine', attack:.004 }));
+    }},
+    { id: 'chime', name: 'Chime Kaca', emoji: '🎐', desc: 'Lembut & menenangkan', play(c, d, n, L) {
+      [1318.5,1568,1976,2349.3].forEach((f,i) => {
+        L.tone(c, d, { now:n, t:i*.14, freq:f, dur:1.2, vol:.28, type:'sine', attack:.005 });
+        L.tone(c, d, { now:n, t:i*.14, freq:f*2.01, dur:.5, vol:.07, type:'sine', attack:.005 });
+      });
+    }},
+    { id: 'xylophone', name: 'Xilofon', emoji: '🥁', desc: 'Ceria & renyah', play(c, d, n, L) {
+      [523.25,659.25,783.99,1046.5,783.99,1046.5].forEach((f,i) =>
+        L.tone(c, d, { now:n, t:i*.11, freq:f, dur:.35, vol:.45, type:'triangle', attack:.004 }));
+    }},
+    { id: 'harp', name: 'Harpa', emoji: '🎼', desc: 'Arpeggio mengalun', play(c, d, n, L) {
+      [392,493.9,587.3,784,987.8,1174.7].forEach((f,i) => {
+        L.tone(c, d, { now:n, t:i*.09, freq:f, dur:1.0, vol:.3, type:'triangle', attack:.006 });
+        L.tone(c, d, { now:n, t:i*.09, freq:f*2, dur:.5, vol:.06, type:'sine', attack:.006 });
+      });
+    }},
+    { id: 'ding', name: 'Ding Singkat', emoji: '✨', desc: 'Satu nada bersih', play(c, d, n, L) {
+      L.tone(c, d, { now:n, freq:1318.5, dur:.9, vol:.5, type:'sine', attack:.004 });
+      L.tone(c, d, { now:n, freq:2637, dur:.5, vol:.12, type:'sine', attack:.004 });
+    }},
+    { id: 'dingdong', name: 'Ding Dong', emoji: '🚪', desc: 'Bel pintu', play(c, d, n, L) {
+      L.tone(c, d, { now:n, t:0, freq:739.99, dur:.9, vol:.5, type:'sine', attack:.01 });
+      L.tone(c, d, { now:n, t:.45, freq:587.33, dur:1.3, vol:.5, type:'sine', attack:.01 });
+    }},
+    { id: 'drop', name: 'Tetes Air', emoji: '💧', desc: 'Pop lembut', play(c, d, n, L) {
+      L.tone(c, d, { now:n, t:0, freq:900, freqEnd:420, dur:.22, vol:.5, type:'sine', attack:.005 });
+      L.tone(c, d, { now:n, t:.25, freq:1200, freqEnd:560, dur:.25, vol:.4, type:'sine', attack:.005 });
+    }},
+    { id: 'retro', name: 'Retro 8-bit', emoji: '👾', desc: 'Gaya game lawas', play(c, d, n, L) {
+      [523.25,659.25,783.99,1046.5,1318.5].forEach((f,i) =>
+        L.tone(c, d, { now:n, t:i*.08, freq:f, dur:.12, vol:.22, type:'square', attack:.003 }));
+    }},
+    { id: 'digital', name: 'Beep Digital', emoji: '📟', desc: 'Dua beep tegas', play(c, d, n, L) {
+      [0,.22].forEach(t => L.tone(c, d, { now:n, t, freq:1000, dur:.14, vol:.3, type:'square', attack:.003 }));
+    }},
+    { id: 'magic', name: 'Bintang Ajaib', emoji: '🪄', desc: 'Sparkle naik', play(c, d, n, L) {
+      [1046.5,1318.5,1568,2093,2637,3136].forEach((f,i) => {
+        L.tone(c, d, { now:n, t:i*.07, freq:f, dur:.7, vol:.2, type:'sine', attack:.004 });
+      });
+    }},
+    { id: 'melody', name: 'Melodi Pagi', emoji: '🌅', desc: 'Nada riang 5 langkah', play(c, d, n, L) {
+      [[659.25,0],[783.99,.16],[880,.32],[783.99,.5],[1046.5,.68]].forEach(([f,t]) =>
+        L.tone(c, d, { now:n, t, freq:f, dur:.5, vol:.38, type:'triangle', attack:.01 }));
+    }},
+    { id: 'gentle', name: 'Alarm Lembut', emoji: '🌙', desc: 'Berulang pelan', play(c, d, n, L) {
+      [0,.5,1.0].forEach(t => {
+        L.tone(c, d, { now:n, t, freq:660, dur:.4, vol:.3, type:'sine', attack:.05 });
+        L.tone(c, d, { now:n, t:t+.18, freq:880, dur:.4, vol:.26, type:'sine', attack:.05 });
+      });
+    }},
+    { id: 'pluck', name: 'Petikan Gitar', emoji: '🎸', desc: 'Dawai akustik', play(c, d, n, L) {
+      [329.6,440,554.4,659.25].forEach((f,i) => {
+        L.tone(c, d, { now:n, t:i*.1, freq:f, dur:.9, vol:.34, type:'sawtooth', attack:.003 });
+      });
+    }},
+    { id: 'kalimba', name: 'Kalimba', emoji: '🪕', desc: 'Dentingan jari yang manis', play(c, d, n, L) {
+      [[523.25,0],[659.25,.13],[783.99,.26],[659.25,.45],[880,.6]].forEach(([f,t]) => {
+        L.tone(c, d, { now:n, t, freq:f, dur:.7, vol:.38, type:'sine', attack:.004 });
+        L.tone(c, d, { now:n, t, freq:f*4, dur:.08, vol:.1, type:'sine', attack:.002 });
+      });
+    }},
+    { id: 'piano', name: 'Piano Lembut', emoji: '🎹', desc: 'Akor naik yang tenang', play(c, d, n, L) {
+      [[392,0],[523.25,.12],[659.25,.24],[783.99,.36]].forEach(([f,t]) => {
+        L.tone(c, d, { now:n, t, freq:f, dur:1.1, vol:.3, type:'triangle', attack:.008 });
+        L.tone(c, d, { now:n, t, freq:f*2, dur:.6, vol:.09, type:'sine', attack:.008 });
+      });
+    }},
+    { id: 'flute', name: 'Seruling', emoji: '🪈', desc: 'Tiupan lembut', play(c, d, n, L) {
+      [[784,0,.45],[988,.3,.45],[1175,.6,.7]].forEach(([f,t,dur]) =>
+        L.tone(c, d, { now:n, t, freq:f, dur, vol:.28, type:'sine', attack:.09 }));
+    }},
+    { id: 'birds', name: 'Kicau Burung', emoji: '🐦', desc: 'Cuit-cuit pagi', play(c, d, n, L) {
+      [[2200,3200,0],[2800,3600,.16],[2400,3400,.32],[3000,2200,.55]].forEach(([a,b,t]) =>
+        L.tone(c, d, { now:n, t, freq:a, freqEnd:b, dur:.13, vol:.22, type:'sine', attack:.01 }));
+    }},
+    { id: 'message', name: 'Pesan Masuk', emoji: '💬', desc: 'Dua nada ala chat', play(c, d, n, L) {
+      L.tone(c, d, { now:n, t:0, freq:880, dur:.2, vol:.4, type:'sine', attack:.006 });
+      L.tone(c, d, { now:n, t:.12, freq:1318.5, dur:.5, vol:.4, type:'sine', attack:.006 });
+    }},
+    { id: 'sonar', name: 'Sonar', emoji: '📡', desc: 'Ping gema', play(c, d, n, L) {
+      [0,.5].forEach((t,i) => L.tone(c, d, { now:n, t, freq:1200, dur:1.0-i*.3, vol:.4-i*.18, type:'sine', attack:.005 }));
+    }},
+    { id: 'gong', name: 'Gong', emoji: '🥢', desc: 'Dentum dalam & panjang', play(c, d, n, L) {
+      [[196,2.2,.45],[293.7,1.8,.2],[392,1.4,.14],[587,1.0,.08]].forEach(([f,dur,v]) =>
+        L.tone(c, d, { now:n, freq:f, dur, vol:v, type:'sine', attack:.01 }));
+    }},
+    { id: 'levelup', name: 'Level Up', emoji: '🎮', desc: 'Naik level!', play(c, d, n, L) {
+      [[523.25,0],[659.25,.08],[783.99,.16],[1046.5,.24],[1318.5,.32],[1568,.4]].forEach(([f,t]) =>
+        L.tone(c, d, { now:n, t, freq:f, dur:.18, vol:.2, type:'square', attack:.003 }));
+      L.tone(c, d, { now:n, t:.5, freq:2093, dur:.6, vol:.18, type:'triangle', attack:.01 });
+    }},
+    { id: 'radar', name: 'Radar', emoji: '🛰️', desc: 'Nada menyapu naik', play(c, d, n, L) {
+      L.tone(c, d, { now:n, t:0, freq:500, freqEnd:1800, dur:.45, vol:.3, type:'sine', attack:.03 });
+      L.tone(c, d, { now:n, t:.55, freq:500, freqEnd:1800, dur:.45, vol:.22, type:'sine', attack:.03 });
+    }},
+    { id: 'wood', name: 'Ketukan Kayu', emoji: '🪵', desc: 'Tok-tok-tok', play(c, d, n, L) {
+      [0,.16,.32].forEach((t,i) => L.tone(c, d, { now:n, t, freq:i===2?820:620, freqEnd:i===2?700:520, dur:.09, vol:.5, type:'triangle', attack:.002 }));
+    }},
+    { id: 'off', name: 'Senyap', emoji: '🔇', desc: 'Tanpa suara', play() {} }
+  ],
+
+  // ── Suara CHECKLIST (centang tugas) ──
+  check: [
+    { id: 'cheer', name: 'Ceria', emoji: '🎵', desc: 'Suara bawaan', play(c, d, n, L) {
+      [[523,0,.18,.45],[659,.14,.18,.42],[784,.28,.28,.4]].forEach(([f,t,dur,v]) =>
+        L.tone(c, d, { now:n, t, freq:f, dur, vol:v, type:'triangle' }));
+      L.tone(c, d, { now:n, t:.38, freq:1568, dur:.32, vol:.22, type:'sine', attack:.01 });
+    }},
+    { id: 'pop', name: 'Pop', emoji: '🫧', desc: 'Gelembung kecil', play(c, d, n, L) {
+      L.tone(c, d, { now:n, freq:700, freqEnd:1200, dur:.12, vol:.45, type:'sine', attack:.003 });
+    }},
+    { id: 'tick', name: 'Tik', emoji: '✔️', desc: 'Klik halus', play(c, d, n, L) {
+      L.tone(c, d, { now:n, freq:1800, freqEnd:1200, dur:.06, vol:.4, type:'triangle', attack:.002 });
+    }},
+    { id: 'ding', name: 'Ding', emoji: '✨', desc: 'Satu nada jernih', play(c, d, n, L) {
+      L.tone(c, d, { now:n, freq:1318.5, dur:.5, vol:.42, type:'sine', attack:.004 });
+      L.tone(c, d, { now:n, freq:2637, dur:.25, vol:.1, type:'sine', attack:.004 });
+    }},
+    { id: 'coin', name: 'Koin', emoji: '🪙', desc: 'Dua nada naik cepat', play(c, d, n, L) {
+      L.tone(c, d, { now:n, t:0, freq:987.8, dur:.08, vol:.25, type:'square', attack:.003 });
+      L.tone(c, d, { now:n, t:.08, freq:1318.5, dur:.4, vol:.25, type:'square', attack:.003 });
+    }},
+    { id: 'tada', name: 'Tada!', emoji: '🎉', desc: 'Fanfare mini', play(c, d, n, L) {
+      [[523.25,0],[659.25,.09],[783.99,.18],[1046.5,.3]].forEach(([f,t]) =>
+        L.tone(c, d, { now:n, t, freq:f, dur:t>.2?.5:.2, vol:.4, type:'triangle' }));
+    }},
+    { id: 'harp', name: 'Harpa Kecil', emoji: '🎼', desc: 'Petikan naik', play(c, d, n, L) {
+      [659.25,880,1174.7].forEach((f,i) => L.tone(c, d, { now:n, t:i*.07, freq:f, dur:.5, vol:.3, type:'triangle', attack:.005 }));
+    }},
+    { id: 'kalimba', name: 'Kalimba', emoji: '🪕', desc: 'Dentingan manis', play(c, d, n, L) {
+      [[783.99,0],[1046.5,.09]].forEach(([f,t]) => L.tone(c, d, { now:n, t, freq:f, dur:.4, vol:.34, type:'sine', attack:.004 }));
+    }},
+    { id: 'swoosh', name: 'Swoosh', emoji: '💨', desc: 'Sapuan cepat naik', play(c, d, n, L) {
+      L.tone(c, d, { now:n, freq:400, freqEnd:1600, dur:.2, vol:.3, type:'sine', attack:.05 });
+    }},
+    { id: 'sparkle', name: 'Kilau', emoji: '🌟', desc: 'Percikan bintang', play(c, d, n, L) {
+      [2093,2637,3136].forEach((f,i) => L.tone(c, d, { now:n, t:i*.05, freq:f, dur:.3, vol:.18, type:'sine', attack:.003 }));
+    }},
+    { id: 'bubble', name: 'Gelembung', emoji: '🫧', desc: 'Blup naik', play(c, d, n, L) {
+      L.tone(c, d, { now:n, freq:300, freqEnd:900, dur:.14, vol:.5, type:'sine', attack:.01 });
+    }},
+    { id: 'levelup', name: 'Level Up', emoji: '🎮', desc: 'Naik level mini', play(c, d, n, L) {
+      [523.25,659.25,783.99,1046.5].forEach((f,i) => L.tone(c, d, { now:n, t:i*.06, freq:f, dur:.14, vol:.2, type:'square', attack:.003 }));
+    }},
+    { id: 'wood', name: 'Ketukan Kayu', emoji: '🪵', desc: 'Tok pendek', play(c, d, n, L) {
+      L.tone(c, d, { now:n, freq:700, freqEnd:520, dur:.09, vol:.5, type:'triangle', attack:.002 });
+    }},
+    { id: 'chimeup', name: 'Chime Naik', emoji: '🎐', desc: 'Tiga denting kaca', play(c, d, n, L) {
+      [1318.5,1760,2349.3].forEach((f,i) => L.tone(c, d, { now:n, t:i*.08, freq:f, dur:.45, vol:.24, type:'sine', attack:.004 }));
+    }},
+    { id: 'off', name: 'Senyap', emoji: '🔇', desc: 'Tanpa suara', play() {} }
+  ],
+
+  defaults() { return { notif: 'marimba', check: 'cheer', volume: 1 }; },
+
+  getPrefs() {
+    const d = this.defaults();
+    try {
+      const raw = WorkspaceStorage.getItem(this.PREFS_KEY);
+      if (!raw) return d;
+      const p = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (!p || typeof p !== 'object') return d;
+      const vol = Number(p.volume);
+      return {
+        notif: this.notif.some(s => s.id === p.notif) ? p.notif : d.notif,
+        check: this.check.some(s => s.id === p.check) ? p.check : d.check,
+        volume: isFinite(vol) ? Math.min(1, Math.max(0, vol)) : 1
+      };
+    } catch (e) { return d; }
+  },
+
+  setPrefs(p) {
+    try { WorkspaceStorage.setItem(this.PREFS_KEY, JSON.stringify(p)); } catch (e) { console.error('[NotifSound] gagal simpan pilihan suara', e); }
+  }
+};
+
+// ── Samakan pilihan Pengingat & Centang Tugas ──
+// Suara yang hanya ada di satu daftar otomatis ditambahkan ke daftar lainnya
+// (versi pendek untuk centang). Kalau nanti menambah suara baru di salah satu
+// daftar di atas, blok ini yang menyamakannya — tidak perlu diubah.
+(function syncNotifSoundLists() {
+  const L = NotifSoundLib;
+  const T = (c, d, n, L2, o) => L2.tone(c, d, Object.assign({ now: n }, o));
+  // Versi PENDEK (untuk centang tugas) dari suara yang tadinya hanya ada di Pengingat
+  const shortPlay = {
+    marimba:   (c,d,n,L2) => [[523.25,0],[659.25,.1],[783.99,.2]].forEach(([f,t]) => T(c,d,n,L2,{t,freq:f,dur:.3,vol:.4,type:'triangle',attack:.012})),
+    bell:      (c,d,n,L2) => { T(c,d,n,L2,{freq:880,dur:.9,vol:.35,attack:.004}); T(c,d,n,L2,{freq:1760,dur:.6,vol:.14,attack:.004}); },
+    chime:     (c,d,n,L2) => [1318.5,1976].forEach((f,i) => T(c,d,n,L2,{t:i*.1,freq:f,dur:.6,vol:.26,attack:.005})),
+    xylophone: (c,d,n,L2) => [783.99,1046.5].forEach((f,i) => T(c,d,n,L2,{t:i*.08,freq:f,dur:.25,vol:.42,type:'triangle',attack:.004})),
+    dingdong:  (c,d,n,L2) => { T(c,d,n,L2,{freq:739.99,dur:.35,vol:.42,attack:.01}); T(c,d,n,L2,{t:.2,freq:587.33,dur:.6,vol:.42,attack:.01}); },
+    drop:      (c,d,n,L2) => T(c,d,n,L2,{freq:900,freqEnd:420,dur:.18,vol:.45,attack:.005}),
+    retro:     (c,d,n,L2) => [523.25,783.99,1046.5].forEach((f,i) => T(c,d,n,L2,{t:i*.06,freq:f,dur:.09,vol:.2,type:'square',attack:.003})),
+    digital:   (c,d,n,L2) => T(c,d,n,L2,{freq:1000,dur:.12,vol:.28,type:'square',attack:.003}),
+    magic:     (c,d,n,L2) => [1568,2093,2637].forEach((f,i) => T(c,d,n,L2,{t:i*.06,freq:f,dur:.4,vol:.2,attack:.004})),
+    melody:    (c,d,n,L2) => [[659.25,0],[880,.12],[1046.5,.24]].forEach(([f,t]) => T(c,d,n,L2,{t,freq:f,dur:.3,vol:.36,type:'triangle',attack:.01})),
+    gentle:    (c,d,n,L2) => { T(c,d,n,L2,{freq:660,dur:.3,vol:.28,attack:.04}); T(c,d,n,L2,{t:.14,freq:880,dur:.3,vol:.24,attack:.04}); },
+    pluck:     (c,d,n,L2) => [329.6,440,554.4].forEach((f,i) => T(c,d,n,L2,{t:i*.07,freq:f,dur:.4,vol:.3,type:'sawtooth',attack:.003})),
+    piano:     (c,d,n,L2) => [523.25,659.25,783.99].forEach((f,i) => T(c,d,n,L2,{t:i*.08,freq:f,dur:.6,vol:.28,type:'triangle',attack:.008})),
+    flute:     (c,d,n,L2) => [784,1175].forEach((f,i) => T(c,d,n,L2,{t:i*.2,freq:f,dur:.35,vol:.26,attack:.07})),
+    birds:     (c,d,n,L2) => [[2200,3200,0],[2800,3600,.14]].forEach(([a,b,t]) => T(c,d,n,L2,{t,freq:a,freqEnd:b,dur:.12,vol:.2,attack:.01})),
+    message:   (c,d,n,L2) => { T(c,d,n,L2,{freq:880,dur:.15,vol:.38,attack:.006}); T(c,d,n,L2,{t:.1,freq:1318.5,dur:.35,vol:.38,attack:.006}); },
+    sonar:     (c,d,n,L2) => T(c,d,n,L2,{freq:1200,dur:.7,vol:.38,attack:.005}),
+    gong:      (c,d,n,L2) => { T(c,d,n,L2,{freq:196,dur:1.2,vol:.4,attack:.01}); T(c,d,n,L2,{freq:293.7,dur:.9,vol:.18,attack:.01}); },
+    radar:     (c,d,n,L2) => T(c,d,n,L2,{freq:500,freqEnd:1800,dur:.35,vol:.28,attack:.03})
+  };
+
+  const ownCheck = new Set(L.check.map(x => x.id));
+  const ownNotif = new Set(L.notif.map(x => x.id));
+  const nm = {}; L.notif.forEach(x => { nm[x.id] = x; });
+
+  // 1) Pengingat → Centang (versi pendek)
+  L.notif.forEach(x => {
+    if (x.id === 'off' || ownCheck.has(x.id) || !shortPlay[x.id]) return;
+    L.check.push({ id: x.id, name: x.name, emoji: x.emoji, desc: x.desc, play: shortPlay[x.id] });
+  });
+  // 2) Centang → Pengingat (pakai suara yang sama, sudah cukup panjang untuk notif)
+  L.check.forEach(x => {
+    if (x.id === 'off' || ownNotif.has(x.id)) return;
+    L.notif.push({ id: x.id, name: x.name, emoji: x.emoji, desc: x.desc, play: x.play });
+  });
+
+  // 3) Urutan sama di kedua daftar; suara bawaan masing-masing selalu paling atas
+  const order = L.notif.map(x => x.id).filter(id => id !== 'off').concat('off');
+  const defs = L.defaults();
+  const sortList = (list, def) => list.sort((a, b) => {
+    const ra = a.id === def ? -1 : order.indexOf(a.id);
+    const rb = b.id === def ? -1 : order.indexOf(b.id);
+    return ra - rb;
+  });
+  sortList(L.notif, defs.notif);
+  sortList(L.check, defs.check);
+})();
+
 const NotifSound = {
   _ctx: null,
   _pendingSound: false,  // flag: ada suara pending menunggu interaksi user
@@ -61,89 +326,118 @@ const NotifSound = {
     }
   },
 
-  // Suara notif: karakter "marimba warm" — 3 nada naik dengan reverb tail
-  playNotif() {
+  // Mainkan satu suara dari library. Volume diatur lewat master gain.
+  _play(list, id, volume) {
     const ctx = this._get(); if (!ctx) return;
-    const now = ctx.currentTime;
-
-    // Nada utama: do-mi-sol dengan volume lebih kencang
-    const notes = [
-      { freq: 523.25, t: 0,    dur: 0.55, vol: 0.55 },  // C5
-      { freq: 659.25, t: 0.18, dur: 0.55, vol: 0.50 },  // E5
-      { freq: 783.99, t: 0.36, dur: 0.75, vol: 0.48 },  // G5
-      { freq: 1046.5, t: 0.54, dur: 0.65, vol: 0.38 },  // C6 (octave tinggi, lembut)
-    ];
-
-    notes.forEach(({ freq, t, dur, vol }) => {
-      const osc  = ctx.createOscillator();
-      const gain = ctx.createGain();
-
-      // Slight detune biar ada karakter "marimba"
-      const osc2  = ctx.createOscillator();
-      const gain2 = ctx.createGain();
-
-      osc.connect(gain);
-      osc2.connect(gain2);
-      gain.connect(ctx.destination);
-      gain2.connect(ctx.destination);
-
-      osc.type  = 'triangle';
-      osc2.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + t);
-      osc2.frequency.setValueAtTime(freq * 2, now + t); // harmonik
-
-      // Attack → sustain → decay
-      gain.gain.setValueAtTime(0, now + t);
-      gain.gain.linearRampToValueAtTime(vol, now + t + 0.015);
-      gain.gain.setValueAtTime(vol * 0.85, now + t + 0.08);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + t + dur);
-
-      gain2.gain.setValueAtTime(0, now + t);
-      gain2.gain.linearRampToValueAtTime(vol * 0.2, now + t + 0.01);
-      gain2.gain.exponentialRampToValueAtTime(0.001, now + t + dur * 0.6);
-
-      osc.start(now + t);  osc.stop(now + t + dur + 0.1);
-      osc2.start(now + t); osc2.stop(now + t + dur + 0.1);
-    });
-
-    // Suara "shimmer" tipis di belakang (biar berasa ada notif penting)
-    const shimmer = ctx.createOscillator();
-    const sGain   = ctx.createGain();
-    shimmer.connect(sGain); sGain.connect(ctx.destination);
-    shimmer.type = 'sine';
-    shimmer.frequency.setValueAtTime(2093, now + 0.5); // C7
-    sGain.gain.setValueAtTime(0, now + 0.5);
-    sGain.gain.linearRampToValueAtTime(0.12, now + 0.52);
-    sGain.gain.exponentialRampToValueAtTime(0.001, now + 1.3);
-    shimmer.start(now + 0.5); shimmer.stop(now + 1.4);
+    const s = NotifSoundLib[list].find(x => x.id === id) || NotifSoundLib[list][0];
+    try {
+      const master = ctx.createGain();
+      master.gain.value = volume;
+      master.connect(ctx.destination);
+      s.play(ctx, master, ctx.currentTime, NotifSoundLib);
+    } catch (e) { console.error('[NotifSound]', e); }
   },
 
-  // Suara checklist: 3 nada ceria naik (do-mi-sol) + sparkle
-  playCheck() {
-    const ctx = this._get(); if (!ctx) return;
-    const now = ctx.currentTime;
+  // Suara notif: sesuai pilihan user (default: marimba hangat)
+  playNotif() {
+    const p = NotifSoundLib.getPrefs();
+    this._play('notif', p.notif, p.volume);
+  },
 
-    [[523, 0, 0.18, 0.45], [659, 0.14, 0.18, 0.42], [784, 0.28, 0.28, 0.40]].forEach(([freq, delay, dur, vol]) => {
-      const osc  = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain); gain.connect(ctx.destination);
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now + delay);
-      gain.gain.setValueAtTime(0, now + delay);
-      gain.gain.linearRampToValueAtTime(vol, now + delay + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
-      osc.start(now + delay); osc.stop(now + delay + dur + 0.05);
-    });
-    // Sparkle high
-    const sp = ctx.createOscillator(); const sg = ctx.createGain();
-    sp.connect(sg); sg.connect(ctx.destination);
-    sp.type = 'sine'; sp.frequency.setValueAtTime(1568, now + 0.38);
-    sg.gain.setValueAtTime(0, now + 0.38);
-    sg.gain.linearRampToValueAtTime(0.22, now + 0.39);
-    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
-    sp.start(now + 0.38); sp.stop(now + 0.75);
+  // Suara checklist: sesuai pilihan user (default: ceria)
+  playCheck() {
+    const p = NotifSoundLib.getPrefs();
+    this._play('check', p.check, p.volume);
+  },
+
+  // Dipakai tombol "coba dengar" di panel pengaturan (tidak menyimpan apa pun)
+  preview(list, id, volume) { this._play(list, id, volume); }
+};
+
+// ── Panel pengaturan suara — dibuka dari tombol 🔔 di menu ✦ ──
+(function injectNotifSoundStyle() {
+  const old = document.getElementById('nsp-style'); if (old) old.remove();
+  const st = document.createElement('style');
+  st.id = 'nsp-style';
+  st.textContent = `
+  .nsp-backdrop{position:fixed;inset:0;z-index:9000;background:rgba(44,38,33,.25);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;}
+  .nsp-card{background:var(--bg-cream,#FDFBF7);border:1.5px solid var(--color-sand);border-radius:var(--border-radius-lg,24px);width:100%;max-width:480px;max-height:88vh;display:flex;flex-direction:column;box-shadow:var(--shadow-lg);overflow:hidden;font-family:'Outfit',sans-serif;color:var(--text-dark);}
+  .nsp-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 22px 14px;}
+  .nsp-title{font-family:'Playfair Display',serif;font-size:21px;font-weight:700;margin:0;}
+  .nsp-sub{font-size:12.5px;color:var(--text-muted);margin-top:3px;}
+  .nsp-x{background:none;border:none;font-size:26px;line-height:1;cursor:pointer;color:var(--text-muted);padding:0 4px;}
+  .nsp-x:hover{color:var(--color-terracotta);}
+  .nsp-tabs{display:flex;gap:6px;padding:0 22px 12px;}
+  .nsp-tab{flex:1;border:1.5px solid var(--color-sand);background:#fff;color:var(--text-muted);border-radius:999px;padding:7px 0;font-size:12.5px;font-weight:500;cursor:pointer;font-family:inherit;}
+  .nsp-tab.on{background:var(--color-terracotta);border-color:var(--color-terracotta);color:var(--bg-cream,#FDFBF7);}
+  .nsp-body{padding:14px 22px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;flex:1;border-top:1.5px solid var(--color-sand);}
+  .nsp-item{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg-card,#fff);border:1.5px solid var(--color-sand);border-radius:var(--border-radius-sm,12px);cursor:pointer;text-align:left;font-family:inherit;color:var(--text-dark);width:100%;transition:border-color .15s;}
+  .nsp-item:hover{border-color:var(--color-terracotta);}
+  .nsp-item.on{border-color:var(--color-terracotta);background:rgba(var(--color-terracotta-rgb,214,123,82),.08);}
+  .nsp-emoji{font-size:22px;width:30px;text-align:center;flex-shrink:0;}
+  .nsp-name{font-size:14px;font-weight:600;}
+  .nsp-desc{font-size:11.5px;color:var(--text-muted);margin-top:1px;}
+  .nsp-info{flex:1;min-width:0;}
+  .nsp-play{flex-shrink:0;width:32px;height:32px;border-radius:50%;border:none;background:var(--color-sand);color:var(--color-terracotta);cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center;}
+  .nsp-play:hover{background:var(--color-terracotta);color:#fff;}
+  .nsp-check{flex-shrink:0;color:var(--color-terracotta);font-weight:700;width:16px;}
+  .nsp-foot{padding:14px 22px 18px;border-top:1.5px solid var(--color-sand);display:flex;align-items:center;gap:12px;}
+  .nsp-foot label{font-family:'Space Mono',monospace;font-size:10.5px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;}
+  .nsp-foot input[type=range]{flex:1;accent-color:var(--color-terracotta);}
+  .nsp-vol{font-family:'Space Mono',monospace;font-size:11.5px;width:38px;text-align:right;}
+  @media (max-width:480px){.nsp-backdrop{align-items:flex-end;padding:0;}.nsp-card{border-radius:var(--border-radius-lg,24px) var(--border-radius-lg,24px) 0 0;max-height:92vh;}}
+  `;
+  document.head.appendChild(st);
+})();
+
+const NotifSoundSettings = {
+  props: { show: { type: Boolean, default: false } },
+  emits: ['close'],
+  data() { return { tab: 'notif', prefs: NotifSoundLib.getPrefs() }; },
+  computed: {
+    list() { return NotifSoundLib[this.tab]; },
+    volPct() { return Math.round(this.prefs.volume * 100); }
+  },
+  watch: { show(v) { if (v) this.prefs = NotifSoundLib.getPrefs(); } },
+  template: `
+    <div v-if="show" class="nsp-backdrop" @click.self="$emit('close')">
+      <div class="nsp-card" role="dialog" aria-label="Suara Notifikasi">
+        <div class="nsp-head">
+          <div>
+            <h3 class="nsp-title">🔔 Suara Notifikasi</h3>
+            <div class="nsp-sub">Pilih suara favoritmu · ketuk ▶ untuk mencoba</div>
+          </div>
+          <button class="nsp-x" @click="$emit('close')" title="Tutup">&times;</button>
+        </div>
+        <div class="nsp-tabs">
+          <button class="nsp-tab" :class="{on: tab==='notif'}" @click="tab='notif'">Pengingat</button>
+          <button class="nsp-tab" :class="{on: tab==='check'}" @click="tab='check'">Centang Tugas</button>
+        </div>
+        <div class="nsp-body">
+          <button v-for="s in list" :key="s.id" class="nsp-item" :class="{on: prefs[tab]===s.id}" @click="choose(s)">
+            <span class="nsp-emoji">{{ s.emoji }}</span>
+            <span class="nsp-info"><div class="nsp-name">{{ s.name }}</div><div class="nsp-desc">{{ s.desc }}</div></span>
+            <span class="nsp-play" role="button" title="Coba dengar" @click.stop="preview(s)">▶</span>
+            <span class="nsp-check">{{ prefs[tab]===s.id ? '✓' : '' }}</span>
+          </button>
+        </div>
+        <div class="nsp-foot">
+          <label>Volume</label>
+          <input type="range" min="0" max="100" step="5" :value="volPct" @input="onVol($event.target.value)" @change="onVolDone" />
+          <span class="nsp-vol">{{ volPct }}%</span>
+        </div>
+      </div>
+    </div>
+  `,
+  methods: {
+    save() { NotifSoundLib.setPrefs({ notif: this.prefs.notif, check: this.prefs.check, volume: this.prefs.volume }); },
+    choose(s) { this.prefs[this.tab] = s.id; this.save(); this.preview(s); },
+    preview(s) { NotifSound.preview(this.tab, s.id, this.prefs.volume); },
+    onVol(v) { this.prefs.volume = Number(v) / 100; },
+    onVolDone() { this.save(); NotifSound.preview(this.tab, this.prefs[this.tab], this.prefs.volume); }
   }
 };
+window.NotifSoundSettings = NotifSoundSettings;
 
 // ── ExpandableText: teks panjang dipotong "..." (3 baris), klik untuk buka/tutup ──
 // Murni tampilan. Tidak menyentuh data / storage sama sekali.
