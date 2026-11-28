@@ -9005,16 +9005,18 @@ const HabitTracker = {
                     :style="isDayChecked(habit, day)
                       ? { backgroundColor: 'transparent', borderColor: 'transparent', color: getHabitColor(habit) }
                       : (isDaySkipped(habit, day)
-                          ? { backgroundColor: 'transparent', borderColor: 'transparent', color: '#000000' }
+                          ? { backgroundColor: 'transparent', borderColor: 'transparent', color: '#D1D5DB' }
                           : { color: 'var(--color-sand)' })"
                     :title="isDaySkipped(habit, day) ? ('Tanggal ' + day + ' — 🏖️ Libur') : ('Tanggal ' + day)"
                     style="background: none; border: none; padding: 1px;"
                   >
-                    <!-- Lucide tree-deciduous icon (checked = filled color, libur = filled amber, unchecked = muted outline) -->
+                    <!-- Lucide tree-deciduous icon (checked = terisi penuh warna habit, libur = terisi abu muda, belum = outline pudar) -->
                     <svg viewBox="0 0 24 24"
                       :width="isDayChecked(habit, day) || isDaySkipped(habit, day) ? 17 : 15"
                       :height="isDayChecked(habit, day) || isDaySkipped(habit, day) ? 17 : 15"
-                      fill="none" stroke="currentColor"
+                      :fill="isDayChecked(habit, day) || isDaySkipped(habit, day) ? 'currentColor' : 'none'"
+                      :fill-opacity="isDayChecked(habit, day) || isDaySkipped(habit, day) ? 1 : 0"
+                      stroke="currentColor"
                       :stroke-width="isDayChecked(habit, day) || isDaySkipped(habit, day) ? 2 : 1.5"
                       stroke-linecap="round" stroke-linejoin="round">
                       <path d="M8 19a4 4 0 0 1-2.24-7.32A3.5 3.5 0 0 1 9 6.07V6a3 3 0 0 1 6 0v.07a3.5 3.5 0 0 1 3.24 5.61A4 4 0 0 1 16 19Z"/>
