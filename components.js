@@ -4239,24 +4239,24 @@ const ContentTracker = {
             <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" style="position: absolute; left: 10px; top: 11.5px; color: #7A6F66;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
           </div>
 
-          <!-- Filter Platform -->
-          <div>
+          <!-- Filter Platform (hanya tampilan Kanban; di tabel pakai filter di header kolom) -->
+          <div v-if="viewMode !== 'table'">
             <select v-model="filterPlatform" class="form-input" style="height: 36px; padding: 4px 8px; font-size: 12px; border-radius: 8px; border: 1.5px solid #EAE5DD; background-color: #FFF; min-width: 130px; line-height: 24px;">
               <option value="Semua">Semua Platform</option>
               <option v-for="plat in platforms" :key="plat" :value="plat">{{ plat }}</option>
             </select>
           </div>
 
-          <!-- Filter Username -->
-          <div>
+          <!-- Filter Username (hanya tampilan Kanban; di tabel pakai filter di header kolom) -->
+          <div v-if="viewMode !== 'table'">
             <select v-model="filterUsername" class="form-input" style="height: 36px; padding: 4px 8px; font-size: 12px; border-radius: 8px; border: 1.5px solid #EAE5DD; background-color: #FFF; min-width: 130px; line-height: 24px;">
               <option value="Semua">Semua User/Kreator</option>
               <option v-for="u in usernames" :key="u" :value="u">{{ u }}</option>
             </select>
           </div>
 
-          <!-- Filter Urgensi Rilis -->
-          <div>
+          <!-- Filter Urgensi Rilis (hanya tampilan Kanban; di tabel pakai filter di header kolom) -->
+          <div v-if="viewMode !== 'table'">
             <select v-model="filterUrgency" class="form-input" style="height: 36px; padding: 4px 8px; font-size: 12px; border-radius: 8px; border: 1.5px solid #EAE5DD; background-color: #FFF; min-width: 155px; line-height: 24px;">
               <option value="Semua">Semua Urgensi Rilis</option>
               <option value="Lewat Batas">Lewat Batas Rilis</option>
@@ -4270,8 +4270,15 @@ const ContentTracker = {
         </div>
 
         <!-- Quick Actions e.g Clear Filters -->
-        <div style="display: flex; gap: 6px;" v-if="filterSearch || filterPlatform !== 'Semua' || filterUsername !== 'Semua' || filterUrgency !== 'Semua'">
+        <div style="display: flex; gap: 6px;" v-if="viewMode !== 'table' && (filterSearch || filterPlatform !== 'Semua' || filterUsername !== 'Semua' || filterUrgency !== 'Semua')">
           <button class="btn btn-secondary" style="font-size: 11px; height: 32px; padding: 0 10px; display: inline-flex; align-items: center; gap: 4px; border: 1px dashed #D67B52; color: #D67B52; background-color: #FFF;" @click="clearFilters">
+            Hapus Filter ✕
+          </button>
+        </div>
+
+        <!-- Hapus Filter (tampilan tabel: pencarian + filter header kolom) -->
+        <div style="display: flex; gap: 6px;" v-if="viewMode === 'table' && (filterSearch || hasHeaderFilters())">
+          <button class="btn btn-secondary" style="font-size: 11px; height: 32px; padding: 0 10px; display: inline-flex; align-items: center; gap: 4px; border: 1px dashed #D67B52; color: #D67B52; background-color: #FFF;" @click="clearTableFilters">
             Hapus Filter ✕
           </button>
         </div>
@@ -4342,6 +4349,7 @@ const ContentTracker = {
                 <!-- ── Collapsed preview: platform pill + tanggal kecil ── -->
                 <div v-if="!expandedCards.has(item.id)" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:4px;">
                   <span v-if="visibility.platform" class="pill" :class="getPlatformClass(item.platform)" style="font-size: 9.5px; padding: 1px 5px;">{{ item.platform }}</span>
+                  <span v-if="visibility.username && item.username" style="font-size: 9.5px; font-weight: 600; color: #7A6F66; background-color: #F8F5F0; border: 1px solid #EAE5DD; padding: 1px 5px; border-radius: 4px; font-family: 'Space Mono', monospace;">{{ item.username }}</span>
                   <span v-if="visibility.dueDate && item.dueDate" class="text-mono" style="font-size:9.5px; color:#9A8F85;">{{ item.dueDate }}<span v-if="item.dueTime"> · {{ item.dueTime }}</span></span>
                   <span v-if="getDueDateAlert(item.dueDate, item.status).isUrgent"
                     :style="{ fontSize:'9px', fontWeight:'700', color: getDueDateAlert(item.dueDate, item.status).color, background: getDueDateAlert(item.dueDate, item.status).bgColor, border: '1px solid ' + getDueDateAlert(item.dueDate, item.status).borderColor, padding:'1px 5px', borderRadius:'3px' }">
@@ -4431,10 +4439,34 @@ const ContentTracker = {
           <thead>
             <tr style="background-color: #FCFAF7; border-bottom: 1.5px solid #EAE5DD;">
               <th style="text-align: left; padding: 10px 14px; font-size: 11.5px; font-weight: 700; color: #7A6F66; text-transform: uppercase; letter-spacing: 0.4px;">Judul</th>
-              <th v-if="visibility.platform" style="text-align: left; padding: 10px 14px; font-size: 11.5px; font-weight: 700; color: #7A6F66; text-transform: uppercase; letter-spacing: 0.4px;">Platform</th>
-              <th style="text-align: left; padding: 10px 14px; font-size: 11.5px; font-weight: 700; color: #7A6F66; text-transform: uppercase; letter-spacing: 0.4px;">Status</th>
-              <th v-if="visibility.username" style="text-align: left; padding: 10px 14px; font-size: 11.5px; font-weight: 700; color: #7A6F66; text-transform: uppercase; letter-spacing: 0.4px;">Kreator</th>
-              <th v-if="visibility.dueDate" style="text-align: left; padding: 10px 14px; font-size: 11.5px; font-weight: 700; color: #7A6F66; text-transform: uppercase; letter-spacing: 0.4px;">Target Tanggal Rilis</th>
+              <th v-if="visibility.platform" style="text-align: left; padding: 10px 14px; font-size: 11.5px; font-weight: 700; color: #7A6F66; text-transform: uppercase; letter-spacing: 0.4px;">
+                <button type="button" @click.stop="openHeaderMenu('platform', $event)" title="Pilih platform yang ditampilkan" :style="headerBtnStyle(hiddenPlatforms.length > 0)">
+                  Platform
+                  <span v-if="hiddenPlatforms.length > 0" style="font-size: 10px; font-weight: 700; background: var(--color-terracotta, #D67B52); color: #fff; border-radius: 10px; padding: 0 6px; line-height: 16px;">{{ filterBadge('platform') }}</span>
+                  <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+              </th>
+              <th style="text-align: left; padding: 10px 14px; font-size: 11.5px; font-weight: 700; color: #7A6F66; text-transform: uppercase; letter-spacing: 0.4px;">
+                <button type="button" @click.stop="openHeaderMenu('status', $event)" title="Pilih status yang ditampilkan" :style="headerBtnStyle(hiddenStatuses.length > 0)">
+                  Status
+                  <span v-if="hiddenStatuses.length > 0" style="font-size: 10px; font-weight: 700; background: var(--color-terracotta, #D67B52); color: #fff; border-radius: 10px; padding: 0 6px; line-height: 16px;">{{ filterBadge('status') }}</span>
+                  <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+              </th>
+              <th v-if="visibility.username" style="text-align: left; padding: 10px 14px; font-size: 11.5px; font-weight: 700; color: #7A6F66; text-transform: uppercase; letter-spacing: 0.4px;">
+                <button type="button" @click.stop="openHeaderMenu('username', $event)" title="Pilih kreator yang ditampilkan" :style="headerBtnStyle(hiddenUsernames.length > 0)">
+                  Kreator
+                  <span v-if="hiddenUsernames.length > 0" style="font-size: 10px; font-weight: 700; background: var(--color-terracotta, #D67B52); color: #fff; border-radius: 10px; padding: 0 6px; line-height: 16px;">{{ filterBadge('username') }}</span>
+                  <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+              </th>
+              <th v-if="visibility.dueDate" style="text-align: left; padding: 10px 14px; font-size: 11.5px; font-weight: 700; color: #7A6F66; text-transform: uppercase; letter-spacing: 0.4px;">
+                <button type="button" @click.stop="openHeaderMenu('date', $event)" title="Pilih rentang tanggal rilis" :style="headerBtnStyle((dateFrom || dateTo))">
+                  Target Tanggal Rilis
+                  <span v-if="(dateFrom || dateTo)" style="width: 7px; height: 7px; border-radius: 50%; background: var(--color-terracotta, #D67B52); display: inline-block;"></span>
+                  <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+              </th>
               <th style="text-align: right; padding: 10px 14px; font-size: 11.5px; font-weight: 700; color: #7A6F66; text-transform: uppercase; letter-spacing: 0.4px;">Aksi</th>
             </tr>
           </thead>
@@ -4470,6 +4502,50 @@ const ContentTracker = {
             </tr>
           </tbody>
         </table>
+
+        <!-- Menu filter header kolom (position: fixed supaya tidak terpotong scroll tabel) -->
+        <template v-if="headerMenu.key">
+          <div @click="closeHeaderMenu" style="position: fixed; inset: 0; z-index: 9990;"></div>
+          <div :style="{ position: 'fixed', top: headerMenu.top + 'px', left: headerMenu.left + 'px', zIndex: 9991, minWidth: headerMenu.key === 'date' ? '250px' : '210px', background: '#FFFFFF', border: '1.5px solid #EAE5DD', borderRadius: '12px', boxShadow: '0 8px 28px rgba(0,0,0,0.14)', padding: '8px' }">
+
+            <!-- Kolom pilihan (centang / un-select) -->
+            <template v-if="headerMenu.key !== 'date'">
+              <div style="display: flex; justify-content: space-between; gap: 8px; padding: 2px 6px 8px; border-bottom: 1px dashed #EAE5DD; margin-bottom: 6px;">
+                <button type="button" @click.stop="selectAllHeader(headerMenu.key)" style="background: none; border: none; padding: 0; cursor: pointer; font-size: 11.5px; font-weight: 700; color: var(--color-terracotta, #D67B52);">Pilih semua</button>
+                <button type="button" @click.stop="unselectAllHeader(headerMenu.key)" style="background: none; border: none; padding: 0; cursor: pointer; font-size: 11.5px; font-weight: 700; color: #7A6F66;">Un-select semua</button>
+              </div>
+              <div style="max-height: 260px; overflow-y: auto;">
+                <label v-for="opt in getHeaderMenuOptions()" :key="'hm-' + headerMenu.key + '-' + opt.value"
+                  style="display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 8px; cursor: pointer; font-size: 12.5px; font-weight: 600; color: #2C2621; user-select: none;"
+                  onmouseover="this.style.background='#F8F5F0'" onmouseout="this.style.background='transparent'">
+                  <input type="checkbox" :checked="!hiddenFor(headerMenu.key).includes(opt.value)" @change="toggleHeaderOption(headerMenu.key, opt.value)" style="accent-color: var(--color-terracotta, #D67B52); width: 15px; height: 15px; cursor: pointer;" />
+                  <span style="flex: 1; word-break: break-word;">{{ opt.label }}</span>
+                  <span class="text-mono" style="font-size: 10.5px; color: #9A8F85;">{{ opt.count }}</span>
+                </label>
+              </div>
+            </template>
+
+            <!-- Rentang tanggal rilis (bukan centang) -->
+            <template v-else>
+              <div style="padding: 2px 6px 8px; font-size: 12px; font-weight: 700; color: #2C2621;">Rentang Tanggal Rilis</div>
+              <div style="display: flex; flex-direction: column; gap: 10px; padding: 0 6px 8px;">
+                <label style="display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 700; color: #7A6F66;">
+                  Dari tanggal
+                  <input type="date" v-model="dateFrom" :max="dateTo || null" class="form-input" style="height: 34px; padding: 4px 8px; font-size: 12.5px; border-radius: 8px; border: 1.5px solid #EAE5DD; background: #FFF;" />
+                </label>
+                <label style="display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 700; color: #7A6F66;">
+                  Sampai tanggal
+                  <input type="date" v-model="dateTo" :min="dateFrom || null" class="form-input" style="height: 34px; padding: 4px 8px; font-size: 12.5px; border-radius: 8px; border: 1.5px solid #EAE5DD; background: #FFF;" />
+                </label>
+                <div style="font-size: 10.5px; color: #9A8F85; line-height: 1.4;">Konten yang belum punya tanggal rilis disembunyikan selama rentang aktif.</div>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 6px 2px; border-top: 1px dashed #EAE5DD;">
+                <button type="button" @click.stop="clearDateRange" :disabled="!dateFrom && !dateTo" :style="{ background: 'none', border: 'none', padding: 0, cursor: (dateFrom || dateTo) ? 'pointer' : 'not-allowed', opacity: (dateFrom || dateTo) ? 1 : 0.4, fontSize: '11.5px', fontWeight: 700, color: '#7A6F66' }">Hapus rentang</button>
+                <button type="button" @click.stop="closeHeaderMenu" style="background: var(--color-terracotta, #D67B52); color: #fff; border: none; border-radius: 8px; padding: 6px 14px; font-size: 12px; font-weight: 700; cursor: pointer;">Selesai</button>
+              </div>
+            </template>
+          </div>
+        </template>
       </div>
 
       <!-- Add/Edit Content Modal -->
@@ -5032,6 +5108,15 @@ const ContentTracker = {
       draggedOverCol: null,
       draggedItem: null,
       viewMode: 'kanban',
+      // Filter header kolom di tampilan tabel. Array = nilai yang DI-UNSELECT (disembunyikan).
+      hiddenStatuses: [],
+      hiddenPlatforms: [],
+      hiddenUsernames: [],
+      // Filter rentang Target Tanggal Rilis (format YYYY-MM-DD, kosong = tanpa batas)
+      dateFrom: '',
+      dateTo: '',
+      // Menu header yang sedang terbuka: key = 'status' | 'platform' | 'username' | 'date' | null
+      headerMenu: { key: null, top: 0, left: 0 },
       newColumnName: '',
       customPlatformName: '',
       customUsernameVal: '',
@@ -5385,6 +5470,102 @@ const ContentTracker = {
       }
       this.collapsedCols = next;
     },
+    // ── Filter header kolom (tampilan tabel) ──
+    openHeaderMenu(key, event) {
+      if (this.headerMenu.key === key) { this.closeHeaderMenu(); return; }
+      const r = event.currentTarget.getBoundingClientRect();
+      const menuW = 270;
+      this.headerMenu = {
+        key,
+        top: Math.round(r.bottom + 6),
+        left: Math.max(8, Math.min(Math.round(r.left), window.innerWidth - menuW - 8))
+      };
+    },
+    closeHeaderMenu() {
+      this.headerMenu = { key: null, top: 0, left: 0 };
+    },
+    hiddenFor(key) {
+      if (key === 'status') return this.hiddenStatuses;
+      if (key === 'platform') return this.hiddenPlatforms;
+      if (key === 'username') return this.hiddenUsernames;
+      return [];
+    },
+    setHidden(key, arr) {
+      if (key === 'status') this.hiddenStatuses = arr;
+      else if (key === 'platform') this.hiddenPlatforms = arr;
+      else if (key === 'username') this.hiddenUsernames = arr;
+    },
+    // Daftar pilihan = daftar resmi (kolom/platform/username) + nilai lain yang terlanjur dipakai item
+    getHeaderMenuOptions(keyOverride) {
+      const key = keyOverride || this.headerMenu.key;
+      if (!key || key === 'date') return [];
+      const base = key === 'status' ? this.columns : (key === 'platform' ? this.platforms : this.usernames);
+      const emptyLabel = { status: '(Tanpa status)', platform: '(Tanpa platform)', username: '(Tanpa kreator)' }[key];
+      const vals = (base || []).slice();
+      this.items.forEach(i => {
+        const v = i[key] || '';
+        if (!vals.includes(v)) vals.push(v);
+      });
+      return vals.map(v => ({
+        value: v,
+        label: v || emptyLabel,
+        count: this.items.filter(i => (i[key] || '') === v).length
+      }));
+    },
+    toggleHeaderOption(key, val) {
+      const next = this.hiddenFor(key).slice();
+      const idx = next.indexOf(val);
+      if (idx === -1) next.push(val); else next.splice(idx, 1);
+      this.setHidden(key, next);
+    },
+    selectAllHeader(key) {
+      this.setHidden(key, []);
+    },
+    unselectAllHeader(key) {
+      this.setHidden(key, this.getHeaderMenuOptions(key).map(o => o.value));
+    },
+    filterBadge(key) {
+      const total = this.getHeaderMenuOptions(key).length;
+      return (total - this.hiddenFor(key).length) + '/' + total;
+    },
+    clearDateRange() {
+      this.dateFrom = '';
+      this.dateTo = '';
+    },
+    hasHeaderFilters() {
+      return this.hiddenStatuses.length > 0 || this.hiddenPlatforms.length > 0 ||
+             this.hiddenUsernames.length > 0 || !!this.dateFrom || !!this.dateTo;
+    },
+    clearTableFilters() {
+      this.filterSearch = '';
+      this.hiddenStatuses = [];
+      this.hiddenPlatforms = [];
+      this.hiddenUsernames = [];
+      this.dateFrom = '';
+      this.dateTo = '';
+      this.closeHeaderMenu();
+    },
+    headerBtnStyle(active) {
+      return {
+        display: 'inline-flex', alignItems: 'center', gap: '6px',
+        background: active ? 'rgba(214,123,82,0.10)' : 'transparent',
+        border: '1px solid ' + (active ? 'rgba(214,123,82,0.35)' : 'transparent'),
+        borderRadius: '8px', padding: '3px 8px', margin: '-4px -8px', cursor: 'pointer',
+        font: 'inherit', color: active ? 'var(--color-terracotta, #D67B52)' : 'inherit',
+        textTransform: 'inherit', letterSpacing: 'inherit', textAlign: 'left'
+      };
+    },
+    matchesDateRange(item) {
+      if (!this.visibility.dueDate) return true;
+      if (!this.dateFrom && !this.dateTo) return true;
+      const d = item.dueDate;
+      if (!d) return false;
+      let lo = this.dateFrom, hi = this.dateTo;
+      if (lo && hi && lo > hi) { const tmp = lo; lo = hi; hi = tmp; }
+      if (lo && d < lo) return false;
+      if (hi && d > hi) return false;
+      return true;
+    },
     toggleCard(id) {
       // expandedCards adalah Set — Vue 3 tidak reactive-aware pada Set secara native,
       // jadi kita replace dengan Set baru agar Vue detect perubahannya.
@@ -5396,14 +5577,14 @@ const ContentTracker = {
       }
       this.expandedCards = next;
     },
-    matchesFilters(item) {
-      if (this.filterPlatform !== 'Semua') {
+    matchesFilters(item, skipDropdowns = false) {
+      if (!skipDropdowns && this.filterPlatform !== 'Semua') {
         if (item.platform !== this.filterPlatform) return false;
       }
-      if (this.filterUsername !== 'Semua') {
+      if (!skipDropdowns && this.filterUsername !== 'Semua') {
         if (item.username !== this.filterUsername) return false;
       }
-      if (this.filterUrgency !== 'Semua') {
+      if (!skipDropdowns && this.filterUrgency !== 'Semua') {
         const alert = this.getDueDateAlert(item.dueDate, item.status);
         if (this.filterUrgency === 'Lewat Batas') {
           if (alert.label !== 'Lewat Batas Rilis!') return false;
@@ -5432,9 +5613,27 @@ const ContentTracker = {
       return this.items.filter(item => item.status === col && this.matchesFilters(item));
     },
     getAllFilteredItems() {
-      const filtered = this.items.filter(item => this.matchesFilters(item));
-      // Urutkan berdasarkan tanggal rilis (yang belum diisi tanggal diletakkan di akhir)
+      // Tampilan tabel: dropdown Platform/User/Urgensi di atas tidak dipakai (skipDropdowns = true),
+      // diganti filter di header kolom (Status, Platform, Kreator, Target Tanggal Rilis).
+      const vis = this.visibility;
+      const filtered = this.items.filter(item =>
+        this.matchesFilters(item, true) &&
+        !this.hiddenStatuses.includes(item.status || '') &&
+        (!vis.platform || !this.hiddenPlatforms.includes(item.platform || '')) &&
+        (!vis.username || !this.hiddenUsernames.includes(item.username || '')) &&
+        this.matchesDateRange(item)
+      );
+      // Urutan utama: mengikuti urutan kolom Kanban (Idea → Writing → In Production →
+      // Scheduled → Published), jadi yang sudah Published otomatis ada di paling bawah.
+      // Status yang tidak ada di daftar kolom diletakkan paling akhir.
+      const statusRank = (status) => {
+        const idx = this.columns.indexOf(status);
+        return idx === -1 ? this.columns.length : idx;
+      };
+      // Di dalam status yang sama: urut tanggal rilis (yang belum diisi tanggal diletakkan di akhir)
       return filtered.slice().sort((a, b) => {
+        const rankCompare = statusRank(a.status) - statusRank(b.status);
+        if (rankCompare !== 0) return rankCompare;
         if (!a.dueDate && !b.dueDate) return 0;
         if (!a.dueDate) return 1;
         if (!b.dueDate) return -1;
