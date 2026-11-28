@@ -1,9 +1,10 @@
 // ============================================================================
 // DAILY N — EXPORT PDF (daily-pdf-export.js)
-// Semua halaman: A5 PORTRAIT, tanpa halaman lanjutan (huruf mengecil otomatis kalau padat).
+// Semua halaman: A5 PORTRAIT. Minggu & Agenda = 1 halaman (huruf mengecil kalau padat);
+// Bulan = 2 kolom per halaman, otomatis beberapa halaman kalau tugasnya banyak.
 // ============================================================================
 // Tombol "PDF" di toolbar Daily N membuka dialog ini:
-//   • Bulan  → 1 bulan = 1 halaman (1 baris per hari)
+//   • Bulan  → 2 kolom per halaman (hemat kertas), 1 bulan = 1 atau beberapa halaman
 //   • Minggu → 1 minggu = 1 halaman (7 baris hari)
 //   • Agenda → 1 hari  = 1 halaman (daftar lengkap + ringkasan)
 //   • Rentang tanggal "dari – sampai"
@@ -122,8 +123,8 @@ const DailyPdfExport = (() => {
     if (maxW <= 0) return '';
     if (doc.getTextWidth(text) <= maxW) return text;
     let s = text;
-    while (s.length > 1 && doc.getTextWidth(s + '…') > maxW) s = s.slice(0, -1);
-    return s.trimEnd() + '…';
+    while (s.length > 1 && doc.getTextWidth(s + '...') > maxW) s = s.slice(0, -1);
+    return s.trimEnd() + '...';
   }
 
   function drawStatusIcon(doc, status, x, y, s, color) {
@@ -162,7 +163,7 @@ const DailyPdfExport = (() => {
   }
 
   // satu baris entri (ikon + [jam] + judul). return tidak ada.
-  function drawEntryLine(doc, e, x, yTop, w, lh, fs, showTime) {
+  function drawEntryLine(doc, e, x, yTop, w, lh, fs, showTime, titleLines) {
     const s = Math.min(lh * 0.78, 3.6);
     const iy = yTop + (lh - s) / 2;
     const base = yTop + lh / 2 + mm(fs) * 0.33;
@@ -185,12 +186,30 @@ const DailyPdfExport = (() => {
     }
     const color = e.status === 'done' ? '#8B8580' : (e.status === 'missed' ? '#B03A3A' : (e.kind === 'libur' ? '#9A5B0B' : C.text));
     setTxt(doc, fs, e.status === 'pending' || e.status === 'event' ? 'normal' : 'normal', color);
-    const txt = fitText(doc, e.title, x + w - cx);
-    doc.text(txt, cx, base);
-    if (e.status === 'done' || e.status === 'missed') {
-      doc.setDrawColor(e.status === 'missed' ? C.missed : '#8B8580'); doc.setLineWidth(0.2);
-      doc.line(cx, base - mm(fs) * 0.28, cx + doc.getTextWidth(txt), base - mm(fs) * 0.28);
-    }
+    const tl = titleLines || [fitText(doc, e.title, x + w - cx)];
+    tl.forEach((txt, k) => {
+      const by = base + k * lh;
+      doc.text(txt, cx, by);
+      if (e.status === 'done' || e.status === 'missed') {
+        doc.setDrawColor(e.status === 'missed' ? C.missed : '#8B8580'); doc.setLineWidth(0.2);
+        doc.line(cx, by - mm(fs) * 0.28, cx + doc.getTextWidth(txt), by - mm(fs) * 0.28);
+      }
+    });
+  }
+
+  // Hitung judul entri untuk kolom sempit: dibungkus maksimal 2 baris (baris ke-2 dipotong "...")
+  function layoutEntry(doc, e, fs, w) {
+    const s = Math.min(fs * 0.3528 * 1.62 * 0.78, 3.6);
+    let off = 0;
+    if (e.kind === 'item') off += 1.3;
+    if (e.kind === 'libur') { setTxt(doc, Math.max(3.4, fs * 0.62), 'bold'); off += doc.getTextWidth('LIBUR') + 1.8 + 1.2; }
+    else off += s + 1.2;
+    if (e.startMin != null) { setTxt(doc, fs * 0.85, 'bold'); off += doc.getTextWidth(fmtMin(e.startMin)) + 1.2; }
+    setTxt(doc, fs, 'normal');
+    const tw = Math.max(8, w - off);
+    let lines = doc.splitTextToSize(e.title, tw);
+    if (lines.length > 2) lines = [lines[0], fitText(doc, lines.slice(1).join(' '), tw)];
+    return { e, tl: lines, n: lines.length };
   }
 
   // gambar daftar entri dalam kotak (boleh >1 kolom). return jumlah yang tidak muat.
@@ -284,6 +303,17 @@ const DailyPdfExport = (() => {
     return lines;
   }
 
+  // Susun entri ke kolom sejajar (urut kiri → kanan, lalu turun baris)
+  function gridLines(entries, cols, areaW) {
+    const gap = 3, w = (areaW - (cols - 1) * gap) / cols, lines = [];
+    entries.forEach((e, i) => {
+      const li = Math.floor(i / cols);
+      if (!lines[li]) lines[li] = [];
+      lines[li].push({ e, x: (i % cols) * (w + gap), w });
+    });
+    return lines;
+  }
+
   // ═════════════ MODE: BULAN & MINGGU (daftar baris per hari, semua muat 1 halaman) ═════════════
   // Ukuran huruf dicari otomatis: dimulai dari besar, dikecilkan sampai SEMUA tugas
   // muat di halaman yang sama (tanpa halaman lanjutan).
@@ -292,22 +322,31 @@ const DailyPdfExport = (() => {
     const rows = p.rows, n = rows.length;
     header(doc, ctx, p.title, p.sub, sumStats(rows.filter(r => r.data).map(r => r.data)));
 
-    const top = 24, bottom = PH - 10, gap = p.big ? 1.3 : 0.45;
+    const top = 23, bottom = PH - 9, gap = p.big ? 1.3 : 0.3;
     const avail = bottom - top - (n - 1) * gap;
     const dateW = p.big ? 17 : 14;
     const areaX = MX + dateW + 2, areaW = PW - MX - areaX - 1.4;
 
-    let fs = p.fsMax, lh = 0, laid = null, sum = 0;
-    for (fs = p.fsMax; fs >= 3; fs -= 0.25) {
-      lh = fs * 0.3528 * 1.6;
-      laid = rows.map(r => {
-        const lines = (r.data && r.data.entries.length) ? flow(doc, r.data.entries, fs, lh, p.showTime, areaW) : [];
-        return { lines, need: Math.max(p.minRow, 2.2 + Math.max(1, lines.length) * lh) };
+    // Cari kombinasi (jumlah kolom, ukuran huruf) terbaik: huruf terbesar yang membuat
+    // SEMUA tugas muat. Item disusun dalam kolom yang sejajar (rapi), bukan berjejer acak.
+    const build = (cols, f) => {
+      const l = f * 0.3528 * 1.6;
+      const laid = rows.map(r => {
+        const lines = (r.data && r.data.entries.length) ? gridLines(r.data.entries, cols, areaW) : [];
+        return { lines, need: Math.max(p.minRow, (p.big ? 2.2 : 1.2) + Math.max(1, lines.length) * l) };
       });
-      sum = laid.reduce((a, r) => a + r.need, 0);
-      if (sum <= avail) break;
+      return { cols, fs: f, lh: l, laid, sum: laid.reduce((a, r) => a + r.need, 0) };
+    };
+    let best = null;
+    for (const cols of p.colsOpts) {
+      for (let f = p.fsMax; f >= 3; f -= 0.25) {
+        const c = build(cols, f);
+        if (c.sum <= avail) { if (!best || c.fs > best.fs + 0.01) best = c; break; }
+      }
     }
-    if (fs < 3) fs = 3; // batas bawah; sisanya dimampatkan
+    if (!best) best = build(p.colsOpts[p.colsOpts.length - 1], 3); // sangat padat: mampatkan
+    const { fs, lh, laid, sum } = best;
+    if (ctx.fsLog) ctx.fsLog.push({ title: p.title, fs: +fs.toFixed(2), cols: best.cols });
     const scale = avail / sum;
 
     let y = top;
@@ -329,8 +368,8 @@ const DailyPdfExport = (() => {
         setTxt(doc, 6, 'normal', C.muted);
         doc.text(MONTHS_SHORT[r.dt.getMonth()], MX + dateW / 2, y + 14.2, { align: 'center' });
       } else {
-        const cy = y + Math.min(h / 2 + 1.4, 4.6);
-        setTxt(doc, 8.5, 'bold', dcol);
+        const cy = y + Math.min(h / 2 + 1.2, 3.9);
+        setTxt(doc, 7.6, 'bold', dcol);
         doc.text(String(r.dt.getDate()), MX + 2, cy);
         setTxt(doc, 5.6, 'bold', sun ? ctx.theme : C.muted);
         doc.text(DOW_SHORT[r.dt.getDay()], MX + dateW - 1.6, cy, { align: 'right' });
@@ -343,7 +382,7 @@ const DailyPdfExport = (() => {
       } else {
         const lineH = lh * Math.min(scale, 1.0 + 0 * scale);
         laid[i].lines.forEach((ln, li) => {
-          ln.forEach(c => drawEntryLine(doc, c.e, areaX + c.x, y + 1.1 + li * lh, c.w, lh, fs, p.showTime));
+          ln.forEach(c => drawEntryLine(doc, c.e, areaX + c.x, y + (p.big ? 1.1 : 0.6) + li * lh, c.w, lh, fs, p.showTime));
         });
         void lineH;
       }
@@ -351,14 +390,98 @@ const DailyPdfExport = (() => {
     });
   }
 
+  // ═════════════ MODE: BULAN — 2 KOLOM per halaman ═════════════
+  // Urutan seperti kalender: hari 1 kiri, hari 2 kanan, hari 3 di bawah hari 1, dst.
+  // Judul panjang dibungkus (maks. 2 baris). Satu hari yang sangat padat boleh
+  // bersambung ke baris/halaman berikutnya (ditandai "lanj.").
   function renderMonth(doc, ctx, vm, year, mo, from, to) {
-    const dim = new Date(year, mo + 1, 0).getDate(), rows = [];
+    const dim = new Date(year, mo + 1, 0).getDate(), days = [];
     for (let d = 1; d <= dim; d++) {
       const ds = `${year}-${pad(mo + 1)}-${pad(d)}`;
       if (ds < from || ds > to) continue;
-      rows.push({ dt: parse(ds), ds, active: true, data: dayData(vm, ds) });
+      days.push({ dt: parse(ds), ds, data: dayData(vm, ds) });
     }
-    renderPeriod(doc, ctx, { title: `${MONTHS[mo]} ${year}`, sub: 'Rencana bulanan · status tugas per hari', rows, showTime: false, big: false, fsMax: 6.6, minRow: 5.2 });
+    if (!days.length) return;
+
+    const top = 23, bottom = PH - 9, gap = 0.5, dateW = 11, colGap = 3;
+    const colW = (PW - 2 * MX - colGap) / 2;
+    const areaOff = dateW + 1.5, areaW = colW - areaOff - 1.2;
+    const MINROW = 5.2, PAD = 1.6, cap = bottom - top;
+
+    // pass 1: susun BARIS berpasangan (hari 1 kiri, hari 2 kanan, hari 3 di bawah hari 1, dst.)
+    // lalu bagi baris ke halaman. Tinggi kedua kotak dalam satu baris disamakan.
+    const paginate = (fs) => {
+      const lh = fs * 0.3528 * 1.62;
+      const pages = [[]]; let used = 0;
+      const sumL = (arr) => arr.reduce((a, x) => a + x.n, 0);
+      for (let k = 0; k < days.length; k += 2) {
+        const slots = [days[k], days[k + 1]].filter(Boolean).map((d, idx) => ({
+          d, idx, i: 0, cont: false, shown: false,
+          ents: d.data.entries.map(e => layoutEntry(doc, e, fs, areaW))
+        }));
+        const fullH = () => Math.max(MINROW, ...slots.map(sl => PAD + Math.max(1, sumL(sl.ents.slice(sl.i))) * lh));
+        do {
+          const fh = fullH();
+          if (used > 0 && fh > cap - used - gap && fh <= cap) { pages.push([]); used = 0; }
+          let fit = Math.floor((cap - used - PAD - gap) / lh);
+          if (fit < 2 && used > 0) { pages.push([]); used = 0; fit = Math.floor((cap - PAD - gap) / lh); }
+          let maxAcc = 1;
+          const cells = slots.map(sl => {
+            if (sl.shown && sl.i >= sl.ents.length) return null;
+            let j = sl.i, acc = 0;
+            while (j < sl.ents.length && (j === sl.i || acc + sl.ents[j].n <= fit)) { acc += sl.ents[j].n; j++; }
+            const cell = { idx: sl.idx, d: sl.d, seg: sl.ents.slice(sl.i, j), cont: sl.cont };
+            if (j > sl.i) sl.cont = true;
+            sl.i = j; sl.shown = true;
+            maxAcc = Math.max(maxAcc, acc);
+            return cell;
+          });
+          const h = Math.max(MINROW, PAD + maxAcc * lh);
+          pages[pages.length - 1].push({ cells, h });
+          used += h + gap;
+        } while (slots.some(sl => sl.i < sl.ents.length));
+      }
+      return { pages, lh };
+    };
+    // huruf terbesar yang tidak menambah jumlah halaman dibanding huruf minimal
+    const FS = [7, 6.6, 6.2, 5.8, 5.6];
+    const base = paginate(FS[FS.length - 1]).pages.length;
+    let fs = FS[FS.length - 1];
+    for (const f of FS) { if (paginate(f).pages.length === base) { fs = f; break; } }
+    const { pages, lh } = paginate(fs);
+    const nPages = pages.length;
+    if (ctx.fsLog) ctx.fsLog.push({ title: `${MONTHS[mo]} ${year}`, fs, pages: nPages });
+
+    const stat = sumStats(days.map(d => d.data));
+    pages.forEach((rows, pi) => {
+      newPage(doc, ctx);
+      header(doc, ctx, `${MONTHS[mo]} ${year}`, nPages > 1 ? `Rencana bulanan · hal ${pi + 1} dari ${nPages}` : 'Rencana bulanan · status tugas per hari', stat);
+      let y = top;
+      rows.forEach(({ cells, h }) => {
+        cells.forEach(c => {
+          if (!c) return;
+          const { d, seg, cont } = c;
+          const cx0 = MX + c.idx * (colW + colGap), areaX = cx0 + areaOff;
+          const sun = d.dt.getDay() === 0;
+          doc.setFillColor('#FFFFFF'); doc.setDrawColor(C.line); doc.setLineWidth(0.18);
+          doc.roundedRect(cx0, y, colW, h, 0.9, 0.9, 'FD');
+          doc.setFillColor(sun ? tint(ctx.theme, 0.16) : C.soft);
+          doc.rect(cx0 + 0.15, y + 0.15, dateW - 0.15, h - 0.3, 'F');
+          doc.setDrawColor(C.line); doc.line(cx0 + dateW, y, cx0 + dateW, y + h);
+          const cy = y + Math.min(h / 2 + 1.3, 4.1);
+          setTxt(doc, 7.5, 'bold', sun ? ctx.theme : C.text);
+          doc.text(String(d.dt.getDate()), cx0 + 1.6, cy);
+          setTxt(doc, 4.8, 'bold', sun ? ctx.theme : C.muted);
+          doc.text(cont ? 'lanj.' : DOW_SHORT[d.dt.getDay()], cx0 + dateW - 1.2, cy, { align: 'right' });
+          let line = 0;
+          seg.forEach(({ e, tl, n }) => {
+            drawEntryLine(doc, e, areaX, y + PAD / 2 + line * lh, areaW, lh, fs, true, tl);
+            line += n;
+          });
+        });
+        y += h + gap;
+      });
+    });
   }
 
   function renderWeek(doc, ctx, vm, start, from, to) {
@@ -371,7 +494,7 @@ const DailyPdfExport = (() => {
     const title = start.getMonth() === end.getMonth()
       ? `${start.getDate()} – ${end.getDate()} ${MONTHS[end.getMonth()]} ${end.getFullYear()}`
       : `${start.getDate()} ${MONTHS_SHORT[start.getMonth()]} – ${end.getDate()} ${MONTHS_SHORT[end.getMonth()]} ${end.getFullYear()}`;
-    renderPeriod(doc, ctx, { title, sub: 'Rencana mingguan · status tugas per hari', rows, showTime: true, big: true, fsMax: 8, minRow: 15.5 });
+    renderPeriod(doc, ctx, { title, sub: 'Rencana mingguan · status tugas per hari', rows, showTime: true, big: true, fsMax: 8, minRow: 15.5, colsOpts: [1, 2] });
   }
 
   // ═════════════ MODE: HARI (AGENDA) — 1 hari = 1 halaman ═════════════
@@ -604,7 +727,7 @@ const DailyPdfDialog = {
             <div class="dpd-modes">
               <button class="dpd-mode" :class="{on: mode==='month'}" @click="setMode('month')">
                 <span class="dpd-mode-ico">📆</span>
-                <span><div class="dpd-mode-name">Bulan</div><div class="dpd-mode-desc">1 bulan = 1 halaman (1 baris per hari)</div></span>
+                <span><div class="dpd-mode-name">Bulan</div><div class="dpd-mode-desc">2 kolom per halaman, hemat kertas</div></span>
               </button>
               <button class="dpd-mode" :class="{on: mode==='week'}" @click="setMode('week')">
                 <span class="dpd-mode-ico">📅</span>
@@ -631,6 +754,7 @@ const DailyPdfDialog = {
             </div>
           </div>
           <div v-if="err" class="dpd-err">{{ err }}</div>
+          <div v-else-if="mode==='month'" class="dpd-info">Ukuran <b>A5 portrait</b>, tata letak <b>2 kolom</b> per halaman. Tiap bulan minimal <b>{{ nPages }} halaman</b>; kalau tugasnya banyak, otomatis berlanjut ke halaman berikutnya. Mengikuti <b>filter agenda</b> yang sedang aktif.</div>
           <div v-else class="dpd-info">Akan jadi <b>{{ nPages }} halaman</b> ({{ modeWord }}) untuk {{ nDays }} hari. Ukuran <b>A5 portrait</b>, semua tugas dimuat di halaman yang sama (kalau padat, huruf otomatis mengecil). Mengikuti <b>filter agenda</b> yang sedang aktif.</div>
         </div>
         <div class="dpd-foot">
