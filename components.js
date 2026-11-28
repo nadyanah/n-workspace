@@ -8513,112 +8513,245 @@ const HabitTracker = {
         </div>
       </div>
 
-      <!-- 2. Interactive SVG Progress Chart with habit filter -->
-      <div class="drawer-section" style="margin-bottom: 28px; padding: 24px;">
-        <div class="flex-between" style="margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
-          <div>
-            <h3 style="font-size: 16px; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide-inline" style="color: var(--color-terracotta);"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
-              Grafik Progress Harian (Bulan {{ getActiveMonthName() }})
+      <!-- 4 + 2. Kartu Progress Habit (kiri, scroll, ber-border) & Grafik Progress Harian (kanan) -->
+      <div class="habit-split-row">
+        <div class="habit-split-cards drawer-section" style="margin-bottom: 0; padding: 20px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
+            <h3 style="font-size: 16px; margin: 0; display: flex; align-items: center; gap: 6px;">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide-inline" style="color: var(--color-terracotta);"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+              Kartu Progress Habit
+              <span v-if="habitSearchQuery" style="font-size: 11px; font-weight: normal; color: var(--text-muted); background: var(--bg-cream); border: 1px solid var(--color-sand); border-radius: 20px; padding: 2px 8px; margin-left: 4px;">{{ filteredHabitCards.length }} hasil</span>
             </h3>
-            <p style="color: var(--text-muted); font-size: 12px; margin: 0;">
-              <span v-if="selectedChartHabitId === null">Menampilkan akumulasi semua habit dari tanggal 1 sampai {{ daysInMonth }}.</span>
-              <span v-else>Menampilkan progres habit: <strong>{{ selectedChartHabitName }}</strong></span>
-            </p>
-          </div>
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <div style="background-color: var(--bg-cream); font-size: 12px; font-weight: 600; color: var(--color-sage); padding: 4px 12px; border-radius: 20px; border: 1px solid var(--color-sand);">
-              Rata-rata Harian: {{ chartCompletionRate }}% Selesai
-            </div>
-            <!-- Toggle collapse button -->
-            <button @click="chartCollapsed = !chartCollapsed"
-              :title="chartCollapsed ? 'Buka grafik' : 'Tutup grafik'"
-              style="background: var(--bg-cream); border: 1.5px solid var(--color-sand); border-radius: 8px; padding: 6px 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: background 0.15s; flex-shrink: 0;">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
-                :style="{ transition: 'transform 0.25s ease', transform: chartCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)' }">
-                <polyline points="6 9 12 15 18 9"></polyline>
+            <!-- Search Bar -->
+            <div v-if="habits.length > 0" style="position: relative; display: flex; align-items: center;">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 10px; color: var(--text-muted); pointer-events: none;">
+                <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
               </svg>
-            </button>
+              <input
+                type="text"
+                v-model="habitSearchQuery"
+                placeholder="Cari habit..."
+                style="font-size: 12px; padding: 7px 30px 7px 30px; border-radius: 20px; border: 1.5px solid var(--color-sand); background: var(--bg-cream); color: var(--text-dark); outline: none; width: 180px; transition: border-color 0.2s;"
+                @focus="$event.target.style.borderColor='var(--color-terracotta)'"
+                @blur="$event.target.style.borderColor='var(--color-sand)'"
+              />
+              <button v-if="habitSearchQuery" @click="habitSearchQuery = ''" style="position: absolute; right: 8px; background: none; border: none; cursor: pointer; color: var(--text-muted); display: flex; align-items: center; padding: 0; font-size: 14px; line-height: 1;">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              </button>
+            </div>
+          </div>
+
+          <div v-if="habits.filter(h => !h.archived).length === 0 && !habitSearchQuery" style="padding: 60px; text-align: center; color: var(--text-muted); background-color: var(--bg-cream); border-radius: 16px; border: 1px dashed var(--color-sand);">
+            <p style="font-size: 14px; margin-bottom: 8px;">Belum ada komitmen habit yang didaftarkan.</p>
+            <p style="font-size: 12px; color: var(--text-muted);">Klik "Buat Habit Baru" di atas untuk mulai merekam progres harian!</p>
+          </div>
+
+          <div v-else-if="filteredHabitCards.length === 0" style="padding: 40px; text-align: center; color: var(--text-muted); background-color: var(--bg-cream); border-radius: 16px; border: 1px dashed var(--color-sand);">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--color-sand); margin-bottom: 10px;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <p style="font-size: 13px;">Tidak ada habit yang cocok dengan "<strong>{{ habitSearchQuery }}</strong>"</p>
+          </div>
+
+          <div v-else class="habit-cards-scroll">
+            <div v-for="habit in filteredHabitCards" :key="habit.id" class="drawer-section"
+              :style="isSkippedToday(habit)
+                ? 'margin-bottom:0;padding:18px 20px;display:flex;flex-direction:column;gap:14px;border-color:rgba(234,179,8,0.4);background:linear-gradient(135deg,rgba(254,252,232,0.7) 0%,rgba(255,255,255,0) 60%);'
+                : 'margin-bottom:0;padding:18px 20px;display:flex;flex-direction:column;gap:14px;'">
+
+              <!-- Baris 1: Kategori + tombol edit/arsip/hapus -->
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+                <span style="font-size:10px;font-weight:bold;text-transform:uppercase;color:var(--color-terracotta);border:1px solid var(--color-sand);padding:3px 9px;border-radius:10px;background-color:var(--bg-cream);display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">
+                  <span v-if="habit.category === 'Kesehatan'" style="display:inline-flex;align-items:center;"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></span>
+                  <span v-else-if="habit.category === 'Produktivitas'" style="display:inline-flex;align-items:center;"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>
+                  <span v-else-if="habit.category === 'Pikiran'" style="display:inline-flex;align-items:center;"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1 0-3.88 2.5 2.5 0 0 1 0-3.88 2.5 2.5 0 0 1 0-3.88A2.5 2.5 0 0 1 9.5 2Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 0-3.88 2.5 2.5 0 0 0 0-3.88 2.5 2.5 0 0 0 0-3.88A2.5 2.5 0 0 0 14.5 2Z"/></svg></span>
+                  <span v-else-if="habit.category === 'Rutinitas'" style="display:inline-flex;align-items:center;"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+                  <span v-else style="display:inline-flex;align-items:center;"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8c0-1.7 1.3-3 3-3s3 1.3 3 3c0 2.5-2 4-3 5-1-1-3-2.5-3-5z"/></svg></span>
+                  <span>{{ habit.category }}</span>
+                </span>
+                <!-- Edit · Arsip · Hapus -->
+                <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                  <button class="card-nav-btn" @click="openEditHabit(habit)" title="Edit Habit"
+                    style="padding:4px;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;background-color:#EFF6FF;border:1px solid #BFDBFE;">
+                    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color:#3B82F6;"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                  </button>
+                  <button class="card-nav-btn" @click="archiveHabit(habit.id)" title="Sembunyikan habit (data tetap aman)"
+                    style="padding:4px;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;background-color:#FFFBEB;border:1px solid #FDE68A;">
+                    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color:#D97706;"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg>
+                  </button>
+                  <button class="card-nav-btn" @click="removeHabit(habit.id)" title="Hapus Habit permanen"
+                    style="padding:4px;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;background-color:var(--bg-cream);border:1px solid var(--color-sand);">
+                    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color:#D67B52;"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Baris 2: Nama habit -->
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span :style="{ width:'10px', height:'10px', borderRadius:'50%', backgroundColor: getHabitColor(habit), display:'inline-block', flexShrink:0 }"></span>
+                <h4 style="font-size:15px;margin:0;color:var(--text-dark);font-weight:700;line-height:1.3;">{{ habit.name }}</h4>
+              </div>
+
+              <!-- Baris 3: Waktu · status badges · tombol Libur -->
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <!-- Kiri: waktu + badge status -->
+                <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;flex:1;min-width:0;">
+                  <span v-if="habit.timeSchedule"
+                    style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:var(--color-terracotta);background:rgba(214,123,82,0.10);padding:3px 9px;border-radius:20px;border:1px solid rgba(214,123,82,0.25);">
+                    <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    {{ habit.timeSchedule }}
+                  </span>
+                  <span v-else
+                    style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;color:var(--text-muted);background:var(--bg-cream);padding:3px 9px;border-radius:20px;border:1px dashed var(--color-sand);">
+                    <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    Tanpa jadwal
+                  </span>
+                  <span v-if="isDoneTodayHabit(habit)"
+                    style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;color:#16a34a;background:#dcfce7;padding:3px 9px;border-radius:20px;border:1px solid #86efac;">
+                    <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                    Selesai
+                  </span>
+                  <span v-if="isSkippedToday(habit)"
+                    style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;color:#92400E;background:#FEF3C7;padding:3px 9px;border-radius:20px;border:1px solid #FDE68A;">
+                    🏖️ Libur
+                  </span>
+                </div>
+                <!-- Kanan: Tombol Libur Hari Ini -->
+                <button @click="toggleSkipToday(habit.id)"
+                  :title="isSkippedToday(habit) ? 'Batalkan libur — besok aktif otomatis' : 'Libur hari ini saja, besok aktif otomatis'"
+                  :style="isSkippedToday(habit)
+                    ? 'flex-shrink:0;display:inline-flex;align-items:center;gap:5px;padding:4px 10px;font-size:10.5px;font-weight:700;color:#15803D;background:#DCFCE7;border:1.5px solid #86EFAC;border-radius:20px;cursor:pointer;font-family:inherit;white-space:nowrap;'
+                    : 'flex-shrink:0;display:inline-flex;align-items:center;gap:5px;padding:4px 10px;font-size:10.5px;font-weight:700;color:#92400E;background:#FEF9C3;border:1.5px solid #FDE068;border-radius:20px;cursor:pointer;font-family:inherit;white-space:nowrap;'">
+                  <svg v-if="isSkippedToday(habit)" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                  <svg v-else viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m14.5 14-5 4"/><path d="m9.5 14 5 4"/></svg>
+                  {{ isSkippedToday(habit) ? 'Batalkan' : 'Libur Hari Ini' }}
+                </button>
+              </div>
+
+              <!-- Progress Bar -->
+              <div style="background-color: var(--bg-cream); border: 1px solid var(--color-sand); border-radius: 12px; padding: 10px;">
+                <div class="flex-between" style="font-size: 12px; color: var(--text-muted); margin-bottom: 6px;">
+                  <span>Perkembangan target: <strong>{{ getCheckedDaysCount(habit) }} / {{ habit.targetDaysPerMonth }} hari</strong></span>
+                  <span class="text-mono" style="font-weight: bold; color: var(--text-dark);">{{ getCompletionRate(habit) }}%</span>
+                </div>
+                <div style="width: 100%; background-color: var(--color-sand); height: 8px; border-radius: 10px; overflow: hidden;">
+                  <div :style="{ width: Math.min(getCompletionRate(habit), 100) + '%', backgroundColor: getHabitColor(habit) }" style="height: 100%; transition: width 0.3s ease; border-radius: 10px;"></div>
+                </div>
+                <span v-if="getCheckedDaysCount(habit) >= habit.targetDaysPerMonth" style="font-size: 10.5px; font-weight: bold; color: var(--color-sage); margin-top: 6px; display: inline-flex; align-items: center; gap: 4px;">
+                  <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide-inline" style="color: var(--color-terracotta);"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                  Target Kerapatan Tercapai!
+                </span>
+              </div>
+
+            </div>
           </div>
         </div>
-
-        <div v-show="!chartCollapsed">
-        <div v-if="habits.length > 0" style="display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap;">
-          <label style="font-size: 11px; font-weight: 600; color: var(--text-muted); white-space: nowrap;">Filter Habit:</label>
-          <div style="position: relative; display: inline-flex; align-items: center;">
-            <span v-if="selectedChartHabitId !== null" :style="{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: activeChartColor, display: 'inline-block', position: 'absolute', left: '10px', pointerEvents: 'none', zIndex: 1 }"></span>
-            <select
-              v-model="selectedChartHabitId"
-              style="font-size: 12px; font-weight: 600; padding: 6px 32px 6px 26px; border-radius: 20px; border: 1.5px solid var(--color-sand); background: var(--bg-cream); color: var(--text-dark); cursor: pointer; outline: none; appearance: none; -webkit-appearance: none; min-width: 180px; max-width: 260px; transition: border-color 0.2s;"
-              @focus="$event.target.style.borderColor='var(--color-terracotta)'"
-              @blur="$event.target.style.borderColor='var(--color-sand)'"
-            >
-              <option :value="null">🌿 Semua Habit</option>
-              <option v-for="habit in habits" :key="'dd-' + habit.id" :value="habit.id">{{ habit.name }}</option>
-            </select>
-            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; right: 10px; pointer-events: none; color: var(--text-muted);"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        <div class="habit-split-chart">
+        <div class="drawer-section" style="margin-bottom: 0; padding: 24px;">
+          <div class="flex-between" style="margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
+            <div>
+              <h3 style="font-size: 16px; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide-inline" style="color: var(--color-terracotta);"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+                Grafik Progress Harian (Bulan {{ getActiveMonthName() }})
+              </h3>
+              <p style="color: var(--text-muted); font-size: 12px; margin: 0;">
+                <span v-if="selectedChartHabitId === null">Menampilkan akumulasi semua habit dari tanggal 1 sampai {{ daysInMonth }}.</span>
+                <span v-else>Menampilkan progres habit: <strong>{{ selectedChartHabitName }}</strong></span>
+              </p>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <div style="background-color: var(--bg-cream); font-size: 12px; font-weight: 600; color: var(--color-sage); padding: 4px 12px; border-radius: 20px; border: 1px solid var(--color-sand);">
+                Rata-rata Harian: {{ chartCompletionRate }}% Selesai
+              </div>
+              <!-- Toggle collapse button -->
+              <button @click="chartCollapsed = !chartCollapsed"
+                :title="chartCollapsed ? 'Buka grafik' : 'Tutup grafik'"
+                style="background: var(--bg-cream); border: 1.5px solid var(--color-sand); border-radius: 8px; padding: 6px 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: background 0.15s; flex-shrink: 0;">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+                  :style="{ transition: 'transform 0.25s ease', transform: chartCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)' }">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+            </div>
           </div>
-        </div>
 
-        <!-- Render Custom SVG Line Chart -->
-        <div style="width: 100%; overflow-x: auto; padding-bottom: 6px;">
-          <div style="min-width: 600px; width: 100%;">
-            <svg viewBox="0 0 800 180" style="width: 100%; height: auto; overflow: visible;">
-              <defs>
-                <linearGradient :id="'habitGrad-' + chartColorId" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" :stop-color="activeChartColor" stop-opacity="0.25" />
-                  <stop offset="100%" :stop-color="activeChartColor" stop-opacity="0.02" />
-                </linearGradient>
-              </defs>
-
-              <!-- Horizontal Grid Lines -->
-              <g opacity="0.15" v-for="gridVal in [0, 25, 50, 75, 100]" :key="gridVal">
-                <line x1="45" :y1="getChartY(gridVal)" x2="780" :y2="getChartY(gridVal)" stroke="var(--text-dark)" stroke-dasharray="3 3" stroke-width="1" />
-                <text x="35" :y="getChartY(gridVal) + 4" text-anchor="end" style="font-size: 9px; font-family: monospace;" fill="var(--text-dark)">{{ gridVal }}%</text>
-              </g>
-
-              <!-- Fill Area -->
-              <path :d="chartAreaPath" :fill="'url(#habitGrad-' + chartColorId + ')'" />
-
-              <!-- Line Stroke -->
-              <path :d="chartLinePath" fill="none" :stroke="activeChartColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-
-              <!-- Daily Interaction -->
-              <g v-for="(day, dIdx) in currentDailyProgressList" :key="day.day">
-                <rect :x="getChartX(dIdx) - 10" y="15" width="20" height="125" fill="transparent" style="cursor: pointer;"
-                      @mouseenter="hoveredChartDay = day" @mouseleave="hoveredChartDay = null" />
-                <circle :cx="getChartX(dIdx)"
-                        :cy="getChartY(day.percentage)"
-                        :r="hoveredChartDay && hoveredChartDay.day === day.day ? 6 : 3"
-                        :fill="hoveredChartDay && hoveredChartDay.day === day.day ? activeChartColor : '#ffffff'"
-                        :stroke="activeChartColor"
-                        :stroke-width="hoveredChartDay && hoveredChartDay.day === day.day ? 2 : 1.5" />
-              </g>
-
-              <!-- Day Axis Labels -->
-              <template v-for="(day, dIdx) in currentDailyProgressList" :key="'lbl-' + day.day">
-                <text v-if="day.day % (daysInMonth > 20 ? 3 : 1) === 1 || day.day === daysInMonth"
-                      :x="getChartX(dIdx)" y="160" text-anchor="middle"
-                      style="font-size: 9px; font-weight: 500;" fill="var(--text-muted)">
-                  Tgl {{ day.day }}
-                </text>
-              </template>
-            </svg>
+          <div v-show="!chartCollapsed">
+          <div v-if="habits.length > 0" style="display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap;">
+            <label style="font-size: 11px; font-weight: 600; color: var(--text-muted); white-space: nowrap;">Filter Habit:</label>
+            <div style="position: relative; display: inline-flex; align-items: center;">
+              <span v-if="selectedChartHabitId !== null" :style="{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: activeChartColor, display: 'inline-block', position: 'absolute', left: '10px', pointerEvents: 'none', zIndex: 1 }"></span>
+              <select
+                v-model="selectedChartHabitId"
+                style="font-size: 12px; font-weight: 600; padding: 6px 32px 6px 26px; border-radius: 20px; border: 1.5px solid var(--color-sand); background: var(--bg-cream); color: var(--text-dark); cursor: pointer; outline: none; appearance: none; -webkit-appearance: none; min-width: 180px; max-width: 260px; transition: border-color 0.2s;"
+                @focus="$event.target.style.borderColor='var(--color-terracotta)'"
+                @blur="$event.target.style.borderColor='var(--color-sand)'"
+              >
+                <option :value="null">🌿 Semua Habit</option>
+                <option v-for="habit in habits" :key="'dd-' + habit.id" :value="habit.id">{{ habit.name }}</option>
+              </select>
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; right: 10px; pointer-events: none; color: var(--text-muted);"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            </div>
           </div>
-        </div>
 
-        <!-- Live Tooltip -->
-        <div style="height: 30px; display: flex; align-items: center; justify-content: center; margin-top: 10px;">
-          <span v-if="hoveredChartDay" class="text-mono" style="font-size: 13px; color: var(--color-terracotta); background-color: var(--bg-cream); padding: 4px 16px; border-radius: 20px; border: 1.5px solid var(--color-sand);">
-            <strong>Tanggal {{ hoveredChartDay.day }}:</strong>
-            <span v-if="selectedChartHabitId === null"> Selesai {{ hoveredChartDay.completed }} dari {{ habits.filter(h => !h.archived).length }} habit ({{ hoveredChartDay.percentage }}%)</span>
-            <span v-else> {{ hoveredChartDay.percentage === 100 ? 'Selesai' : 'Belum selesai' }} ({{ hoveredChartDay.percentage }}%)</span>
-          </span>
-          <span v-else style="font-size: 11.5px; color: var(--text-muted); font-style: italic;">
-            Letakkan kursor di atas grafik untuk memantau detail harian
-          </span>
+          <!-- Render Custom SVG Line Chart -->
+          <div style="width: 100%; overflow-x: auto; padding-bottom: 6px;">
+            <div style="min-width: 600px; width: 100%;">
+              <svg viewBox="0 0 800 180" style="width: 100%; height: auto; overflow: visible;">
+                <defs>
+                  <linearGradient :id="'habitGrad-' + chartColorId" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" :stop-color="activeChartColor" stop-opacity="0.25" />
+                    <stop offset="100%" :stop-color="activeChartColor" stop-opacity="0.02" />
+                  </linearGradient>
+                </defs>
+
+                <!-- Horizontal Grid Lines -->
+                <g opacity="0.15" v-for="gridVal in [0, 25, 50, 75, 100]" :key="gridVal">
+                  <line x1="45" :y1="getChartY(gridVal)" x2="780" :y2="getChartY(gridVal)" stroke="var(--text-dark)" stroke-dasharray="3 3" stroke-width="1" />
+                  <text x="35" :y="getChartY(gridVal) + 4" text-anchor="end" style="font-size: 9px; font-family: monospace;" fill="var(--text-dark)">{{ gridVal }}%</text>
+                </g>
+
+                <!-- Fill Area -->
+                <path :d="chartAreaPath" :fill="'url(#habitGrad-' + chartColorId + ')'" />
+
+                <!-- Line Stroke -->
+                <path :d="chartLinePath" fill="none" :stroke="activeChartColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+
+                <!-- Daily Interaction -->
+                <g v-for="(day, dIdx) in currentDailyProgressList" :key="day.day">
+                  <rect :x="getChartX(dIdx) - 10" y="15" width="20" height="125" fill="transparent" style="cursor: pointer;"
+                        @mouseenter="hoveredChartDay = day" @mouseleave="hoveredChartDay = null" />
+                  <circle :cx="getChartX(dIdx)"
+                          :cy="getChartY(day.percentage)"
+                          :r="hoveredChartDay && hoveredChartDay.day === day.day ? 6 : 3"
+                          :fill="hoveredChartDay && hoveredChartDay.day === day.day ? activeChartColor : '#ffffff'"
+                          :stroke="activeChartColor"
+                          :stroke-width="hoveredChartDay && hoveredChartDay.day === day.day ? 2 : 1.5" />
+                </g>
+
+                <!-- Day Axis Labels -->
+                <template v-for="(day, dIdx) in currentDailyProgressList" :key="'lbl-' + day.day">
+                  <text v-if="day.day % (daysInMonth > 20 ? 3 : 1) === 1 || day.day === daysInMonth"
+                        :x="getChartX(dIdx)" y="160" text-anchor="middle"
+                        style="font-size: 9px; font-weight: 500;" fill="var(--text-muted)">
+                    Tgl {{ day.day }}
+                  </text>
+                </template>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Live Tooltip -->
+          <div style="height: 30px; display: flex; align-items: center; justify-content: center; margin-top: 10px;">
+            <span v-if="hoveredChartDay" class="text-mono" style="font-size: 13px; color: var(--color-terracotta); background-color: var(--bg-cream); padding: 4px 16px; border-radius: 20px; border: 1.5px solid var(--color-sand);">
+              <strong>Tanggal {{ hoveredChartDay.day }}:</strong>
+              <span v-if="selectedChartHabitId === null"> Selesai {{ hoveredChartDay.completed }} dari {{ habits.filter(h => !h.archived).length }} habit ({{ hoveredChartDay.percentage }}%)</span>
+              <span v-else> {{ hoveredChartDay.percentage === 100 ? 'Selesai' : 'Belum selesai' }} ({{ hoveredChartDay.percentage }}%)</span>
+            </span>
+            <span v-else style="font-size: 11.5px; color: var(--text-muted); font-style: italic;">
+              Letakkan kursor di atas grafik untuk memantau detail harian
+            </span>
+          </div>
+          </div><!-- end v-show chartCollapsed -->
         </div>
-        </div><!-- end v-show chartCollapsed -->
+        </div>
       </div>
 
       <!-- 3. Habit Table Grid (31 kolom) -->
@@ -8698,137 +8831,6 @@ const HabitTracker = {
               </tr>
             </tbody>
           </table>
-        </div>
-      </div>
-
-      <!-- 4. Habit Cards (progress view) -->
-      <div>
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
-          <h3 style="font-size: 16px; margin: 0; display: flex; align-items: center; gap: 6px;">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide-inline" style="color: var(--color-terracotta);"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
-            Kartu Progress Habit
-            <span v-if="habitSearchQuery" style="font-size: 11px; font-weight: normal; color: var(--text-muted); background: var(--bg-cream); border: 1px solid var(--color-sand); border-radius: 20px; padding: 2px 8px; margin-left: 4px;">{{ filteredHabitCards.length }} hasil</span>
-          </h3>
-          <!-- Search Bar -->
-          <div v-if="habits.length > 0" style="position: relative; display: flex; align-items: center;">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 10px; color: var(--text-muted); pointer-events: none;">
-              <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-            <input
-              type="text"
-              v-model="habitSearchQuery"
-              placeholder="Cari habit..."
-              style="font-size: 12px; padding: 7px 30px 7px 30px; border-radius: 20px; border: 1.5px solid var(--color-sand); background: var(--bg-cream); color: var(--text-dark); outline: none; width: 180px; transition: border-color 0.2s;"
-              @focus="$event.target.style.borderColor='var(--color-terracotta)'"
-              @blur="$event.target.style.borderColor='var(--color-sand)'"
-            />
-            <button v-if="habitSearchQuery" @click="habitSearchQuery = ''" style="position: absolute; right: 8px; background: none; border: none; cursor: pointer; color: var(--text-muted); display: flex; align-items: center; padding: 0; font-size: 14px; line-height: 1;">
-              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-            </button>
-          </div>
-        </div>
-
-        <div v-if="habits.filter(h => !h.archived).length === 0 && !habitSearchQuery" style="padding: 60px; text-align: center; color: var(--text-muted); background-color: var(--bg-cream); border-radius: 16px; border: 1px dashed var(--color-sand);">
-          <p style="font-size: 14px; margin-bottom: 8px;">Belum ada komitmen habit yang didaftarkan.</p>
-          <p style="font-size: 12px; color: var(--text-muted);">Klik "Buat Habit Baru" di atas untuk mulai merekam progres harian!</p>
-        </div>
-
-        <div v-else-if="filteredHabitCards.length === 0" style="padding: 40px; text-align: center; color: var(--text-muted); background-color: var(--bg-cream); border-radius: 16px; border: 1px dashed var(--color-sand);">
-          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--color-sand); margin-bottom: 10px;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-          <p style="font-size: 13px;">Tidak ada habit yang cocok dengan "<strong>{{ habitSearchQuery }}</strong>"</p>
-        </div>
-
-        <div v-else class="grid-2" style="grid-template-columns: repeat(3, 1fr); gap: 20px; align-items: start;">
-          <div v-for="habit in filteredHabitCards" :key="habit.id" class="drawer-section"
-            :style="isSkippedToday(habit)
-              ? 'margin-bottom:0;padding:18px 20px;display:flex;flex-direction:column;gap:14px;border-color:rgba(234,179,8,0.4);background:linear-gradient(135deg,rgba(254,252,232,0.7) 0%,rgba(255,255,255,0) 60%);'
-              : 'margin-bottom:0;padding:18px 20px;display:flex;flex-direction:column;gap:14px;'">
-
-            <!-- Baris 1: Kategori + tombol edit/arsip/hapus -->
-            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
-              <span style="font-size:10px;font-weight:bold;text-transform:uppercase;color:var(--color-terracotta);border:1px solid var(--color-sand);padding:3px 9px;border-radius:10px;background-color:var(--bg-cream);display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">
-                <span v-if="habit.category === 'Kesehatan'" style="display:inline-flex;align-items:center;"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></span>
-                <span v-else-if="habit.category === 'Produktivitas'" style="display:inline-flex;align-items:center;"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>
-                <span v-else-if="habit.category === 'Pikiran'" style="display:inline-flex;align-items:center;"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1 0-3.88 2.5 2.5 0 0 1 0-3.88 2.5 2.5 0 0 1 0-3.88A2.5 2.5 0 0 1 9.5 2Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 0-3.88 2.5 2.5 0 0 0 0-3.88 2.5 2.5 0 0 0 0-3.88A2.5 2.5 0 0 0 14.5 2Z"/></svg></span>
-                <span v-else-if="habit.category === 'Rutinitas'" style="display:inline-flex;align-items:center;"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
-                <span v-else style="display:inline-flex;align-items:center;"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8c0-1.7 1.3-3 3-3s3 1.3 3 3c0 2.5-2 4-3 5-1-1-3-2.5-3-5z"/></svg></span>
-                <span>{{ habit.category }}</span>
-              </span>
-              <!-- Edit · Arsip · Hapus -->
-              <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
-                <button class="card-nav-btn" @click="openEditHabit(habit)" title="Edit Habit"
-                  style="padding:4px;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;background-color:#EFF6FF;border:1px solid #BFDBFE;">
-                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color:#3B82F6;"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                </button>
-                <button class="card-nav-btn" @click="archiveHabit(habit.id)" title="Sembunyikan habit (data tetap aman)"
-                  style="padding:4px;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;background-color:#FFFBEB;border:1px solid #FDE68A;">
-                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color:#D97706;"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg>
-                </button>
-                <button class="card-nav-btn" @click="removeHabit(habit.id)" title="Hapus Habit permanen"
-                  style="padding:4px;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;background-color:var(--bg-cream);border:1px solid var(--color-sand);">
-                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color:#D67B52;"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
-                </button>
-              </div>
-            </div>
-
-            <!-- Baris 2: Nama habit -->
-            <div style="display:flex;align-items:center;gap:8px;">
-              <span :style="{ width:'10px', height:'10px', borderRadius:'50%', backgroundColor: getHabitColor(habit), display:'inline-block', flexShrink:0 }"></span>
-              <h4 style="font-size:15px;margin:0;color:var(--text-dark);font-weight:700;line-height:1.3;">{{ habit.name }}</h4>
-            </div>
-
-            <!-- Baris 3: Waktu · status badges · tombol Libur -->
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-              <!-- Kiri: waktu + badge status -->
-              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;flex:1;min-width:0;">
-                <span v-if="habit.timeSchedule"
-                  style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:var(--color-terracotta);background:rgba(214,123,82,0.10);padding:3px 9px;border-radius:20px;border:1px solid rgba(214,123,82,0.25);">
-                  <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                  {{ habit.timeSchedule }}
-                </span>
-                <span v-else
-                  style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;color:var(--text-muted);background:var(--bg-cream);padding:3px 9px;border-radius:20px;border:1px dashed var(--color-sand);">
-                  <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                  Tanpa jadwal
-                </span>
-                <span v-if="isDoneTodayHabit(habit)"
-                  style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;color:#16a34a;background:#dcfce7;padding:3px 9px;border-radius:20px;border:1px solid #86efac;">
-                  <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                  Selesai
-                </span>
-                <span v-if="isSkippedToday(habit)"
-                  style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;color:#92400E;background:#FEF3C7;padding:3px 9px;border-radius:20px;border:1px solid #FDE68A;">
-                  🏖️ Libur
-                </span>
-              </div>
-              <!-- Kanan: Tombol Libur Hari Ini -->
-              <button @click="toggleSkipToday(habit.id)"
-                :title="isSkippedToday(habit) ? 'Batalkan libur — besok aktif otomatis' : 'Libur hari ini saja, besok aktif otomatis'"
-                :style="isSkippedToday(habit)
-                  ? 'flex-shrink:0;display:inline-flex;align-items:center;gap:5px;padding:4px 10px;font-size:10.5px;font-weight:700;color:#15803D;background:#DCFCE7;border:1.5px solid #86EFAC;border-radius:20px;cursor:pointer;font-family:inherit;white-space:nowrap;'
-                  : 'flex-shrink:0;display:inline-flex;align-items:center;gap:5px;padding:4px 10px;font-size:10.5px;font-weight:700;color:#92400E;background:#FEF9C3;border:1.5px solid #FDE068;border-radius:20px;cursor:pointer;font-family:inherit;white-space:nowrap;'">
-                <svg v-if="isSkippedToday(habit)" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-                <svg v-else viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m14.5 14-5 4"/><path d="m9.5 14 5 4"/></svg>
-                {{ isSkippedToday(habit) ? 'Batalkan' : 'Libur Hari Ini' }}
-              </button>
-            </div>
-
-            <!-- Progress Bar -->
-            <div style="background-color: var(--bg-cream); border: 1px solid var(--color-sand); border-radius: 12px; padding: 10px;">
-              <div class="flex-between" style="font-size: 12px; color: var(--text-muted); margin-bottom: 6px;">
-                <span>Perkembangan target: <strong>{{ getCheckedDaysCount(habit) }} / {{ habit.targetDaysPerMonth }} hari</strong></span>
-                <span class="text-mono" style="font-weight: bold; color: var(--text-dark);">{{ getCompletionRate(habit) }}%</span>
-              </div>
-              <div style="width: 100%; background-color: var(--color-sand); height: 8px; border-radius: 10px; overflow: hidden;">
-                <div :style="{ width: Math.min(getCompletionRate(habit), 100) + '%', backgroundColor: getHabitColor(habit) }" style="height: 100%; transition: width 0.3s ease; border-radius: 10px;"></div>
-              </div>
-              <span v-if="getCheckedDaysCount(habit) >= habit.targetDaysPerMonth" style="font-size: 10.5px; font-weight: bold; color: var(--color-sage); margin-top: 6px; display: inline-flex; align-items: center; gap: 4px;">
-                <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide-inline" style="color: var(--color-terracotta);"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                Target Kerapatan Tercapai!
-              </span>
-            </div>
-
-          </div>
         </div>
       </div>
 

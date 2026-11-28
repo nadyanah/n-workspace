@@ -15072,3 +15072,60 @@ html {
 }
 .moment-feed-title { font-size: 16px; font-weight: 800; }
 .moment-feed-caption { font-size: 14.5px; font-weight: 400; }
+
+/* ============================================================================
+   HABIT TRACKER — Kartu Progress Habit (kiri) + Grafik Progress Harian (kanan)
+   Tinggi kotak kartu = tinggi kotak grafik. Daftar kartu di-scroll di dalam kotak.
+   ============================================================================ */
+.habit-split-row {
+  display: grid;
+  grid-template-columns: clamp(360px, 34%, 450px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: stretch;
+  margin-bottom: 28px;
+}
+.habit-split-chart,
+.habit-split-cards { min-width: 0; }
+
+/* Kotak grafik ikut mengisi tinggi baris */
+.habit-split-chart > .drawer-section {
+  height: 100%;
+  box-sizing: border-box;
+}
+
+/* Kotak kartu: tingginya TIDAK ditentukan isinya (contain: size), tapi
+   mengikuti tinggi grafik. min-height menjaga kotak tetap layak dipakai
+   walau grafik sedang dilipat. */
+.habit-split-cards {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  contain: size;
+  min-height: 440px;
+}
+.habit-cards-scroll {
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-auto-rows: max-content;
+  align-content: start;
+  align-items: start;
+  gap: 16px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 6px 4px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-sand, #D9D0C3) transparent;
+}
+.habit-cards-scroll::-webkit-scrollbar { width: 5px; }
+.habit-cards-scroll::-webkit-scrollbar-track { background: transparent; }
+.habit-cards-scroll::-webkit-scrollbar-thumb { background: var(--color-sand, #D9D0C3); border-radius: 5px; }
+
+/* Layar sempit: kartu di atas, grafik di bawah — tinggi kartu dibatasi 75vh */
+@media (max-width: 1100px) {
+  .habit-split-row { grid-template-columns: minmax(0, 1fr); }
+  .habit-split-chart > .drawer-section { height: auto; }
+  .habit-split-cards { contain: none; min-height: 0; }
+  .habit-cards-scroll { flex: none; max-height: 75vh; }
+}
