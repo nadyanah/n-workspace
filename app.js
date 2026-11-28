@@ -1295,6 +1295,7 @@ app.component('wish-list-2026', WishList2026);
 app.component('daily-stok', DailyStok);
 app.component('page-guide', PageGuide);
 app.component('notif-sound-settings', NotifSoundSettings);
+app.component('daily-pdf-dialog', DailyPdfDialog);
 app.component('push-notif-toggle', PushNotifToggle);
 app.component('daily-question-float', DailyQuestionFloat);
 app.component('daily-question-float-circle', DailyQuestionFloatCircle);

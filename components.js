@@ -11064,6 +11064,18 @@ const GoogleCalendar = {
               <button :class="['gcal-view-btn', localView==='week' && 'active']" @click="localView='week'">Minggu</button>
               <button :class="['gcal-view-btn', localView==='agenda' && 'active']" @click="localView='agenda'">Agenda</button>
             </div>
+            <!-- Buat PDF: bulan / minggu / agenda + rentang tanggal (lihat daily-pdf-export.js) -->
+            <button class="gcal-pdf-btn" @click="showPdfDialog = true" title="Buat PDF dari Daily N">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 18 15 15"/></svg>
+              PDF
+            </button>
+            <daily-pdf-dialog
+              :show="showPdfDialog"
+              :view="localView"
+              :anchor="localFmtDate(localCurDate)"
+              :selected="localSelectedDate"
+              @close="showPdfDialog = false"
+              @generate="generateDailyPdf"></daily-pdf-dialog>
           </div>
         </div>
 
@@ -12302,6 +12314,7 @@ const GoogleCalendar = {
       filterGroup: 'all', // 'all', 'today', 'week'
       // --- Local Calendar State ---
       localView: 'agenda',
+      showPdfDialog: false, // dialog Buat PDF (daily-pdf-export.js)
       localCurDate: new Date(),
       localSelectedDate: (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })(),
       localEvents: (() => {
@@ -13706,6 +13719,19 @@ const GoogleCalendar = {
       } catch(_e) { /* ignore */ }
 
       return result;
+    },
+    // ── Buat PDF (bulan/minggu/agenda) — hanya MEMBACA data, lihat daily-pdf-export.js ──
+    generateDailyPdf(opts) {
+      try {
+        const pages = DailyPdfExport.generate(this, opts);
+        this.localSuccess = 'PDF berhasil dibuat (' + pages + ' halaman).';
+        setTimeout(() => { this.localSuccess = null; }, 4000);
+      } catch (e) {
+        console.error('[DailyPdf]', e);
+        this.localError = 'Gagal membuat PDF: ' + (e && e.message ? e.message : e);
+      } finally {
+        this.showPdfDialog = false;
+      }
     },
     localGoToLogbook() {
       globalThis.dispatchEvent(new CustomEvent('navigate-to-page', { detail: 'jobLogbook' }));
