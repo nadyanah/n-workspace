@@ -1224,7 +1224,7 @@ const ReminderPopup = {
         const raw = WorkspaceStorage.getItem('ws_manual_notifs');
         if (raw) {
           const manuals = JSON.parse(raw);
-          manuals.filter(m => reminderOccursOnDate(m, this.todayStr)).forEach(m => {
+          manuals.filter(m => reminderOccursOnDate(m, this.todayStr) && !isDailyBlockReminder(m)).forEach(m => {
             if (!base.find(b => b.id === m.id)) {
               base.push({
                 id: m.id,
@@ -1846,6 +1846,23 @@ const ReminderPopup = {
 };
 
 
+// ── Helper: pengingat kategori "Daily Block" = penanda jam saja di Agenda (strip tipis).
+// Tidak boleh memicu notifikasi, masuk daftar aksi, atau dihitung "terlewat". ──
+if (typeof isDailyBlockReminder === 'undefined') {
+  var isDailyBlockReminder = function(m) {
+    if (!m || !m.category) return false;
+    const norm = String(m.category).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (norm.includes('daily block')) return true;
+    try {
+      const raw = WorkspaceStorage.getItem('gcal_custom_reminder_categories');
+      const custom = raw ? JSON.parse(raw) : [];
+      const cat = custom.find(c => c.key === m.category);
+      if (cat) return String(cat.label).toLowerCase().trim() === 'daily block';
+    } catch(e) {}
+    return false;
+  };
+}
+
 // ── Helper: cek apakah pengingat manual berlaku pada tanggal tertentu ──
 // Mendukung recurrence ala Google Calendar: none, daily, weekly, monthly, yearly, weekday, custom
 // startDate (m.date) = tanggal mulai berlaku; recurrence menentukan pengulangan setelahnya
@@ -2178,7 +2195,7 @@ function _collectReminderBaseForDate(dateStr) {
   } catch(e) {}
   try {
     const raw = WorkspaceStorage.getItem('ws_manual_notifs');
-    if (raw) JSON.parse(raw).filter(m => reminderOccursOnDate(m, dateStr)).forEach(m => {
+    if (raw) JSON.parse(raw).filter(m => reminderOccursOnDate(m, dateStr) && !isDailyBlockReminder(m)).forEach(m => {
       if (!base.find(b => b.id === m.id))
         base.push({ id: m.id, title: m.title, subtitle: m.subtitle || 'Pengingat manual', time: m.time, endTime: m.endTime || null, type: 'manual' });
     });
@@ -2512,6 +2529,7 @@ function _reconcileMissedTaskPlans(log) {
         if (!m) return null; // sudah dihapus
         // Sudah dijadwal ulang (drag di Daily N / modal) sehingga tidak lagi jatuh
         // di tanggal entry ini → bukan lagi kelewat untuk tanggal lama.
+        if (isDailyBlockReminder(m)) return null; // Daily Block bukan aksi → buang dari log terlewat lama
         if (!reminderOccursOnDate(m, entry.date)) return null;
         const currentTitle = m.title;
         const currentSubtitle = m.subtitle || 'Pengingat manual';
@@ -3616,7 +3634,7 @@ const NotificationPanel = {
         const raw = WorkspaceStorage.getItem('ws_manual_notifs');
         if (raw) {
           const manuals = JSON.parse(raw);
-          manuals.filter(m => reminderOccursOnDate(m, this.todayStr)).forEach(m => {
+          manuals.filter(m => reminderOccursOnDate(m, this.todayStr) && !isDailyBlockReminder(m)).forEach(m => {
             if (!base.find(b => b.id === m.id)) {
               base.push({
                 id: m.id,

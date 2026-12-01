@@ -15129,3 +15129,48 @@ html {
   .habit-split-cards { contain: none; min-height: 0; }
   .habit-cards-scroll { flex: none; max-height: 75vh; }
 }
+
+/* ── Daily Block: strip tipis di sebelah kiri label jam. Warna ikut tema (My Mood Colour dari Beranda) ── */
+.gcal-daily-strip {
+  position: absolute;
+  width: 5px;
+  border-radius: 3px;
+  background: var(--color-terracotta, #D67B52);
+  opacity: 0.9;
+  cursor: pointer;
+  z-index: 3;
+  box-sizing: border-box;
+  transition: opacity 0.12s, filter 0.12s;
+}
+/* Area tap diperluas (±3px kiri-kanan) supaya gampang disentuh di HP */
+.gcal-daily-strip::before {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0;
+  left: -3px; right: -3px;
+}
+.gcal-daily-strip:hover { opacity: 1; filter: brightness(0.94); }
+/* Label kecil saat hover/tap — warna ikut tema */
+.gcal-daily-strip-label {
+  display: none;
+  position: absolute;
+  top: 0;
+  left: 10px;
+  z-index: 6;
+  max-width: 230px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 7px;
+  border: 1px solid var(--color-terracotta, #D67B52);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-terracotta, #D67B52) 20%, #fff);
+  color: var(--color-amber, #B8663F);
+  font-family: 'Outfit', sans-serif;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 15px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 1px 4px rgba(61,43,31,0.12);
+}
+.gcal-daily-strip:hover .gcal-daily-strip-label { display: block; }

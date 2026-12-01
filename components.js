@@ -11177,7 +11177,7 @@ const GoogleCalendar = {
         <!-- ========== AGENDA VIEW ========== -->
         <div v-if="localView==='agenda'" class="gcal-agenda-wrap">
 
-          <div v-if="localAgendaItems[0].allDayItems.length===0 && localAgendaItems[0].timedBlocks.length===0" class="gcal-agenda-empty">
+          <div v-if="localAgendaItems[0].allDayItems.length===0 && localAgendaItems[0].timedBlocks.length===0 && localAgendaItems[0].dailyStrips.length===0" class="gcal-agenda-empty">
             <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.4" style="color:#bdc1c6; margin:0 auto 12px; display:block;"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
             <p style="font-size:15px;color:#5f6368;font-weight:600;">Tidak ada acara mendatang</p>
             <p style="font-size:13px;color:#9aa0a6;margin-top:4px;">Klik "Set Pengingat" untuk menambahkan pengingat baru.</p>
@@ -11214,6 +11214,21 @@ const GoogleCalendar = {
             <div class="gcal-agenda-timeline-wrap">
               <div class="gcal-agenda-timeline-time-col">
                 <div v-for="h in localHours" :key="h" class="gcal-agenda-hour-label">{{ h }}</div>
+              </div>
+              <!-- Daily Block: strip tipis di SEBELAH KIRI label jam, warna = warna tema (My Mood Colour). Hover/tap: muncul label kecil, tap juga buka detail/edit -->
+              <div
+                v-for="band in group.dailyStrips"
+                :key="band.id"
+                class="gcal-daily-strip"
+                :style="{
+                  top: band.top + 'px',
+                  height: band.height + 'px',
+                  left: (2 + band.lane * 7) + 'px'
+                }"
+                :title="band.title + ' · ' + band.startLabel + ' – ' + band.endLabel"
+                @click.stop="localShowAgendaDetail(band)"
+              >
+                <span class="gcal-daily-strip-label">{{ band.title }} · {{ band.startLabel }}–{{ band.endLabel }}</span>
               </div>
               <div class="gcal-agenda-timeline-col"
                    @mousemove="localOnDragMouseMove($event)"
@@ -12805,6 +12820,7 @@ const GoogleCalendar = {
 
       const allDayItems = [];
       const timed = []; // { id, title, type, color, startMin, endMin, raw }
+      const dailyBands = []; // Daily Block → ditampilkan sebagai strip tipis di garis jam (bukan block di grid)
 
       // --- Local events (gcal_local_events) ---
       this.localEvents.filter(ev => ev.startDate === ds).forEach(ev => {
@@ -12884,7 +12900,10 @@ const GoogleCalendar = {
               const ev = eh * 60 + (em || 0);
               if (ev > startMin) endMin = ev;
             }
-            timed.push({ id, title: m.title, type: 'manual', category: cat, color, startMin, endMin, raw: m, done, missed, actionable: true });
+            const manualItem = { id, title: m.title, type: 'manual', category: cat, color, startMin, endMin, raw: m, done, missed, actionable: true };
+            // Daily Block = penanda saja: tidak ikut hitungan kolom (tidak menggeser block lain) dan tidak bisa "selesai"/terlewat.
+            if (this.isDailyPinnedItem(manualItem)) dailyBands.push({ ...manualItem, done: false, missed: false, actionable: false });
+            else timed.push(manualItem);
           } else {
             allDayItems.push({ id, title: m.title, type: 'manual', category: cat, color, raw: m, done, missed, actionable: true });
           }
@@ -12950,6 +12969,24 @@ const GoogleCalendar = {
         actionable: !!item.actionable
       }));
 
+      // --- Daily Block → strip tipis. Kalau ada 2 daily block yang jamnya tumpang tindih, yang kedua dst. dapat lane berikutnya ---
+      dailyBands.sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
+      const bandLanes = [];
+      const dailyStrips = dailyBands.map(item => {
+        let lane = bandLanes.findIndex(endMin => endMin <= item.startMin);
+        if (lane === -1) { lane = bandLanes.length; bandLanes.push(0); }
+        bandLanes[lane] = item.endMin;
+        return {
+          id: item.id, title: item.title, type: item.type, category: item.category, color: item.color, raw: item.raw,
+          top: item.startMin,
+          height: Math.max(item.endMin - item.startMin, 15),
+          lane,
+          startLabel: fmt(item.startMin),
+          endLabel: fmt(item.endMin),
+          done: false, missed: false, actionable: false
+        };
+      });
+
       let nowLineTop = null;
       if (isToday) {
         const now = new Date();
@@ -12961,6 +12998,7 @@ const GoogleCalendar = {
         dow: dows[dt.getDay()], day: dt.getDate(), mon: months[dt.getMonth()],
         allDayItems,
         timedBlocks,
+        dailyStrips,
         nowLineTop
       }];
     }
