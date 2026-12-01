@@ -11225,10 +11225,10 @@ const GoogleCalendar = {
                   height: band.height + 'px',
                   left: (2 + band.lane * 7) + 'px'
                 }"
-                :title="band.title + ' · ' + band.startLabel + ' – ' + band.endLabel"
+                :title="band.startLabel + ' – ' + band.endLabel + ' · ' + band.title"
                 @click.stop="localShowAgendaDetail(band)"
               >
-                <span class="gcal-daily-strip-label">{{ band.title }} · {{ band.startLabel }}–{{ band.endLabel }}</span>
+                <span class="gcal-daily-strip-label">{{ band.startLabel }}–{{ band.endLabel }} · {{ band.title }}</span>
               </div>
               <div class="gcal-agenda-timeline-col"
                    @mousemove="localOnDragMouseMove($event)"
