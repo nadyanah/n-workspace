@@ -11228,7 +11228,7 @@ const GoogleCalendar = {
                 :title="band.startLabel + ' – ' + band.endLabel + ' · ' + band.title"
                 @click.stop="localShowAgendaDetail(band)"
               >
-                <span class="gcal-daily-strip-label">{{ band.startLabel }}–{{ band.endLabel }} · {{ band.title }}</span>
+                <span class="gcal-daily-strip-label"><b class="gcal-daily-strip-time">{{ band.startLabel }}–{{ band.endLabel }}</b> · {{ band.title }}</span>
               </div>
               <div class="gcal-agenda-timeline-col"
                    @mousemove="localOnDragMouseMove($event)"

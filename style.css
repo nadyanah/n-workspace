@@ -15174,3 +15174,4 @@ html {
   box-shadow: 0 1px 4px rgba(61,43,31,0.12);
 }
 .gcal-daily-strip:hover .gcal-daily-strip-label { display: block; }
+.gcal-daily-strip-time { font-weight: 800; }
