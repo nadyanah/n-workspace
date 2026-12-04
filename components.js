@@ -4205,7 +4205,7 @@ const CalendarMoment = {
 // 3. Content Plan and Tracker Component
 const ContentTracker = {
   template: `
-    <div class="content-tracker" @click="showPlatDropdown = false; showUserDropdown = false">
+    <div class="content-tracker" @click="showPlatDropdown = false; showUserDropdown = false; agendaOpen = false">
       <div class="flex-between">
         <h2 style="font-size: 24px; font-weight: 800; color: var(--text-dark);">Content Plan & Tracker</h2>
         <div style="display: flex; gap: 8px; align-items: center;">
@@ -4228,6 +4228,98 @@ const ContentTracker = {
           </button>
           <button class="btn btn-primary" @click="openAddModal">Tambah Ide Konten</button>
         </div>
+      </div>
+
+      <!-- ── Papan Agenda Garapan — strip kaca ringkas; detail muncul sebagai popover (tidak menggeser layout) ── -->
+      <div style="position:relative; margin-top:14px; z-index:30;" @click.stop>
+        <div style="display:flex; align-items:center; gap:10px; padding:6px 8px 6px 12px; border-radius:14px; background:linear-gradient(135deg,rgba(255,240,228,0.62),rgba(255,255,255,0.55)); backdrop-filter:blur(16px) saturate(170%); -webkit-backdrop-filter:blur(16px) saturate(170%); border:1px solid rgba(255,255,255,0.75); box-shadow:0 6px 22px rgba(140,100,70,0.10), inset 0 1px 0 rgba(255,255,255,0.9);">
+          <button type="button" @click="agendaOpen = !agendaOpen" style="display:inline-flex; align-items:center; gap:7px; background:transparent; border:none; cursor:pointer; padding:0; flex-shrink:0;">
+            <span style="font-size:15px; line-height:1;">📢</span>
+            <span style="font-family:'Outfit',sans-serif; font-weight:700; font-size:13px; color:#2C2621;">Agenda</span>
+            <span v-if="contentAgenda.stats.today" style="font-size:10px; font-weight:800; color:#fff; background:#D67B52; padding:1px 7px; border-radius:20px;">{{ contentAgenda.stats.today }} hari ini</span>
+            <span v-if="contentAgenda.stats.overdue" style="font-size:10px; font-weight:800; color:#fff; background:#DC2626; padding:1px 7px; border-radius:20px;">{{ contentAgenda.stats.overdue }} lewat</span>
+          </button>
+
+          <span style="width:1px; height:18px; background:rgba(140,100,70,0.18); flex-shrink:0;"></span>
+
+          <!-- Chip pratinjau: geser ke samping, klik untuk lompat ke kartu -->
+          <div style="flex:1; min-width:0; display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; -ms-overflow-style:none;">
+            <span v-if="!agendaPreview.length" style="font-size:11.5px; color:#8A7E74; white-space:nowrap;">
+              Belum ada jadwal garapan ·
+              <a href="#" @click.prevent="agendaGoSchedule" style="color:#D67B52; font-weight:700; text-decoration:none;">atur di Daily N</a>
+            </span>
+            <button v-for="e in agendaPreview" :key="'pv-' + e.key" type="button" @click="agendaOpenEntry(e)" :title="e.title"
+              :style="{ flexShrink:0, display:'inline-flex', alignItems:'center', gap:'6px', maxWidth:'240px', padding:'4px 10px', borderRadius:'20px', cursor: e.itemId ? 'pointer' : 'default', fontSize:'11px', color:'#3D342D', background: e.overdue ? 'rgba(254,226,226,0.7)' : 'rgba(255,255,255,0.65)', border: '1px solid ' + (e.overdue ? 'rgba(220,38,38,0.25)' : 'rgba(214,123,82,0.22)') }">
+              <span :style="{ width:'6px', height:'6px', borderRadius:'50%', flexShrink:0, background: e.overdue ? '#DC2626' : (e.kind === 'release' ? '#8E7CC3' : '#D67B52') }"></span>
+              <span style="font-weight:700; white-space:nowrap;">{{ e.lbl }}<template v-if="e.time"> {{ e.time }}</template></span>
+              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; opacity:0.85;">{{ e.title }}</span>
+            </button>
+          </div>
+
+          <button type="button" @click="agendaOpen = !agendaOpen" :title="agendaOpen ? 'Tutup' : 'Lihat semua'"
+            style="width:26px; height:26px; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; background:rgba(255,255,255,0.7); border:1px solid rgba(140,100,70,0.15); border-radius:50%; cursor:pointer; color:#7A6F66; padding:0;">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" :style="{ transform: agendaOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+        </div>
+
+        <!-- Popover detail (melayang di atas konten, tidak mendorong layout) -->
+        <transition name="agenda-filter-slide">
+          <div v-if="agendaOpen" style="position:absolute; left:0; right:0; top:calc(100% + 8px); max-height:min(420px, 62vh); overflow-y:auto; border-radius:16px; padding:12px 14px; background:linear-gradient(135deg,rgba(255,246,238,0.88),rgba(255,255,255,0.82)); backdrop-filter:blur(22px) saturate(180%); -webkit-backdrop-filter:blur(22px) saturate(180%); border:1px solid rgba(255,255,255,0.85); box-shadow:0 18px 40px rgba(120,85,55,0.18), inset 0 1px 0 rgba(255,255,255,0.95);">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+              <span style="font-size:11px; font-weight:700; color:#7A6F66;">{{ contentAgenda.stats.range }} jadwal · {{ agendaRange === 'month' ? '30' : '7' }} hari ke depan</span>
+              <div class="gcal-view-toggle">
+                <button type="button" class="gcal-view-btn" :class="{ active: agendaRange === 'week' }" @click="agendaRange = 'week'">7 Hari</button>
+                <button type="button" class="gcal-view-btn" :class="{ active: agendaRange === 'month' }" @click="agendaRange = 'month'">30 Hari</button>
+              </div>
+            </div>
+
+            <div v-if="contentAgenda.total === 0" style="text-align:center; padding:14px 8px; font-size:12px; color:#7A6F66; line-height:1.6;">
+              Buat pengingat di Daily N → <strong>Arahkan ke → Content Tracker</strong>, pilih tahap &amp; kontennya, nanti tampil di sini.
+            </div>
+
+            <!-- Terlewat -->
+            <div v-if="contentAgenda.overdue.length" style="margin-bottom:8px;">
+              <div style="font-size:10px; font-weight:800; letter-spacing:0.7px; text-transform:uppercase; color:#DC2626; margin:2px 0 4px; font-family:'Hack',monospace;">⚠ Terlewat</div>
+              <div v-for="e in contentAgenda.overdue" :key="e.key" @click="agendaOpenEntry(e); agendaOpen = false"
+                style="display:flex; align-items:center; gap:10px; padding:7px 6px; border-radius:8px; cursor:pointer; border-bottom:1px solid rgba(140,100,70,0.08);">
+                <span style="min-width:74px; font-family:'Space Mono',monospace; font-size:10.5px; color:#DC2626;">{{ e.date }}</span>
+                <span style="flex:1; min-width:0; font-size:12.5px; font-weight:600; color:#2C2621; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ e.title }}</span>
+                <span v-if="e.stage" style="font-size:9.5px; font-weight:600; padding:1px 6px; border-radius:20px; background:rgba(243,232,255,0.8); color:#6B21A8; flex-shrink:0;">{{ e.stage }}</span>
+                <button v-if="e.kind === 'reminder'" type="button" @click.stop="agendaToggleDone(e)" title="Tandai selesai"
+                  style="width:22px; height:22px; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; background:rgba(255,255,255,0.8); border:1.5px solid #D6CEC5; border-radius:50%; cursor:pointer; color:#A3B18A; padding:0; font-size:11px;">✓</button>
+              </div>
+            </div>
+
+            <!-- Per hari -->
+            <div v-for="day in contentAgenda.days" :key="day.date" style="margin-bottom:8px;">
+              <div style="display:flex; align-items:center; gap:8px; margin:2px 0 4px;">
+                <span :style="{ fontSize:'10px', fontWeight:'800', letterSpacing:'0.7px', textTransform:'uppercase', fontFamily:'Hack, monospace', color: day.isToday ? '#D67B52' : '#8A7E74' }">{{ day.label }}</span>
+                <span style="font-size:9.5px; color:#B5AAA0; font-family:'Space Mono',monospace;">{{ day.date }}</span>
+                <span style="flex:1; height:1px; background:rgba(140,100,70,0.12);"></span>
+              </div>
+              <div v-for="e in day.entries" :key="e.key" @click="agendaOpenEntry(e); agendaOpen = false"
+                :style="{ display:'flex', alignItems:'center', gap:'10px', padding:'7px 6px', borderRadius:'8px', cursor: e.itemId ? 'pointer' : 'default', opacity: e.done ? 0.5 : 1, borderBottom:'1px solid rgba(140,100,70,0.08)', background: day.isToday ? 'rgba(214,123,82,0.06)' : 'transparent' }">
+                <span :style="{ width:'3px', alignSelf:'stretch', borderRadius:'3px', flexShrink:0, background: e.kind === 'release' ? '#8E7CC3' : '#D67B52' }"></span>
+                <span style="min-width:74px; font-family:'Space Mono',monospace; font-size:10.5px; color:#7A6F66; line-height:1.4;">
+                  <template v-if="e.time">{{ e.time }}<template v-if="e.endTime">–{{ e.endTime }}</template></template>
+                  <template v-else>Seharian</template>
+                </span>
+                <div style="flex:1; min-width:0;">
+                  <div :style="{ fontSize:'12.5px', fontWeight:'600', color:'#2C2621', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', textDecoration: e.done ? 'line-through' : 'none' }">{{ e.title }}</div>
+                  <div v-if="e.itemTitle || e.subtitle" style="font-size:10.5px; color:#9A8F85; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><template v-if="e.itemTitle">🔗 {{ e.itemTitle }}</template><template v-if="e.itemTitle && e.subtitle"> · </template>{{ e.subtitle }}</div>
+                </div>
+                <span :style="{ fontSize:'9.5px', fontWeight:'700', padding:'1px 7px', borderRadius:'20px', flexShrink:0, background: e.kind === 'release' ? 'rgba(237,233,254,0.9)' : 'rgba(255,237,213,0.9)', color: e.kind === 'release' ? '#5B21B6' : '#9A4A1F' }">{{ e.kind === 'release' ? '🚀 Rilis' : '⏰ Garap' }}</span>
+                <span v-if="e.stage" style="font-size:9.5px; font-weight:600; padding:1px 7px; border-radius:20px; background:rgba(243,232,255,0.8); color:#6B21A8; flex-shrink:0;">{{ e.stage }}</span>
+                <span v-if="e.platform" style="font-size:9.5px; font-weight:600; padding:1px 7px; border-radius:20px; background:rgba(255,255,255,0.8); border:1px solid rgba(140,100,70,0.15); color:#7A6F66; flex-shrink:0;">{{ e.platform }}</span>
+                <span v-if="e.recurring" style="font-size:9.5px; font-weight:600; padding:1px 7px; border-radius:20px; background:rgba(224,242,254,0.9); color:#075985; flex-shrink:0;">🔁 {{ e.recurring }}</span>
+                <button v-if="e.kind === 'reminder'" type="button" @click.stop="agendaToggleDone(e)" :title="e.done ? 'Batalkan selesai' : 'Tandai selesai'"
+                  :style="{ width:'22px', height:'22px', flexShrink:0, display:'inline-flex', alignItems:'center', justifyContent:'center', borderRadius:'50%', cursor:'pointer', padding:0, fontSize:'11px', border:'1.5px solid ' + (e.done ? '#A3B18A' : '#D6CEC5'), background: e.done ? '#A3B18A' : 'rgba(255,255,255,0.8)', color: e.done ? '#fff' : '#A3B18A' }">✓</button>
+              </div>
+            </div>
+
+            <p v-if="contentAgenda.total > 0 && !contentAgenda.days.length && !contentAgenda.overdue.length" style="margin:0; font-size:12px; color:#7A6F66;">Tidak ada jadwal di rentang ini.</p>
+          </div>
+        </transition>
       </div>
 
       <!-- Filters Bar -->
@@ -4315,6 +4407,7 @@ const ContentTracker = {
               <div v-for="item in getItemsInCol(col)" 
                    :key="item.id" 
                    class="board-card" 
+                   :id="'ct-card-' + item.id"
                    draggable="true" 
                    @dragstart="onDragStart($event, item)"
                    @dragend="draggedOverCol = null"
@@ -4344,6 +4437,11 @@ const ContentTracker = {
                       </svg>
                     </button>
                   </div>
+                </div>
+
+                <!-- ── Badge jadwal garap dari Pengingat (Agenda Garapan) ── -->
+                <div v-if="contentAgenda.byItem[item.id]" style="display:inline-flex; align-items:center; gap:4px; margin-top:5px; padding:2px 7px; border-radius:6px; background:rgba(214,123,82,0.12); color:#B45F36; font-size:10px; font-weight:700;">
+                  📢 Digarap {{ contentAgenda.byItem[item.id].label }}
                 </div>
 
                 <!-- ── Collapsed preview: platform pill + tanggal kecil ── -->
@@ -5091,6 +5189,10 @@ const ContentTracker = {
       showAddModal: false,
       showSettingsModal: false,
       showNotesModal: false,
+      // Papan "Agenda Garapan" (pengumuman jadwal garap/rilis konten)
+      agendaOpen: false,
+      agendaRange: 'week', // 'week' = 7 hari ke depan, 'month' = 30 hari
+      agendaTick: 0,
       pageNotes: '', // teks scratchpad LAMA — hanya dibaca untuk migrasi, key lama tidak pernah ditimpa/dihapus
       // Catatan Umum versi card: [{ id, date, category, title, body, color }]
       generalNotes: [],
@@ -5335,14 +5437,121 @@ const ContentTracker = {
       this.form.title = `Konten - ${data.tasks.substring(0, 35)}${data.tasks.length > 35 ? '...' : ''}`;
     };
     globalThis.addEventListener('sync-logbook-content', this.handleSyncEvent);
+    // Refresh Agenda Garapan kalau status selesai pengingat berubah dari tempat lain
+    this._agendaRefresh = () => { this.agendaTick++; };
+    globalThis.addEventListener('ws-notif-status-updated', this._agendaRefresh);
   },
   beforeUnmount() {
     if (this.handleSyncEvent) {
       globalThis.removeEventListener('sync-logbook-content', this.handleSyncEvent);
     }
+    if (this._agendaRefresh) globalThis.removeEventListener('ws-notif-status-updated', this._agendaRefresh);
     clearTimeout(this.notesSaveTimer);
   },
   computed: {
+    // Pratinjau ringkas untuk strip kaca: terlewat dulu, lalu yang akan datang (maks 8, belum selesai)
+    agendaPreview() {
+      const ag = this.contentAgenda;
+      const list = [
+        ...ag.overdue.map(e => ({ ...e, lbl: 'Lewat' })),
+        ...ag.days.flatMap(d => d.entries.filter(e => !e.done).map(e => ({ ...e, lbl: d.label })))
+      ];
+      return list.slice(0, 8);
+    },
+    // ── Agenda Garapan: gabungan pengingat yang diarahkan ke Content Tracker + jadwal rilis konten ──
+    contentAgenda() {
+      void this.agendaTick;
+      const DOW = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+      const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      const REC = { daily: 'Harian', weekly: 'Mingguan', monthly: 'Bulanan', yearly: 'Tahunan', weekday: 'Hari kerja', custom: 'Berulang' };
+      const horizon = this.agendaRange === 'month' ? 30 : 7;
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const todayStr = localDateStr(today);
+      const addDays = (n) => { const d = new Date(today); d.setDate(d.getDate() + n); return d; };
+      const lastStr = localDateStr(addDays(horizon - 1));
+      const backStr = localDateStr(addDays(-14));
+      const read = (k, fb) => { try { const v = JSON.parse(WorkspaceStorage.getItem(k) || ''); return (v === null || v === undefined) ? fb : v; } catch (_e) { return fb; } };
+
+      const manuals = read('ws_manual_notifs', []).filter(m => m && m.page === 'contentTracker');
+      const status = read('ws_notif_action_status', {});
+      const isDone = (d, id) => !!(status[d] && status[d][id] === true);
+      const itemMap = {};
+      (this.items || []).forEach(i => { itemMap[String(i.id)] = i; });
+
+      const dayLabel = (ds) => {
+        const d = new Date(ds + 'T00:00:00');
+        const diff = Math.round((d - today) / 86400000);
+        if (diff === 0) return 'Hari ini';
+        if (diff === 1) return 'Besok';
+        if (diff === -1) return 'Kemarin';
+        return DOW[d.getDay()] + ', ' + d.getDate() + ' ' + MON[d.getMonth()];
+      };
+
+      const entries = [];
+      const mkReminder = (m, ds, overdue) => {
+        const it = m.targetItem ? itemMap[String(m.targetItem)] : null;
+        const rec = m.recurrence && m.recurrence !== 'none' ? (REC[m.recurrence] || 'Berulang') : '';
+        return {
+          key: 'r-' + m.id + '-' + ds, kind: 'reminder', id: m.id, date: ds,
+          time: m.time || '', endTime: m.endTime || '',
+          title: m.title, subtitle: (m.subtitle && m.subtitle !== 'Pengingat manual') ? m.subtitle : '',
+          stage: m.section ? String(m.section).replace(/^col_/, '') : '',
+          itemId: it ? it.id : null, itemTitle: it ? it.title : '', platform: it ? (it.platform || '') : '',
+          itemStatus: it ? (it.status || '') : '', recurring: rec,
+          done: isDone(ds, m.id), overdue: !!overdue
+        };
+      };
+
+      manuals.forEach(m => {
+        for (let i = 0; i < horizon; i++) {
+          const ds = localDateStr(addDays(i));
+          if (reminderOccursOnDate(m, ds)) entries.push(mkReminder(m, ds, false));
+        }
+        // Pengingat sekali-jalan yang sudah lewat (14 hari terakhir) & belum dicentang → Terlewat
+        const nonRec = !m.recurrence || m.recurrence === 'none';
+        if (nonRec && m.date && m.date < todayStr && m.date >= backStr && !isDone(m.date, m.id)) {
+          entries.push(mkReminder(m, m.date, true));
+        }
+      });
+
+      (this.items || []).forEach(it => {
+        if (!it.dueDate || it.status === 'Published') return;
+        const overdue = it.dueDate < todayStr;
+        if (!overdue && it.dueDate > lastStr) return;
+        entries.push({
+          key: 'c-' + it.id, kind: 'release', id: it.id, date: it.dueDate,
+          time: it.dueTime || '', endTime: '', title: it.title, subtitle: '',
+          stage: it.status || '', itemId: it.id, itemTitle: '', platform: it.platform || '',
+          itemStatus: it.status || '', recurring: '', done: false, overdue
+        });
+      });
+
+      entries.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) || (a.time || '').localeCompare(b.time || ''));
+
+      const overdue = entries.filter(e => e.overdue);
+      const upcoming = entries.filter(e => !e.overdue);
+      const dayMap = {};
+      upcoming.forEach(e => { (dayMap[e.date] = dayMap[e.date] || []).push(e); });
+      const days = Object.keys(dayMap).sort().map(ds => ({ date: ds, label: dayLabel(ds), isToday: ds === todayStr, entries: dayMap[ds] }));
+
+      const byItem = {};
+      upcoming.forEach(e => {
+        if (e.kind !== 'reminder' || e.done || !e.itemId || byItem[e.itemId]) return;
+        byItem[e.itemId] = { date: e.date, label: dayLabel(e.date) + (e.time ? ' · ' + e.time : '') };
+      });
+
+      const open = (list) => list.filter(e => !e.done);
+      return {
+        days, overdue, byItem,
+        stats: {
+          today: open(upcoming.filter(e => e.date === todayStr)).length,
+          range: open(upcoming).length,
+          overdue: overdue.length,
+          release: upcoming.filter(e => e.kind === 'release').length
+        },
+        total: entries.length
+      };
+    },
     // Opsi dropdown form note platform: daftar platform aktif (+ platform note yang sedang diedit kalau sudah tidak ada di daftar)
     pnPlatformOptions() {
       const list = (this.platforms || []).filter(p => p && p !== '__CUSTOM__');
@@ -5370,6 +5579,42 @@ const ContentTracker = {
     }
   },
   methods: {
+    // ── Agenda Garapan ──
+    agendaToggleDone(e) {
+      if (!e || e.kind !== 'reminder') return;
+      try {
+        const raw = WorkspaceStorage.getItem('ws_notif_action_status');
+        const st = raw ? JSON.parse(raw) : {};
+        if (!st[e.date]) st[e.date] = {};
+        const nowDone = st[e.date][e.id] !== true;
+        if (nowDone) st[e.date][e.id] = true; else delete st[e.date][e.id];
+        WorkspaceStorage.setItem('ws_notif_action_status', JSON.stringify(st));
+        globalThis.dispatchEvent(new CustomEvent('ws-notif-status-updated', {
+          detail: { date: e.date, id: e.id, done: nowDone, source: 'contentTracker' }
+        }));
+      } catch (_e) { /* ignore */ }
+      this.agendaTick++;
+    },
+    agendaOpenEntry(e) {
+      const item = (this.items || []).find(i => String(i.id) === String(e.itemId));
+      if (!item) return;
+      if (this.viewMode !== 'kanban') { this.startEdit(item); return; }
+      this.collapsedCols.delete(item.status);
+      this.collapsedCols = new Set(this.collapsedCols);
+      this.expandedCards.add(item.id);
+      this.expandedCards = new Set(this.expandedCards);
+      this.$nextTick(() => {
+        const el = document.getElementById('ct-card-' + item.id);
+        if (!el) return;
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const prev = el.style.boxShadow;
+        el.style.boxShadow = '0 0 0 3px #D67B52';
+        setTimeout(() => { el.style.boxShadow = prev; }, 2200);
+      });
+    },
+    agendaGoSchedule() {
+      globalThis.dispatchEvent(new CustomEvent('navigate-to-page', { detail: 'googleCalendar' }));
+    },
     // ── Catatan Umum (scratchpad bebas, terpisah dari kartu konten) ──
     // Catatan Umum versi card disimpan di key baru; key teks lama (content_page_notes) tidak disentuh lagi.
     saveGeneralNotes() {
@@ -11714,6 +11959,10 @@ const GoogleCalendar = {
                       <span style="opacity:0.45; padding-left:8px;">↳</span>
                       <span style="font-size:11px;color:var(--text-muted);">{{ localReminderItems.find(i=>i.value===localNewReminder.targetItem)?.label || localNewReminder.targetItem }}</span>
                     </template>
+                    <div v-if="localNewReminder.page === 'contentTracker'" style="margin-top:6px; padding-top:6px; border-top:1px dashed rgba(214,123,82,0.35); font-size:11px; color:#B45F36; font-weight:600;">
+                      📢 Pengingat ini otomatis tampil di <em>Agenda Garapan</em> halaman Content Tracker
+                      <span v-if="localNewReminder.targetItem"> &amp; jadi badge di kartu kontennya.</span>
+                    </div>
                   </div>
                   <div v-else style="margin-top:4px; padding:10px; border-radius:8px; border:1.5px dashed var(--color-sand,#D6CEC5); text-align:center;">
                     <p style="font-size:11px; color:var(--text-muted); margin:0; line-height:1.6;">Pilih halaman untuk mengarahkan pengingat ini ke section & item tertentu.</p>
