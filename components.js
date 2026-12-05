@@ -4648,150 +4648,117 @@ const ContentTracker = {
 
       <!-- Add/Edit Content Modal -->
       <div v-if="showAddModal" class="modal-backdrop" @click.self="showAddModal = false">
-        <div class="moment-modal" style="max-height: 90vh; overflow-y: auto; max-width: 700px; width: 100%;">
-          <div class="flex-between" style="margin-bottom: 18px;">
-            <h3 style="font-size: 18px; font-weight: 700; color: var(--text-dark);">
-              {{ isEditing ? 'Ubah Konten Planning' : 'Buat Konten Planning Baru' }}
-            </h3>
-            <button class="close-btn" @click="showAddModal = false">×</button>
+        <div class="moment-modal" style="max-width: 720px; width: 100%; max-height: 90vh; padding: 0; display: flex; flex-direction: column; overflow: hidden; text-align: left;">
+
+          <!-- Header (tetap terlihat) -->
+          <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 28px 16px; border-bottom: 1.5px solid #EAE5DD;">
+            <div>
+              <h3 style="font-size: 18px; font-weight: 700; color: var(--text-dark); margin: 0;">
+                {{ isEditing ? 'Ubah Konten Planning' : 'Buat Konten Planning Baru' }}
+              </h3>
+              <p style="font-size: 12px; color: #9A8F85; margin: 4px 0 0; line-height: 1.4;">
+                {{ isEditing ? 'Perbarui detail konten, lalu simpan.' : 'Isi detail ide konten. Platform & username tinggal klik.' }}
+              </p>
+            </div>
+            <button type="button" class="close-btn" @click="showAddModal = false" style="line-height: 1; padding: 0 2px;">×</button>
           </div>
-          <form @submit.prevent="saveItem">
-            <div class="form-group">
-              <label>Judul Konten</label>
-              <input type="text" class="form-input" v-model="form.title" placeholder="cth., Video Panduan Setup Vue 3" required />
-            </div>
-            
-            <div class="grid-2">
-              <div class="form-group" style="position: relative;">
-                <label>Platform / Channel</label>
-                <div style="position: relative;">
-                  <div @click.stop="showPlatDropdown = !showPlatDropdown; showUserDropdown = false;" 
-                       class="form-input" 
-                       style="height: 38px; display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; cursor: pointer; border: 1.5px solid #EAE5DD; border-radius: 8px; background-color: #FFF; font-size: 13.5px; user-select: none;">
-                    <span style="font-weight: 500; color: #2C2621;">
-                      {{ form.platform === '__CUSTOM__' ? 'Platform Kustom...' : form.platform }}
-                    </span>
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide-inline" style="color: #7A6F66;"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                  </div>
-                  
-                  <div v-if="showPlatDropdown" 
-                       style="position: absolute; top: 100%; left: 0; right: 0; background: #FFFFFF; border: 1.5px solid #EAE5DD; border-radius: 8px; box-shadow: var(--shadow-md); z-index: 9999; margin-top: 4px; max-height: 200px; overflow-y: auto;">
-                    <div v-for="plat in platforms" 
-                         :key="plat" 
-                         @click="selectPlatform(plat)"
-                         style="display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; cursor: pointer; transition: background-color 0.2s;"
-                         class="custom-dropdown-item">
-                      <span style="font-size: 13px; color: #2C2621;">{{ plat }}</span>
-                      
-                      <button v-if="platforms.length > 1"
-                              type="button" 
-                              @click.stop="removePlatform(plat)" 
-                              title="Hapus platform ini dari daftar"
-                              style="background: transparent; border: 1px solid transparent; color: #DC2626; cursor: pointer; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 4px;"
-                              class="btn-delete-option">
-                        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide-inline"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
-                      </button>
-                    </div>
-                    
-                    <div @click="selectCustomPlatform" 
-                         style="padding: 8px 12px; font-size: 12.5px; font-weight: 600; color: var(--color-terracotta); border-top: 1.5px dashed #F5F2EB; cursor: pointer; background: #FCFAF7;"
-                         class="custom-dropdown-add-btn">
-                      + Tambah Platform Kustom...
-                    </div>
-                  </div>
+
+          <form @submit.prevent="saveItem" style="display: flex; flex-direction: column; flex: 1; min-height: 0;">
+            <!-- Isi form (area yang di-scroll) -->
+            <div style="flex: 1; min-height: 0; overflow-y: auto; padding: 22px 28px; display: flex; flex-direction: column; gap: 22px;">
+
+              <!-- 1. Judul -->
+              <div class="form-group" style="margin-bottom: 0;">
+                <label>Judul Konten</label>
+                <input type="text" class="form-input" v-model="form.title" placeholder="cth., Video Panduan Setup Vue 3" required style="height: 42px; font-size: 14.5px; font-weight: 600;" />
+              </div>
+
+              <!-- 2. Distribusi: platform + username -->
+              <div style="background: #FCFAF7; border: 1.5px solid #EAE5DD; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 16px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                  <span style="font-size: 11px; font-weight: 800; color: #9A8F85; text-transform: uppercase; letter-spacing: 0.8px;">Distribusi</span>
+                  <button type="button" @click="showSettingsModal = true"
+                          style="background: none; border: none; padding: 0; cursor: pointer; font-size: 11.5px; font-weight: 700; color: var(--color-terracotta, #D67B52);">
+                    Kelola daftar di Pengaturan Board →
+                  </button>
                 </div>
-                <input type="text"
-                       v-if="form.platform === '__CUSTOM__'"
-                       class="form-input animate-fade-in"
-                       v-model="customPlatformName"
-                       placeholder="Ketik platform kustom Anda..."
-                       style="margin-top: 6px; height: 38px;"
-                       required />
-              </div>
-              <div class="form-group">
-                <label>Target Tanggal Rilis</label>
-                <input type="date" class="form-input" v-model="form.dueDate"
-                       style="height: 38px;" />
-              </div>
-            </div>
 
-            <div class="grid-2">
-              <div class="form-group">
-                <label>Target Jam Rilis</label>
-                <input type="time" class="form-input" v-model="form.dueTime" style="height: 38px;" />
-              </div>
-              <div class="form-group">
-                <label>Hashtag</label>
-                <input type="text" class="form-input" v-model="form.hashtag" placeholder="cth., #contentplanning #vuejs" style="height: 38px;" />
-              </div>
-            </div>
-
-            <div class="grid-2">
-              <div class="form-group">
-                <label>Konsep</label>
-                <textarea class="form-input" v-model="form.concept" rows="4" placeholder="Konsep besar / angle konten..." style="min-height: 100px; resize: vertical;"></textarea>
-              </div>
-              <div class="form-group">
-                <label>Hook</label>
-                <textarea class="form-input" v-model="form.hook" rows="4" placeholder="Kalimat pembuka / hook untuk menarik perhatian..." style="min-height: 100px; resize: vertical;"></textarea>
-              </div>
-            </div>
-
-            <!-- Username Select (bisa custom sendiri inputannya, dengan tombol minus hapus pilihan) -->
-            <div class="form-group" style="position: relative;">
-              <label>Username Kontributor / Creator</label>
-              <div style="position: relative;">
-                <div @click.stop="showUserDropdown = !showUserDropdown; showPlatDropdown = false;" 
-                     class="form-input" 
-                     style="height: 38px; display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; cursor: pointer; border: 1.5px solid #EAE5DD; border-radius: 8px; background-color: #FFF; font-size: 13.5px; user-select: none;">
-                  <span style="font-weight: 500; color: #2C2621;">
-                    {{ form.username === '__NEW_USER__' ? 'Username Kustom...' : form.username }}
-                  </span>
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide-inline" style="color: #7A6F66;"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                </div>
-                
-                <div v-if="showUserDropdown" 
-                     style="position: absolute; top: 100%; left: 0; right: 0; background: #FFFFFF; border: 1.5px solid #EAE5DD; border-radius: 8px; box-shadow: var(--shadow-md); z-index: 9999; margin-top: 4px; max-height: 200px; overflow-y: auto;">
-                  <div v-for="u in orderedUsernames()" 
-                       :key="u" 
-                       @click="selectUsername(u)"
-                       style="display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; cursor: pointer; transition: background-color 0.2s;"
-                       class="custom-dropdown-item">
-                    <span style="font-size: 13px; color: #2C2621;">{{ u }}<span v-if="platformLinkedUsernames(form.platform).includes(u)" style="margin-left: 6px; font-size: 10px; font-weight: 700; color: var(--color-terracotta);">★ {{ form.platform }}</span></span>
-                    
-                    <button v-if="usernames.length > 1"
-                            type="button" 
-                            @click.stop="removeUsername(u)" 
-                            title="Hapus username ini dari daftar"
-                            style="background: transparent; border: 1px solid transparent; color: #DC2626; cursor: pointer; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 4px;"
-                            class="btn-delete-option">
-                      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide-inline"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label>Platform / Channel</label>
+                  <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                    <button v-for="plat in platformChoices" :key="'fp-' + plat" type="button"
+                            @click="selectPlatform(plat)"
+                            :style="chipStyle(form.platform === plat)">
+                      {{ plat }}<span v-if="!platforms.includes(plat)" style="font-weight: 500; opacity: 0.75; margin-left: 4px;">(belum terdaftar)</span>
                     </button>
+                    <span v-if="platformChoices.length === 0" style="font-size: 12px; color: #9A8F85;">Belum ada platform — tambahkan lewat Pengaturan Board.</span>
                   </div>
-                  
-                  <div @click="selectCustomUsername" 
-                       style="padding: 8px 12px; font-size: 12.5px; font-weight: 600; color: var(--color-terracotta); border-top: 1.5px dashed #F5F2EB; cursor: pointer; background: #FCFAF7;"
-                       class="custom-dropdown-add-btn">
-                    + Tambah Username Kustom...
+                </div>
+
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label>Username Kontributor / Creator</label>
+                  <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                    <button v-for="u in usernameChoices" :key="'fu-' + u" type="button"
+                            @click="selectUsername(u)"
+                            :style="chipStyle(form.username === u)">
+                      {{ u }}<span v-if="platformLinkedUsernames(form.platform).includes(u)" style="margin-left: 5px; font-size: 10px; font-weight: 700;">★ {{ form.platform }}</span><span v-if="!usernames.includes(u)" style="font-weight: 500; opacity: 0.75; margin-left: 4px;">(belum terdaftar)</span>
+                    </button>
+                    <span v-if="usernameChoices.length === 0" style="font-size: 12px; color: #9A8F85;">Belum ada username — tambahkan lewat Pengaturan Board.</span>
                   </div>
                 </div>
               </div>
-              <input type="text"
-                     v-if="form.username === '__NEW_USER__'"
-                     class="form-input animate-fade-in"
-                     v-model="customUsernameVal"
-                     placeholder="Ketik username baru (cth: @nadya)..."
-                     style="margin-top: 6px; height: 38px;"
-                     required />
+
+              <!-- 3. Jadwal rilis -->
+              <div>
+                <div style="font-size: 11px; font-weight: 800; color: #9A8F85; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px;">Jadwal Rilis</div>
+                <div class="grid-2">
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label>Target Tanggal Rilis</label>
+                    <input type="date" class="form-input" v-model="form.dueDate" style="height: 40px;" />
+                  </div>
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label>Target Jam Rilis</label>
+                    <input type="time" class="form-input" v-model="form.dueTime" style="height: 40px;" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4. Isi konten -->
+              <div>
+                <div style="font-size: 11px; font-weight: 800; color: #9A8F85; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px;">Isi Konten</div>
+                <div style="display: flex; flex-direction: column; gap: 16px;">
+                  <div class="grid-2">
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label>Konsep</label>
+                      <textarea class="form-input" v-model="form.concept" rows="4" placeholder="Konsep besar / angle konten..." style="min-height: 104px; resize: vertical; line-height: 1.5;"></textarea>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label>Hook</label>
+                      <textarea class="form-input" v-model="form.hook" rows="4" placeholder="Kalimat pembuka / hook untuk menarik perhatian..." style="min-height: 104px; resize: vertical; line-height: 1.5;"></textarea>
+                    </div>
+                  </div>
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label>Hashtag</label>
+                    <input type="text" class="form-input" v-model="form.hashtag" placeholder="cth., #contentplanning #vuejs" style="height: 40px;" />
+                  </div>
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label>Catatan / Outline</label>
+                    <textarea class="form-input" v-model="form.notes" rows="6" placeholder="Sebutkan outline utama konten..." style="min-height: 150px; resize: vertical; line-height: 1.5;"></textarea>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <div class="form-group">
-              <label>Catatan / Outline</label>
-              <textarea class="form-input" v-model="form.notes" rows="8" placeholder="Sebutkan outline utama konten..." style="min-height: 180px; resize: vertical;"></textarea>
+            <!-- Footer aksi (tetap terlihat saat form di-scroll) -->
+            <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 14px 28px; border-top: 1.5px solid #EAE5DD; background: var(--bg-card);">
+              <button type="button" @click="showAddModal = false"
+                      style="height: 42px; padding: 0 20px; border-radius: 10px; border: 1.5px solid #EAE5DD; background: #FFF; color: #5D4F43; font-family: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer;">
+                Batal
+              </button>
+              <button type="submit" class="btn btn-primary" style="height: 42px; padding: 0 28px; font-weight: 700; min-width: 170px;">
+                {{ isEditing ? 'Simpan Perubahan' : 'Masukkan Ide' }}
+              </button>
             </div>
-            <button type="submit" class="btn btn-primary" style="width: 100%; height: 42px; font-weight: 700;">
-              {{ isEditing ? 'Simpan Perubahan' : 'Masukkan Ide' }}
-            </button>
           </form>
         </div>
       </div>
@@ -4826,6 +4793,58 @@ const ContentTracker = {
                   <button class="card-nav-btn" :disabled="index === columns.length - 1" @click="moveColumn(index, 1)" style="padding: 2px 6px; background: #F8F5F0; border: 1px solid #EAE5DD; border-radius: 4px; font-size: 10px; font-weight: bold; cursor: pointer;" title="Geser ke Kanan">▶</button>
                   <button class="card-nav-btn" @click="deleteColumn(col)" style="color: #DC2626; padding: 2px 6px; background: #FFFBFB; border: 1px solid #F8ECEC; border-radius: 4px; font-size: 10px; font-weight: bold; cursor: pointer;" title="Hapus Kolom">✕</button>
                 </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Kelola Platform / Channel -->
+          <div style="border-top: 1.5px solid #EAE5DD; padding-top: 16px; margin-bottom: 20px;">
+            <h4 style="font-size: 13.5px; font-weight: 700; color: #7A6F66; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">Kelola Platform / Channel</h4>
+            <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+              <input type="text" class="form-input" v-model="newPlatformName" placeholder="Contoh: Threads" style="flex: 1; height: 38px; padding: 6px 10px; font-size: 12.5px;" @keyup.enter="addPlatformOption" />
+              <button type="button" class="btn btn-primary" style="height: 38px; padding: 0 16px; font-size: 12.5px; font-weight: 700;" @click="addPlatformOption">Tambah</button>
+            </div>
+            <div style="max-height: 200px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; background: #FCFAF7; padding: 10px; border-radius: 8px; border: 1.5px solid #EAE5DD;">
+              <div v-for="plat in platforms" :key="'sp-' + plat" style="display: flex; align-items: center; justify-content: space-between; background: #FFF; border: 1.5px solid #FAF0EC; padding: 6px 10px; border-radius: 6px; gap: 8px;">
+                <input type="text" :value="plat" @change="renamePlatformOption(plat, $event)"
+                       style="border: none; font-family: 'Outfit', sans-serif; font-size: 12.5px; font-weight: 700; color: #1C3B34; flex: 1; min-width: 0; outline: none; background: transparent; padding: 2px;"
+                       title="Klik untuk mengubah nama platform (konten yang memakainya ikut diperbarui)" />
+                <span class="text-mono" style="font-size: 10.5px; color: #9A8F85; white-space: nowrap;">{{ countUsingPlatform(plat) }} konten</span>
+                <button type="button" class="card-nav-btn" @click="deletePlatformOption(plat)" style="color: #DC2626; padding: 2px 6px; background: #FFFBFB; border: 1px solid #F8ECEC; border-radius: 4px; font-size: 10px; font-weight: bold; cursor: pointer;" title="Hapus dari daftar pilihan">✕</button>
+              </div>
+              <div v-if="platforms.length === 0" style="font-size: 12px; color: #9A8F85; text-align: center; padding: 6px;">Belum ada platform.</div>
+            </div>
+            <div v-if="unregisteredPlatforms.length" style="margin-top: 8px; font-size: 11.5px; color: #7A6F66; line-height: 1.5;">
+              Dipakai di konten tapi belum ada di daftar — klik untuk mendaftarkan:
+              <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px;">
+                <button v-for="plat in unregisteredPlatforms" :key="'up-' + plat" type="button" @click="addPlatformOption(plat)"
+                        style="background: #FFF; border: 1.5px dashed #D67B52; color: #D67B52; border-radius: 999px; padding: 3px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer;">+ {{ plat }}</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Kelola Username Kontributor -->
+          <div style="border-top: 1.5px solid #EAE5DD; padding-top: 16px; margin-bottom: 20px;">
+            <h4 style="font-size: 13.5px; font-weight: 700; color: #7A6F66; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">Kelola Username Kontributor</h4>
+            <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+              <input type="text" class="form-input" v-model="newUsernameName" placeholder="Contoh: @nadya" style="flex: 1; height: 38px; padding: 6px 10px; font-size: 12.5px;" @keyup.enter="addUsernameOption" />
+              <button type="button" class="btn btn-primary" style="height: 38px; padding: 0 16px; font-size: 12.5px; font-weight: 700;" @click="addUsernameOption">Tambah</button>
+            </div>
+            <div style="max-height: 200px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; background: #FCFAF7; padding: 10px; border-radius: 8px; border: 1.5px solid #EAE5DD;">
+              <div v-for="u in usernames" :key="'su-' + u" style="display: flex; align-items: center; justify-content: space-between; background: #FFF; border: 1.5px solid #FAF0EC; padding: 6px 10px; border-radius: 6px; gap: 8px;">
+                <input type="text" :value="u" @change="renameUsernameOption(u, $event)"
+                       style="border: none; font-family: 'Outfit', sans-serif; font-size: 12.5px; font-weight: 700; color: #1C3B34; flex: 1; min-width: 0; outline: none; background: transparent; padding: 2px;"
+                       title="Klik untuk mengubah username (konten yang memakainya ikut diperbarui)" />
+                <span class="text-mono" style="font-size: 10.5px; color: #9A8F85; white-space: nowrap;">{{ countUsingUsername(u) }} konten</span>
+                <button type="button" class="card-nav-btn" @click="deleteUsernameOption(u)" style="color: #DC2626; padding: 2px 6px; background: #FFFBFB; border: 1px solid #F8ECEC; border-radius: 4px; font-size: 10px; font-weight: bold; cursor: pointer;" title="Hapus dari daftar pilihan">✕</button>
+              </div>
+              <div v-if="usernames.length === 0" style="font-size: 12px; color: #9A8F85; text-align: center; padding: 6px;">Belum ada username.</div>
+            </div>
+            <div v-if="unregisteredUsernames.length" style="margin-top: 8px; font-size: 11.5px; color: #7A6F66; line-height: 1.5;">
+              Dipakai di konten tapi belum ada di daftar — klik untuk mendaftarkan:
+              <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px;">
+                <button v-for="u in unregisteredUsernames" :key="'uu-' + u" type="button" @click="addUsernameOption(u)"
+                        style="background: #FFF; border: 1.5px dashed #D67B52; color: #D67B52; border-radius: 999px; padding: 3px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer;">+ {{ u }}</button>
               </div>
             </div>
           </div>
@@ -5220,6 +5239,8 @@ const ContentTracker = {
       // Menu header yang sedang terbuka: key = 'status' | 'platform' | 'username' | 'date' | null
       headerMenu: { key: null, top: 0, left: 0 },
       newColumnName: '',
+      newPlatformName: '',
+      newUsernameName: '',
       customPlatformName: '',
       customUsernameVal: '',
       showPlatDropdown: false,
@@ -5564,6 +5585,35 @@ const ContentTracker = {
       const cur = this.pnForm.username;
       if (cur && !list.includes(cur)) list.push(cur);
       return list;
+    },
+    // Pilihan chip di form konten: daftar dari Pengaturan Board + nilai yang sedang terpilih
+    // (kalau konten lama memakai nilai yang belum terdaftar, nilainya tetap tampil & tidak hilang)
+    platformChoices() {
+      const list = (this.platforms || []).filter(p => p && p !== '__CUSTOM__');
+      const cur = this.form.platform;
+      if (cur && cur !== '__CUSTOM__' && !list.includes(cur)) list.push(cur);
+      return list;
+    },
+    usernameChoices() {
+      const list = [...this.orderedUsernames()];
+      const cur = this.form.username;
+      if (cur && cur !== '__NEW_USER__' && !list.includes(cur)) list.push(cur);
+      return list;
+    },
+    // Nilai yang dipakai konten tapi belum ada di daftar pengaturan (supaya bisa didaftarkan 1 klik)
+    unregisteredPlatforms() {
+      const out = [];
+      (this.items || []).forEach(i => {
+        if (i.platform && !this.platforms.includes(i.platform) && !out.includes(i.platform)) out.push(i.platform);
+      });
+      return out;
+    },
+    unregisteredUsernames() {
+      const out = [];
+      (this.items || []).forEach(i => {
+        if (i.username && !this.usernames.includes(i.username) && !out.includes(i.username)) out.push(i.username);
+      });
+      return out;
     },
     gnColorOptions() {
       return [
@@ -5974,27 +6024,131 @@ const ContentTracker = {
         this.saveToStorage();
       }
     },
-    removePlatform(plat) {
-      if (this.platforms.length <= 1) return;
-      if (confirm(`Apakah Anda yakin ingin menghapus pilihan platform '${plat}' dari daftar pilihan?`)) {
-        this.platforms = this.platforms.filter(p => p !== plat);
-        WorkspaceStorage.setItem('personal_workspace_content_platforms', JSON.stringify(this.platforms));
-        if (this.form.platform === plat) {
-          this.form.platform = this.platforms[0] || '';
-        }
-        this.saveToStorage();
-      }
+    // ── Kelola daftar Platform & Username (dipanggil dari Pengaturan Board) ──
+    // Aturan keamanan data: menghapus pilihan dari daftar TIDAK mengubah konten yang sudah ada;
+    // mengubah nama ikut memperbarui konten & note yang memakainya.
+    chipStyle(active) {
+      return {
+        display: 'inline-flex', alignItems: 'center', cursor: 'pointer', fontFamily: 'inherit',
+        padding: '7px 14px', borderRadius: '999px', fontSize: '13px', fontWeight: 600,
+        border: '1.5px solid ' + (active ? 'var(--color-terracotta, #D67B52)' : '#EAE5DD'),
+        background: active ? 'var(--color-terracotta, #D67B52)' : '#FFF',
+        color: active ? '#FFF' : '#2C2621',
+        transition: 'all 0.15s'
+      };
     },
-    removeUsername(u) {
-      if (this.usernames.length <= 1) return;
-      if (confirm(`Apakah Anda yakin ingin menghapus pilihan username '${u}' dari daftar pilihan?`)) {
-        this.usernames = this.usernames.filter(x => x !== u);
-        WorkspaceStorage.setItem('personal_workspace_content_usernames', JSON.stringify(this.usernames));
-        if (this.form.username === u) {
-          this.form.username = this.usernames[0] || '';
-        }
-        this.saveToStorage();
+    countUsingPlatform(plat) {
+      return (this.items || []).filter(i => i.platform === plat).length;
+    },
+    countUsingUsername(u) {
+      return (this.items || []).filter(i => i.username === u).length;
+    },
+    addPlatformOption(nameArg) {
+      const name = String(typeof nameArg === 'string' ? nameArg : this.newPlatformName).trim();
+      if (!name || name === '__CUSTOM__') {
+        alert('Nama platform tidak boleh kosong!');
+        return;
       }
+      if (this.platforms.some(p => String(p).toLowerCase() === name.toLowerCase())) {
+        alert('Platform tersebut sudah ada di daftar!');
+        return;
+      }
+      this.platforms.push(name);
+      this.newPlatformName = '';
+      this.saveToStorage();
+    },
+    renamePlatformOption(oldVal, ev) {
+      const input = ev && ev.target;
+      const newVal = String((input && input.value) || '').trim();
+      if (newVal === oldVal) { if (input) input.value = oldVal; return; }
+      if (!newVal || newVal === '__CUSTOM__') {
+        alert('Nama platform tidak boleh kosong!');
+        if (input) input.value = oldVal;
+        return;
+      }
+      if (this.platforms.some(p => p !== oldVal && String(p).toLowerCase() === newVal.toLowerCase())) {
+        alert('Nama platform tersebut sudah terpakai!');
+        if (input) input.value = oldVal;
+        return;
+      }
+      const idx = this.platforms.indexOf(oldVal);
+      if (idx === -1) return;
+      this.platforms.splice(idx, 1, newVal);
+      this.items.forEach(i => { if (i.platform === oldVal) i.platform = newVal; });
+      (this.platformNotes || []).forEach(n => { if (n.platform === oldVal) n.platform = newVal; });
+      if (this.form.platform === oldVal) this.form.platform = newVal;
+      if (this.pnForm.platform === oldVal) this.pnForm.platform = newVal;
+      if (this.filterPlatform === oldVal) this.filterPlatform = newVal;
+      this.hiddenPlatforms = this.hiddenPlatforms.map(p => p === oldVal ? newVal : p);
+      this.saveToStorage();
+      if (this.pnLoaded) this.savePlatformNotes();
+    },
+    deletePlatformOption(plat) {
+      if (this.platforms.length <= 1) {
+        alert('Sisa minimal 1 platform tidak bisa dihapus!');
+        return;
+      }
+      const used = this.countUsingPlatform(plat);
+      const info = used > 0 ? `\n\n${used} konten yang memakai platform ini TIDAK ikut terhapus — datanya tetap aman.` : '';
+      if (!confirm(`Hapus platform '${plat}' dari daftar pilihan?${info}`)) return;
+      this.platforms = this.platforms.filter(p => p !== plat);
+      this.saveToStorage();
+    },
+    normalizeUsername(raw) {
+      let v = String(raw || '').trim();
+      if (v && !v.startsWith('@')) v = '@' + v;
+      return v === '@' ? '' : v;
+    },
+    addUsernameOption(nameArg) {
+      const name = this.normalizeUsername(typeof nameArg === 'string' ? nameArg : this.newUsernameName);
+      if (!name || name === '__NEW_USER__') {
+        alert('Username tidak boleh kosong!');
+        return;
+      }
+      if (this.usernames.some(u => String(u).toLowerCase() === name.toLowerCase())) {
+        alert('Username tersebut sudah ada di daftar!');
+        return;
+      }
+      this.usernames.push(name);
+      this.newUsernameName = '';
+      this.saveToStorage();
+    },
+    renameUsernameOption(oldVal, ev) {
+      const input = ev && ev.target;
+      const newVal = this.normalizeUsername(input && input.value);
+      if (newVal === oldVal) { if (input) input.value = oldVal; return; }
+      if (!newVal || newVal === '__NEW_USER__') {
+        alert('Username tidak boleh kosong!');
+        if (input) input.value = oldVal;
+        return;
+      }
+      if (this.usernames.some(u => u !== oldVal && String(u).toLowerCase() === newVal.toLowerCase())) {
+        alert('Username tersebut sudah terpakai!');
+        if (input) input.value = oldVal;
+        return;
+      }
+      const idx = this.usernames.indexOf(oldVal);
+      if (idx === -1) return;
+      this.usernames.splice(idx, 1, newVal);
+      this.items.forEach(i => { if (i.username === oldVal) i.username = newVal; });
+      (this.platformNotes || []).forEach(n => { if (n.username === oldVal) n.username = newVal; });
+      if (this.form.username === oldVal) this.form.username = newVal;
+      if (this.pnForm.username === oldVal) this.pnForm.username = newVal;
+      if (this.filterUsername === oldVal) this.filterUsername = newVal;
+      this.hiddenUsernames = this.hiddenUsernames.map(u => u === oldVal ? newVal : u);
+      this.saveToStorage();
+      if (this.pnLoaded) this.savePlatformNotes();
+    },
+    deleteUsernameOption(u) {
+      if (this.usernames.length <= 1) {
+        alert('Sisa minimal 1 username tidak bisa dihapus!');
+        return;
+      }
+      const used = this.countUsingUsername(u);
+      const info = used > 0 ? `\n\n${used} konten yang memakai username ini TIDAK ikut terhapus — datanya tetap aman.` : '';
+      if (!confirm(`Hapus username '${u}' dari daftar pilihan?${info}`)) return;
+      this.usernames = this.usernames.filter(x => x !== u);
+      this.saveToStorage();
     },
     // ── Catatan per Platform / Channel (versi card) ──
     // Disimpan di key 'personal_workspace_content_platform_notes' (array card). Key lama
@@ -6081,16 +6235,6 @@ const ContentTracker = {
       this.form.username = u;
       this.showUserDropdown = false;
     },
-    selectCustomPlatform() {
-      this.form.platform = '__CUSTOM__';
-      this.customPlatformName = '';
-      this.showPlatDropdown = false;
-    },
-    selectCustomUsername() {
-      this.form.username = '__NEW_USER__';
-      this.customUsernameVal = '';
-      this.showUserDropdown = false;
-    },
     getDueDateAlert(dueDate, status) {
       if (!dueDate) return { isUrgent: false, label: '' };
       // Konten yang statusnya sudah "Published" dianggap sudah rilis —
@@ -6159,58 +6303,28 @@ const ContentTracker = {
       this.showPlatDropdown = false;
       this.showUserDropdown = false;
       
-      const hasPlat = this.platforms.includes(item.platform);
-      if (hasPlat) {
-        this.form.platform = item.platform;
-        this.customPlatformName = '';
-      } else {
-        this.form.platform = '__CUSTOM__';
-        this.customPlatformName = item.platform;
-      }
+      // Nilai konten dipertahankan apa adanya (walau belum ada di daftar pengaturan)
+      this.form.platform = item.platform || '';
+      this.customPlatformName = '';
       
       this.form.dueDate = item.dueDate;
       this.form.dueTime = item.dueTime || '';
       
-      const hasUser = this.usernames.includes(item.username);
-      if (hasUser) {
-        this.form.username = item.username;
-        this.customUsernameVal = '';
-      } else {
-        this.form.username = '__NEW_USER__';
-        this.customUsernameVal = item.username;
-      }
+      this.form.username = item.username || '';
+      this.customUsernameVal = '';
       this.showAddModal = true;
     },
     saveItem() {
-      let finalPlatform = this.form.platform;
-      if (this.form.platform === '__CUSTOM__') {
-        const customPlat = this.customPlatformName.trim();
-        if (!customPlat) {
-          alert('Silakan tulis nama platform baru!');
-          return;
-        }
-        if (!this.platforms.includes(customPlat)) {
-          this.platforms.push(customPlat);
-          WorkspaceStorage.setItem('personal_workspace_content_platforms', JSON.stringify(this.platforms));
-        }
-        finalPlatform = customPlat;
+      // Platform & username dipilih dari daftar (dikelola di Pengaturan Board), tidak ditambah dari form
+      const finalPlatform = String(this.form.platform || '').trim();
+      if (!finalPlatform) {
+        alert('Pilih platform / channel dulu. Kalau daftarnya kosong, tambahkan lewat Pengaturan Board.');
+        return;
       }
-
-      let finalUsername = this.form.username;
-      if (this.form.username === '__NEW_USER__') {
-        let customUser = this.customUsernameVal.trim();
-        if (!customUser) {
-          alert('Silakan tulis username baru!');
-          return;
-        }
-        if (!customUser.startsWith('@')) {
-          customUser = '@' + customUser;
-        }
-        if (!this.usernames.includes(customUser)) {
-          this.usernames.push(customUser);
-          WorkspaceStorage.setItem('personal_workspace_content_usernames', JSON.stringify(this.usernames));
-        }
-        finalUsername = customUser;
+      const finalUsername = String(this.form.username || '').trim();
+      if (!finalUsername) {
+        alert('Pilih username kontributor dulu. Kalau daftarnya kosong, tambahkan lewat Pengaturan Board.');
+        return;
       }
 
       // Target Tanggal Rilis boleh dikosongkan kapan pun (di tahap manapun).
