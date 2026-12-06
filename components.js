@@ -11453,7 +11453,7 @@ const GoogleCalendar = {
         <!-- ========== MONTH VIEW ========== -->
         <div v-if="localView==='month'" class="gcal-month-wrap">
           <div class="gcal-month-head">
-            <div v-for="d in ['MIN','SEN','SEL','RAB','KAM','JUM','SAB']" :key="d" class="gcal-dow">{{ d }}</div>
+            <div v-for="d in ['SEN','SEL','RAB','KAM','JUM','SAB','MIN']" :key="d" class="gcal-dow">{{ d }}</div>
           </div>
           <div class="gcal-month-grid">
             <div
@@ -11748,7 +11748,7 @@ const GoogleCalendar = {
                     <span v-if="agendaDetailItem.raw && agendaDetailItem.raw.recurrence && agendaDetailItem.raw.recurrence !== 'none'"
                       class="agenda-detail-recur-badge">
                       <template v-if="agendaDetailItem.raw.recurrence === 'custom' && agendaDetailItem.raw.customRecurrence">
-                        {{ (() => { const c = agendaDetailItem.raw.customRecurrence; const un = {day:'hari',week:'minggu',month:'bulan',year:'tahun'}; const dn=['Min','Sen','Sel','Rab','Kam','Jum','Sab']; let s='Setiap '+(c.interval>1?c.interval+' ':'')+un[c.unit]; if(c.unit==='week'&&c.days&&c.days.length>0) s+=' · '+[...c.days].sort((a,b)=>a-b).map(d=>dn[d]).join(', '); return s; })() }}
+                        {{ (() => { const c = agendaDetailItem.raw.customRecurrence; const un = {day:'hari',week:'minggu',month:'bulan',year:'tahun'}; const dn=['Min','Sen','Sel','Rab','Kam','Jum','Sab']; let s='Setiap '+(c.interval>1?c.interval+' ':'')+un[c.unit]; if(c.unit==='week'&&c.days&&c.days.length>0) s+=' · '+[...c.days].sort((a,b)=>((a+6)%7)-((b+6)%7)).map(d=>dn[d]).join(', '); return s; })() }}
                       </template>
                       <template v-else>
                         {{ localRecurrenceLabel(agendaDetailItem.raw.recurrence, agendaDetailItem.raw.date) }}
@@ -12183,13 +12183,13 @@ const GoogleCalendar = {
                 <div v-if="customRecurrenceForm.unit === 'week'">
                   <label style="font-size:11px;font-weight:700;color:var(--text-muted,#A09690);text-transform:uppercase;letter-spacing:0.6px;display:block;margin-bottom:8px;">Hari</label>
                   <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                    <button v-for="(dayLabel, idx) in ['M','S','S','R','K','J','S']" :key="idx"
-                            @click="localToggleCustomDay(idx)"
-                            :style="customRecurrenceForm.days.includes(idx)
+                    <button v-for="dv in [1,2,3,4,5,6,0]" :key="dv"
+                            @click="localToggleCustomDay(dv)"
+                            :style="customRecurrenceForm.days.includes(dv)
                               ? 'background:var(--color-terracotta,#D67B52);color:#fff;border-color:var(--color-terracotta,#D67B52);'
                               : 'background:var(--color-cream,#FDF5EB);color:var(--text-secondary,#7A6F66);border-color:var(--color-sand,#D6CEC5);'"
                             style="width:36px;height:36px;border-radius:50%;border:1.5px solid;font-size:11.5px;font-weight:700;cursor:pointer;transition:all 0.15s;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-family:'Hack',monospace;">
-                      {{ dayLabel }}
+                      {{ ['M','S','S','R','K','J','S'][dv] }}
                     </button>
                   </div>
                 </div>
@@ -12819,7 +12819,7 @@ const GoogleCalendar = {
       const dayNames = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
       let base = `Setiap ${c.interval > 1 ? c.interval + ' ' : ''}${unitMap[c.unit] || c.unit}`;
       if (c.unit === 'week' && c.days && c.days.length > 0) {
-        const sorted = [...c.days].sort((a,b)=>a-b);
+        const sorted = [...c.days].sort((a,b)=>((a+6)%7)-((b+6)%7));
         base += ' pada ' + sorted.map(d => dayNames[d]).join(', ');
       }
       if (c.endType === 'date' && c.endDate) base += ' · s/d ' + c.endDate.replace(/-/g, '/').slice(2);
@@ -12952,7 +12952,7 @@ const GoogleCalendar = {
       const mo = this.localCurDate.getMonth();
       const today = new Date(); const todayStr = this.localFmtDate(today);
       const firstDay = new Date(yr, mo, 1);
-      const startDow = firstDay.getDay(); // 0=Sun
+      const startDow = (firstDay.getDay() + 6) % 7; // awal minggu = Senin (Sen=0 ... Min=6)
       const daysInMonth = new Date(yr, mo + 1, 0).getDate();
       const prevDays = new Date(yr, mo, 0).getDate();
       const cells = [];
@@ -12979,11 +12979,11 @@ const GoogleCalendar = {
       return cells;
     },
     localWeekDays() {
-      const dow = ['MIN','SEN','SEL','RAB','KAM','JUM','SAB'];
+      const dow = ['SEN','SEL','RAB','KAM','JUM','SAB','MIN'];
       const today = new Date(); const todayStr = this.localFmtDate(today);
-      // Start of week from localCurDate (Sunday)
+      // Awal minggu dari localCurDate = Senin
       const d = new Date(this.localCurDate);
-      d.setDate(d.getDate() - d.getDay());
+      d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
       const days = [];
       for (let i = 0; i < 7; i++) {
         const dt = new Date(d); dt.setDate(d.getDate() + i);
