@@ -4938,7 +4938,8 @@ const ContentTracker = {
 
           <div v-else style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px;">
             <div v-for="note in generalNotes" :key="note.id"
-                 :style="{ backgroundColor: gnColorStyle(note.color).bg, borderRadius: '20px', padding: '18px 16px 14px', position: 'relative', transition: 'all 0.22s', border: '1.5px solid ' + gnColorStyle(note.color).border }"
+                 @click="openGeneralNoteView(note)" title="Klik untuk lihat isi catatan"
+                 :style="{ backgroundColor: gnColorStyle(note.color).bg, borderRadius: '20px', padding: '18px 16px 14px', position: 'relative', transition: 'all 0.22s', cursor: 'pointer', border: '1.5px solid ' + gnColorStyle(note.color).border }"
                  onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='0 14px 30px rgba(0,0,0,0.10)'"
                  onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='none'">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
@@ -4948,10 +4949,10 @@ const ContentTracker = {
                   {{ note.category }}
                 </span>
                 <div style="display: flex; gap: 2px;">
-                  <button type="button" @click="openGeneralNoteForm(note)" title="Edit" style="background: none; border: none; cursor: pointer; padding: 5px; border-radius: 6px; opacity: 0.55;" onmouseover="this.style.opacity='1'; this.style.background='rgba(0,0,0,0.06)'" onmouseout="this.style.opacity='0.55'; this.style.background='none'">
+                  <button type="button" @click.stop="openGeneralNoteForm(note)" title="Edit" style="background: none; border: none; cursor: pointer; padding: 5px; border-radius: 6px; opacity: 0.55;" onmouseover="this.style.opacity='1'; this.style.background='rgba(0,0,0,0.06)'" onmouseout="this.style.opacity='0.55'; this.style.background='none'">
                     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" :stroke="gnColorStyle(note.color).headerText" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                   </button>
-                  <button type="button" @click="deleteGeneralNote(note.id)" title="Hapus" style="background: none; border: none; cursor: pointer; padding: 5px; border-radius: 6px; opacity: 0.55;" onmouseover="this.style.opacity='1'; this.style.background='rgba(185,28,28,0.08)'" onmouseout="this.style.opacity='0.55'; this.style.background='none'">
+                  <button type="button" @click.stop="deleteGeneralNote(note.id)" title="Hapus" style="background: none; border: none; cursor: pointer; padding: 5px; border-radius: 6px; opacity: 0.55;" onmouseover="this.style.opacity='1'; this.style.background='rgba(185,28,28,0.08)'" onmouseout="this.style.opacity='0.55'; this.style.background='none'">
                     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" :stroke="gnColorStyle(note.color).headerText" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
                   </button>
                 </div>
@@ -4994,7 +4995,8 @@ const ContentTracker = {
 
             <div v-else style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px;">
               <div v-for="note in platformNotes" :key="note.id"
-                   :style="{ backgroundColor: gnColorStyle(note.color).bg, borderRadius: '20px', padding: '18px 16px 14px', position: 'relative', transition: 'all 0.22s', border: '1.5px solid ' + gnColorStyle(note.color).border }"
+                   @click="openPlatformNoteView(note)" title="Klik untuk lihat isi catatan"
+                   :style="{ backgroundColor: gnColorStyle(note.color).bg, borderRadius: '20px', padding: '18px 16px 14px', position: 'relative', transition: 'all 0.22s', cursor: 'pointer', border: '1.5px solid ' + gnColorStyle(note.color).border }"
                    onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='0 14px 30px rgba(0,0,0,0.10)'"
                    onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='none'">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
@@ -5004,10 +5006,10 @@ const ContentTracker = {
                     {{ note.platform || 'Tanpa platform' }}
                   </span>
                   <div style="display: flex; gap: 2px;">
-                    <button type="button" @click="openPlatformNoteForm(note)" title="Edit" style="background: none; border: none; cursor: pointer; padding: 5px; border-radius: 6px; opacity: 0.55;" onmouseover="this.style.opacity='1'; this.style.background='rgba(0,0,0,0.06)'" onmouseout="this.style.opacity='0.55'; this.style.background='none'">
+                    <button type="button" @click.stop="openPlatformNoteForm(note)" title="Edit" style="background: none; border: none; cursor: pointer; padding: 5px; border-radius: 6px; opacity: 0.55;" onmouseover="this.style.opacity='1'; this.style.background='rgba(0,0,0,0.06)'" onmouseout="this.style.opacity='0.55'; this.style.background='none'">
                       <svg viewBox="0 0 24 24" width="13" height="13" fill="none" :stroke="gnColorStyle(note.color).headerText" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                     </button>
-                    <button type="button" @click="deletePlatformNote(note.id)" title="Hapus" style="background: none; border: none; cursor: pointer; padding: 5px; border-radius: 6px; opacity: 0.55;" onmouseover="this.style.opacity='1'; this.style.background='rgba(185,28,28,0.08)'" onmouseout="this.style.opacity='0.55'; this.style.background='none'">
+                    <button type="button" @click.stop="deletePlatformNote(note.id)" title="Hapus" style="background: none; border: none; cursor: pointer; padding: 5px; border-radius: 6px; opacity: 0.55;" onmouseover="this.style.opacity='1'; this.style.background='rgba(185,28,28,0.08)'" onmouseout="this.style.opacity='0.55'; this.style.background='none'">
                       <svg viewBox="0 0 24 24" width="13" height="13" fill="none" :stroke="gnColorStyle(note.color).headerText" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
                     </button>
                   </div>
@@ -5032,6 +5034,36 @@ const ContentTracker = {
           <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
             <span style="font-size: 11px; color: #9A8F85; font-family: 'Space Mono', monospace;">{{ notesSaveStatus }}</span>
             <button class="btn btn-primary" style="height: 36px; padding: 0 18px; font-size: 12.5px; font-weight: 700;" @click="closeNotesModal">Selesai</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Popup isi note (Catatan Umum & Catatan per Platform) — HANYA BACA, untuk mengubah pakai tombol Edit -->
+      <div v-if="noteViewer" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(44, 38, 33, 0.6); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; z-index: 100000;" @click.self="closeNoteViewer">
+        <div :style="{ backgroundColor: 'var(--bg-card, #FFFFFF)', backgroundImage: 'linear-gradient(' + gnColorStyle(noteViewer.note.color).bg + ',' + gnColorStyle(noteViewer.note.color).bg + ')', border: '1.5px solid ' + gnColorStyle(noteViewer.note.color).border }"
+             style="max-width: 560px; width: 92%; max-height: 86vh; border-radius: 20px; box-shadow: 0 16px 40px rgba(0,0,0,0.28); display: flex; flex-direction: column; overflow: hidden; text-align: left;">
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 18px 22px 0;">
+            <span :style="{ color: gnColorStyle(noteViewer.note.color).headerText }"
+                  style="font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em;">{{ noteViewer.label }}</span>
+            <button type="button" @click="closeNoteViewer" title="Tutup"
+                    style="background: none; border: none; cursor: pointer; font-size: 24px; line-height: 1; padding: 0 2px; color: var(--text-muted, #7A6F66);">×</button>
+          </div>
+          <div style="flex: 1; min-height: 0; overflow-y: auto; padding: 10px 22px 18px;">
+            <h3 style="font-size: 22px; font-weight: 800; margin: 0 0 10px; line-height: 1.25; overflow-wrap: anywhere; color: var(--text-dark, #2C2621);">{{ noteViewer.note.title }}</h3>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px;">
+              <span v-if="noteViewer.username" :style="{ background: gnColorStyle(noteViewer.note.color).headerText + '15', color: gnColorStyle(noteViewer.note.color).headerText }"
+                    style="font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 20px; font-family: 'Space Mono', monospace;">{{ noteViewer.username }}</span>
+              <span :style="{ background: gnColorStyle(noteViewer.note.color).headerText + '15', color: gnColorStyle(noteViewer.note.color).headerText }"
+                    style="font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 20px;">{{ gnFormatDate(noteViewer.note.date) }}</span>
+            </div>
+            <p v-if="noteViewer.note.body" style="font-size: 14px; line-height: 1.65; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; color: var(--text-dark, #2C2621);">{{ noteViewer.note.body }}</p>
+            <p v-else style="font-size: 13px; margin: 0; font-style: italic; color: var(--text-muted, #7A6F66);">Catatan ini belum ada isinya.</p>
+          </div>
+          <div style="display: flex; justify-content: flex-end; gap: 10px; padding: 12px 22px; border-top: 1.5px solid rgba(0,0,0,0.08); background: rgba(255,255,255,0.45);">
+            <button type="button" @click="editFromNoteViewer"
+                    style="height: 36px; padding: 0 16px; border-radius: 10px; border: 1.5px solid rgba(0,0,0,0.18); background: #FFF; color: var(--text-dark, #2C2621); font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;">Edit</button>
+            <button type="button" @click="closeNoteViewer" class="btn btn-primary"
+                    style="height: 36px; padding: 0 22px; border-radius: 10px; font-size: 13px; font-weight: 700;">Tutup</button>
           </div>
         </div>
       </div>
@@ -5219,6 +5251,8 @@ const ContentTracker = {
       gnLoaded: false,
       showGnForm: false,
       gnEditingId: null,
+      gnViewId: null, // id Catatan Umum yang sedang dilihat di popup baca-saja
+      pnViewId: null, // id Catatan Platform yang sedang dilihat di popup baca-saja
       showGnCatManager: false,
       gnNewCatInput: '',
       gnForm: { title: '', category: 'Jadwal Posting', body: '', color: 'green' },
@@ -5586,6 +5620,23 @@ const ContentTracker = {
       if (cur && !list.includes(cur)) list.push(cur);
       return list;
     },
+    // Note Catatan Umum yang sedang dibuka di popup baca-saja (dicari langsung dari data, jadi selalu terbaru)
+    gnViewNote() {
+      if (!this.gnViewId) return null;
+      return (this.generalNotes || []).find(n => n.id === this.gnViewId) || null;
+    },
+    pnViewNote() {
+      if (!this.pnViewId) return null;
+      return (this.platformNotes || []).find(n => n.id === this.pnViewId) || null;
+    },
+    // Satu popup baca-saja untuk Catatan Umum & Catatan per Platform
+    noteViewer() {
+      const gn = this.gnViewNote;
+      if (gn) return { kind: 'gn', note: gn, label: gn.category || 'Catatan', username: '' };
+      const pn = this.pnViewNote;
+      if (pn) return { kind: 'pn', note: pn, label: pn.platform || 'Tanpa platform', username: pn.username || '' };
+      return null;
+    },
     // Pilihan chip di form konten: daftar dari Pengaturan Board + nilai yang sedang terpilih
     // (kalau konten lama memakai nilai yang belum terdaftar, nilainya tetap tampil & tidak hilang)
     platformChoices() {
@@ -5689,6 +5740,24 @@ const ContentTracker = {
       try { return new Date(d).toLocaleDateString('id-ID', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); }
       catch (_e) { return d; }
     },
+    openGeneralNoteView(note) {
+      if (note && note.id) this.gnViewId = note.id;
+    },
+    openPlatformNoteView(note) {
+      if (note && note.id) this.pnViewId = note.id;
+    },
+    closeNoteViewer() {
+      this.gnViewId = null;
+      this.pnViewId = null;
+    },
+    editFromNoteViewer() {
+      const v = this.noteViewer;
+      this.gnViewId = null;
+      this.pnViewId = null;
+      if (!v) return;
+      if (v.kind === 'pn') this.openPlatformNoteForm(v.note);
+      else this.openGeneralNoteForm(v.note);
+    },
     openGeneralNoteForm(note) {
       if (note) {
         this.gnEditingId = note.id;
@@ -5749,6 +5818,8 @@ const ContentTracker = {
       if (this.gnForm.category === cat) this.gnForm.category = this.gnCategories[0] || '';
     },
     closeNotesModal() {
+      this.gnViewId = null;
+      this.pnViewId = null;
       this.showGnForm = false;
       this.showPnForm = false;
       this.pnEditingId = null;
