@@ -1036,6 +1036,52 @@
       html[data-notif-design="new"] .reminder-popup-card > .reminder-popup-body { padding: 14px 16px 6px; }
       html[data-notif-design="new"] .reminder-popup-footer { padding: 12px 16px; }
     }
+    /* ============================================================================
+       REMINDER POPUP — mode KLASIK: desain tetap, peletakan teks dirapikan
+       Hanya aktif kalau Tampilan Notifikasi = "Klasik"
+       (html[data-notif-design="classic"]). Efek hover bawaan (item bergeser &
+       membesar, garis kiri menebal, ikon bergoyang, jam membesar) TIDAK diubah.
+       ============================================================================ */
+    html[data-notif-design="classic"] .reminder-popup-item {
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 14px;
+    }
+    /* semua item (kecuali kelewat) satu warna krem yang sama dengan item info */
+    html[data-notif-design="classic"] .reminder-popup-item:not(.reminder-popup-item-missed) {
+      background: #FDF5EF;
+    }
+    /* wadah teks di dalam item: tidak lagi kotak berwarna sendiri (penyebab area
+       "putih" di bawah tulisan) — transparan, judul di atas, deskripsi di bawahnya */
+    html[data-notif-design="classic"] .reminder-popup-item-info:not(.reminder-popup-item),
+    html[data-notif-design="classic"] .reminder-popup-item-info-text {
+      display: block !important;
+      flex: 1;
+      min-width: 0;
+      padding: 0 !important;
+      background: transparent !important;
+      border: none !important;
+    }
+    html[data-notif-design="classic"] .reminder-popup-item .reminder-popup-item-title {
+      font-size: 13.5px;
+      line-height: 1.35;
+      padding-top: 3px;
+      overflow-wrap: anywhere;
+    }
+    html[data-notif-design="classic"] .reminder-popup-item .reminder-popup-item-sub {
+      margin-top: 3px;
+      line-height: 1.45;
+      background: transparent;
+    }
+    html[data-notif-design="classic"] .reminder-popup-item .reminder-popup-item-time {
+      margin-top: 0;
+    }
+    html[data-notif-design="classic"] .reminder-popup-item .reminder-popup-item-icon {
+      margin-top: 3px;
+    }
+    html[data-notif-design="classic"] .reminder-popup-item-info > .rcv-wrap {
+      margin-top: 8px !important;
+    }
   </style>
 </head>
 <body>
