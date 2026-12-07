@@ -4673,6 +4673,19 @@ const ContentTracker = {
                 <input type="text" class="form-input" v-model="form.title" placeholder="cth., Video Panduan Setup Vue 3" required style="height: 42px; font-size: 14.5px; font-weight: 600;" />
               </div>
 
+              <!-- 1b. Tahap / Status -->
+              <div class="form-group" style="margin-bottom: 0;">
+                <label>Tahap / Status</label>
+                <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                  <button v-for="col in columns" :key="'fs-' + col" type="button"
+                          @click="form.status = col"
+                          :style="chipStyle(form.status === col)">{{ col }}</button>
+                </div>
+                <p v-if="isEditing && form.status !== statusBeforeEdit" style="font-size: 11.5px; color: #B45F36; font-weight: 600; margin: 8px 0 0; line-height: 1.4;">
+                  Status berubah — setelah disimpan, kamu akan ditanya mau ditampilkan di Daily N atau tidak.
+                </p>
+              </div>
+
               <!-- 2. Distribusi: platform + username -->
               <div style="background: #FCFAF7; border: 1.5px solid #EAE5DD; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 16px;">
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
@@ -4762,6 +4775,41 @@ const ContentTracker = {
           </form>
         </div>
       </div>
+
+      <!-- Pop up: status dipindah → tampilkan di Daily N? -->
+      <div v-if="dailyPrompt" class="modal-backdrop" @click.self="dailyPrompt && !dailyPrompt.pending && declineDailyPrompt()">
+        <div class="moment-modal" style="max-width: 440px; width: 100%; padding: 24px 26px; text-align: left;">
+          <h3 style="font-size: 18px; font-weight: 700; color: var(--text-dark); margin: 0 0 8px;">Tampilkan di Daily N?</h3>
+          <p style="font-size: 13px; color: #5D4F43; line-height: 1.55; margin: 0 0 16px;">
+            <b>{{ dailyPrompt.title }}</b> dipindah dari <b>{{ dailyPrompt.from }}</b> ke <b>{{ dailyPrompt.to }}</b>.
+            Mau ditampilkan sebagai pengingat di Daily N?
+          </p>
+          <p v-if="dailyPrompt.pending" style="font-size: 12px; color: #B45F36; background: #FFF6F1; border: 1px solid #F3D9CB; border-radius: 8px; padding: 8px 10px; line-height: 1.5; margin: -4px 0 16px;">
+            Ada {{ dailyPrompt.pending }} pengingat konten ini di Daily N yang belum dicentang. Kalau <b>Ya</b>, pengingat itu dipindah ke tahap baru. Kalau <b>Tidak</b>, pengingat itu dihapus dari Daily N. Yang sudah dicentang tidak diubah.
+          </p>
+          <div class="grid-2" style="margin-bottom: 18px;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label>Tanggal</label>
+              <input type="date" class="form-input" v-model="dailyPrompt.date" style="height: 40px;" />
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label>Jam (opsional)</label>
+              <input type="time" class="form-input" v-model="dailyPrompt.time" style="height: 40px;" />
+            </div>
+          </div>
+          <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <button type="button" @click="declineDailyPrompt"
+                    style="height: 40px; padding: 0 18px; border-radius: 10px; border: 1.5px solid #EAE5DD; background: #FFF; color: #5D4F43; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;">
+              {{ dailyPrompt.pending ? 'Tidak, hapus dari Daily N' : 'Tidak, lewati' }}
+            </button>
+            <button type="button" class="btn btn-primary" @click="confirmDailyPrompt" :disabled="!dailyPrompt.date"
+                    style="height: 40px; padding: 0 20px; font-weight: 700;">
+              Ya, tampilkan
+            </button>
+          </div>
+        </div>
+      </div>
+      <div v-if="dailyToast" style="position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1C3B34; color: #FFF; padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 600; z-index: 10000; box-shadow: 0 6px 20px rgba(0,0,0,0.2);">{{ dailyToast }}</div>
 
       <!-- Settings Board Modal -->
       <div v-if="showSettingsModal" class="modal-backdrop" @click.self="showSettingsModal = false">
@@ -5259,6 +5307,9 @@ const ContentTracker = {
       notesSaveStatus: '',
       notesSaveTimer: null,
       isEditing: false,
+      statusBeforeEdit: '',
+      dailyPrompt: null,   // { itemId, title, from, to, date, time } — pop up "Tampilkan di Daily N?"
+      dailyToast: '',
       editingItemId: null,
       draggedOverCol: null,
       draggedItem: null,
@@ -5512,6 +5563,16 @@ const ContentTracker = {
     // Refresh Agenda Garapan kalau status selesai pengingat berubah dari tempat lain
     this._agendaRefresh = () => { this.agendaTick++; };
     globalThis.addEventListener('ws-notif-status-updated', this._agendaRefresh);
+    // Datang dari Daily N (setelah mencentang pengingat konten): langsung buka form Ubah Konten Planning
+    // supaya status bisa dipindah. Setelah disimpan, pop up "Tampilkan di Daily N?" muncul seperti biasa.
+    const pendingEditId = globalThis.__wsPendingContentEdit;
+    if (pendingEditId !== undefined && pendingEditId !== null) {
+      globalThis.__wsPendingContentEdit = null;
+      this.$nextTick(() => {
+        const target = (this.items || []).find(i => String(i.id) === String(pendingEditId));
+        if (target) this.startEdit(target);
+      });
+    }
   },
   beforeUnmount() {
     if (this.handleSyncEvent) {
@@ -6028,9 +6089,11 @@ const ContentTracker = {
     changeItemStatus(item, newStatus) {
       const found = this.items.find(i => i.id === item.id);
       if (found) {
+        const prevStatus = found.status;
         found.status = newStatus;
         this.saveToStorage();
         this.syncJobPlanWithPublishedContent(found);
+        this.openDailyPrompt(found, prevStatus);
       }
     },
     // ── Sinkron otomatis ke Task Plan (Agenda) saat Content Plan berstatus Published ──
@@ -6388,6 +6451,7 @@ const ContentTracker = {
       this.form.hook = item.hook || '';
       this.form.hashtag = item.hashtag || '';
       this.form.status = item.status;
+      this.statusBeforeEdit = item.status;
       this.showPlatDropdown = false;
       this.showUserDropdown = false;
       
@@ -6418,9 +6482,15 @@ const ContentTracker = {
       // Target Tanggal Rilis boleh dikosongkan kapan pun (di tahap manapun).
       // Selama kosong, konten ini otomatis tidak akan muncul di Daily/notifikasi (lihat getDueDateAlert & filter dueDate).
 
+      let movedItem = null, movedFrom = '';
       if (this.isEditing && this.editingItemId !== null) {
         const existing = this.items.find(i => i.id === this.editingItemId);
         if (existing) {
+          if (this.form.status && this.form.status !== existing.status) {
+            movedFrom = existing.status;
+            existing.status = this.form.status;
+            movedItem = existing;
+          }
           existing.title = this.form.title;
           existing.platform = finalPlatform;
           existing.dueDate = this.form.dueDate;
@@ -6448,6 +6518,7 @@ const ContentTracker = {
         this.items.push(newItem);
       }
       this.saveToStorage();
+      if (movedItem) this.syncJobPlanWithPublishedContent(movedItem);
       
       // Reset form & helpers
       this.showAddModal = false;
@@ -6463,6 +6534,117 @@ const ContentTracker = {
       this.form.username = this.usernames[0] || '@nadya';
       this.customPlatformName = '';
       this.customUsernameVal = '';
+      if (movedItem) this.openDailyPrompt(movedItem, movedFrom);
+    },
+
+    // ── Pop up "Tampilkan di Daily N?" saat status konten dipindah ──
+    // Kalau "Ya": dibuat pengingat di Daily N (ws_manual_notifs) yang terhubung ke konten ini
+    // (page 'contentTracker', section 'col_<status>', targetItem = id konten) — sama persis dengan
+    // pengingat yang dibuat manual lewat Daily N → Arahkan ke → Content Tracker.
+    // Pengingat Daily N yang terhubung ke konten ini, tidak berulang, dan BELUM dicentang (id-nya saja)
+    _pendingDailyFor(itemId) {
+      let manuals = [], st = {};
+      try { manuals = JSON.parse(WorkspaceStorage.getItem('ws_manual_notifs') || '[]'); } catch (_e) { manuals = []; }
+      try { st = JSON.parse(WorkspaceStorage.getItem('ws_notif_action_status') || '{}'); } catch (_e) { st = {}; }
+      return manuals
+        .filter(m => m && m.page === 'contentTracker' && String(m.targetItem) === String(itemId)
+          && (!m.recurrence || m.recurrence === 'none')
+          && !(st[m.date] && st[m.date][m.id] === true))
+        .map(m => m.id);
+    },
+    _saveDailyManuals(manuals) {
+      WorkspaceStorage.setItem('ws_manual_notifs', JSON.stringify(manuals));
+      globalThis.dispatchEvent(new CustomEvent('ws-manual-notif-updated'));
+      globalThis.dispatchEvent(new CustomEvent('ws-notif-status-updated', { detail: { source: 'contentTracker' } }));
+      this.agendaTick++;
+    },
+    _showDailyToast(msg) {
+      this.dailyToast = msg;
+      clearTimeout(this._dailyToastTimer);
+      this._dailyToastTimer = setTimeout(() => { this.dailyToast = ''; }, 2800);
+    },
+    openDailyPrompt(item, fromStatus) {
+      if (!item || !item.status || item.status === fromStatus) return;
+      const pending = this._pendingDailyFor(item.id);
+      if (item.status === 'Published') {
+        // Sudah rilis: pengingat tahap lama yang belum dicentang tidak relevan lagi → dihapus. Yang sudah dicentang tetap.
+        if (pending.length) {
+          try {
+            const manuals = JSON.parse(WorkspaceStorage.getItem('ws_manual_notifs') || '[]').filter(m => !pending.includes(m.id));
+            this._saveDailyManuals(manuals);
+            this._showDailyToast(pending.length + ' pengingat yang belum selesai dihapus dari Daily N');
+          } catch (e) { console.error('[Content] Gagal membersihkan pengingat Daily N:', e); }
+        }
+        return;
+      }
+      this.dailyPrompt = {
+        itemId: item.id,
+        title: item.title || '(tanpa judul)',
+        from: fromStatus || '-',
+        to: item.status,
+        date: item.dueDate || localDateStr(),
+        time: item.dueTime || '',
+        pending: pending.length
+      };
+    },
+    // "Tidak": pengingat lama yang belum dicentang ikut dihapus dari Daily N
+    declineDailyPrompt() {
+      const p = this.dailyPrompt;
+      this.dailyPrompt = null;
+      if (!p || !p.pending) return;
+      try {
+        const pending = this._pendingDailyFor(p.itemId);
+        const manuals = JSON.parse(WorkspaceStorage.getItem('ws_manual_notifs') || '[]').filter(m => !pending.includes(m.id));
+        this._saveDailyManuals(manuals);
+        this._showDailyToast(pending.length + ' pengingat dihapus dari Daily N');
+      } catch (e) { console.error('[Content] Gagal menghapus pengingat Daily N:', e); }
+    },
+    // "Ya": pengingat lama yang belum dicentang dipindah ke tahap baru (tidak dobel); kalau belum ada, dibuat baru
+    confirmDailyPrompt() {
+      const p = this.dailyPrompt;
+      if (!p || !p.date) return;
+      const item = this.items.find(i => i.id === p.itemId);
+      try {
+        let manuals = JSON.parse(WorkspaceStorage.getItem('ws_manual_notifs') || '[]');
+        const pendingIds = this._pendingDailyFor(p.itemId);
+        const reuse = manuals.find(m => pendingIds.includes(m.id));
+        manuals = manuals.filter(m => !pendingIds.includes(m.id) || (reuse && m.id === reuse.id));
+        const timeVal = p.time ? (() => { const [h, m] = p.time.split(':').map(Number); return h * 60 + (m || 0); })() : null;
+        const fields = {
+          date: p.date,
+          title: '[' + p.to + '] ' + p.title,
+          subtitle: 'Content Tracker' + (item && item.platform ? ' · ' + item.platform : ''),
+          time: p.time || null,
+          timeVal,
+          endTime: null,
+          endTimeVal: null,
+          allDay: !p.time,
+          section: 'col_' + p.to
+        };
+        if (reuse) {
+          Object.assign(reuse, fields);
+        } else {
+          manuals.push({
+            id: 'manual_' + Date.now(),
+            endDate: null,
+            page: 'contentTracker',
+            targetItem: String(p.itemId),
+            category: 'manual',
+            recurrence: 'none',
+            customRecurrence: null,
+            excludedDates: [],
+            isHabit: false,
+            isManual: true,
+            ...fields
+          });
+        }
+        this._saveDailyManuals(manuals);
+        this._showDailyToast(reuse ? 'Pengingat di Daily N dipindah ke tahap ' + p.to : 'Ditampilkan di Daily N');
+      } catch (e) {
+        console.error('[Content] Gagal menambahkan ke Daily N:', e);
+        alert('Gagal menambahkan ke Daily N.');
+      }
+      this.dailyPrompt = null;
     },
     
     // HTML5 Drag and Drop Handlers
@@ -6476,9 +6658,11 @@ const ContentTracker = {
       const itemId = event.dataTransfer.getData('text/plain') || (this.draggedItem ? this.draggedItem.id.toString() : '');
       const item = this.items.find(i => i.id.toString() === itemId);
       if (item) {
+        const prevStatus = item.status;
         item.status = col;
         this.saveToStorage();
         this.syncJobPlanWithPublishedContent(item);
+        this.openDailyPrompt(item, prevStatus);
       }
       this.draggedItem = null;
       this.draggedOverCol = null;
@@ -12515,6 +12699,21 @@ const GoogleCalendar = {
       </div>
 
       </div>
+      <!-- Tawaran pindah status di Content Planning setelah mencentang pengingat konten -->
+      <div v-if="contentMovePrompt" style="position: fixed; inset: 0; background: rgba(44,38,33,0.45); z-index: 10050; display: flex; align-items: center; justify-content: center; padding: 16px;" @click.self="contentMovePrompt = null">
+        <div style="background: #FFF; border-radius: 16px; max-width: 420px; width: 100%; padding: 22px 24px; box-shadow: 0 16px 48px rgba(0,0,0,0.25); text-align: left;">
+          <h3 style="font-size: 17px; font-weight: 700; color: #2C2621; margin: 0 0 8px;">Pindah status konten?</h3>
+          <p style="font-size: 13px; color: #5D4F43; line-height: 1.55; margin: 0 0 18px;">
+            Pengingat untuk <b>{{ contentMovePrompt.title }}</b> sudah dicentang. Konten ini masih di tahap <b>{{ contentMovePrompt.status }}</b>. Mau pindah statusnya di Content Planning sekarang?
+          </p>
+          <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <button type="button" @click="contentMovePrompt = null"
+                    style="height: 40px; padding: 0 18px; border-radius: 10px; border: 1.5px solid #EAE5DD; background: #FFF; color: #5D4F43; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;">Nanti saja</button>
+            <button type="button" @click="localGoMoveContentStatus"
+                    style="height: 40px; padding: 0 20px; border-radius: 10px; border: none; background: var(--color-terracotta, #D67B52); color: #FFF; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;">Buka Content Planning</button>
+          </div>
+        </div>
+      </div>
       <!-- ═══ END DAILY TAB CONTENT ═══ -->
 
       <!-- ═══ MOMENT TAB CONTENT ═══ -->
@@ -12758,6 +12957,7 @@ const GoogleCalendar = {
   data() {
     return {
       dailyMomentTab: 'daily',
+      contentMovePrompt: null, // { itemId, title, status } — tawaran pindah status setelah centang pengingat konten
       auth: null,
       provider: null,
       user: null,
@@ -14308,6 +14508,9 @@ const GoogleCalendar = {
         }));
       } catch(_e) { /* ignore */ }
 
+      // Pengingat yang diarahkan ke konten (Content Tracker) baru saja dicentang → tawarkan pindah status di halaman Content
+      if (nowDone) this.localMaybePromptContentMove(block);
+
       // Jika item ini habit, sinkronkan juga ke tabel Habit Tracker (centang/uncentang hari ini)
       if (block.type === 'habit' && block.raw && block.raw.habitId) {
         this.localSyncHabitHistory(block.raw.habitId, ds, nowDone);
@@ -14438,6 +14641,25 @@ const GoogleCalendar = {
         financialTracker: 'Financial Tracker',
       };
       return map[page] || page;
+    },
+
+    localMaybePromptContentMove(block) {
+      try {
+        const r = block && block.raw;
+        if (!r || r.page !== 'contentTracker' || !r.targetItem) return;
+        const items = JSON.parse(WorkspaceStorage.getItem('personal_workspace_content_items') || '[]');
+        const item = items.find(i => String(i.id) === String(r.targetItem));
+        if (!item || item.status === 'Published') return;
+        this.contentMovePrompt = { itemId: item.id, title: item.title || '(tanpa judul)', status: item.status || '-' };
+      } catch (_e) { /* ignore */ }
+    },
+    localGoMoveContentStatus() {
+      const p = this.contentMovePrompt;
+      this.contentMovePrompt = null;
+      if (!p) return;
+      globalThis.__wsPendingContentEdit = p.itemId; // dibaca Content Tracker saat halaman dibuka
+      globalThis.dispatchEvent(new CustomEvent('navigate-to-page', { detail: 'contentTracker' }));
+      this.agendaDetailItem = null;
     },
 
     localNavigateFromDetail(page) {
