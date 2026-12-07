@@ -5341,7 +5341,7 @@ const ContentTracker = {
     if (savedCols) {
       this.columns = JSON.parse(savedCols);
     } else {
-      this.columns = ['Idea', 'Writing', 'In Production', 'Scheduled', 'Published'];
+      this.columns = ['Idea', 'Writing/Filming', 'In Production', 'Scheduled', 'Published'];
     }
 
     // 2. Load Platforms
@@ -5399,11 +5399,28 @@ const ContentTracker = {
       this.items = JSON.parse(savedItems);
     } else {
       this.items = [
-        { id: 1, title: 'Personal Aesthetic Site Walkthrough', platform: 'YouTube', dueDate: '2026-06-05', status: 'Writing', username: '@nadya', notes: 'Draft video script for visual features' },
+        { id: 1, title: 'Personal Aesthetic Site Walkthrough', platform: 'YouTube', dueDate: '2026-06-05', status: 'Writing/Filming', username: '@nadya', notes: 'Draft video script for visual features' },
         { id: 2, title: 'Warm Retro Color Schemes Inspiration', platform: 'Instagram', dueDate: '2026-06-01', status: 'Idea', username: '@nanda', notes: 'Create carousel showing beige/cream grids' },
         { id: 3, title: 'Ditch the Blue: Creative Web Design', platform: 'Blog', dueDate: '2026-05-30', status: 'Scheduled', username: '@tim_sosmed', notes: 'Blog post discussing styled vectors and organic tones' }
       ];
       this.saveToStorage();
+    }
+
+    // 6b. MIGRASI sekali (idempotent): kolom "Writing" → "Writing/Filming".
+    // Nama diganti di posisi yang sama, lalu SEMUA item berstatus "Writing" ikut
+    // dipindah ke nama baru supaya tidak ada card yang hilang dari board.
+    // Tidak ada data yang dihapus. Kalau kolom "Writing" sudah tidak ada
+    // (atau "Writing/Filming" sudah ada), blok ini tidak melakukan apa-apa.
+    try {
+      const OLD_COL = 'Writing', NEW_COL = 'Writing/Filming';
+      const oldIdx = this.columns.indexOf(OLD_COL);
+      if (oldIdx !== -1 && !this.columns.includes(NEW_COL) && Array.isArray(this.items)) {
+        this.columns.splice(oldIdx, 1, NEW_COL);
+        this.items.forEach(it => { if (it && it.status === OLD_COL) it.status = NEW_COL; });
+        this.saveToStorage();
+      }
+    } catch (e) {
+      console.error('[Content] Migrasi nama kolom Writing gagal, data lama dibiarkan apa adanya:', e);
     }
 
     // 7. Load Catatan Umum (scratchpad bebas — jadwal posting, dll)
@@ -5989,7 +6006,7 @@ const ContentTracker = {
         (!vis.username || !this.hiddenUsernames.includes(item.username || '')) &&
         this.matchesDateRange(item)
       );
-      // Urutan utama: mengikuti urutan kolom Kanban (Idea → Writing → In Production →
+      // Urutan utama: mengikuti urutan kolom Kanban (Idea → Writing/Filming → In Production →
       // Scheduled → Published), jadi yang sudah Published otomatis ada di paling bawah.
       // Status yang tidak ada di daftar kolom diletakkan paling akhir.
       const statusRank = (status) => {
@@ -13104,7 +13121,7 @@ const GoogleCalendar = {
           ];
           case 'contentTracker': {
             const cols = JSON.parse(WorkspaceStorage.getItem('personal_workspace_content_columns') || '[]');
-            const defaults = ['Idea','Writing','In Production','Scheduled','Published'];
+            const defaults = ['Idea','Writing/Filming','In Production','Scheduled','Published'];
             const list = cols.length ? cols : defaults;
             return list.map(c => ({ value: 'col_' + c, label: '📊 ' + c }));
           }
