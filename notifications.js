@@ -354,6 +354,31 @@ const NotifSound = {
   preview(list, id, volume) { this._play(list, id, volume); }
 };
 
+// ── Tampilan popup pengingat: "new" (desain baru) / "classic" (desain sebelumnya) ──
+// Murni tampilan: cuma menyetel atribut html[data-notif-design] yang dipakai CSS di index.html.
+// Pilihan disimpan lewat WorkspaceStorage (ikut tersinkron antar perangkat).
+const NotifDesign = {
+  KEY: 'ws_notif_popup_design',
+  VALID: ['new', 'classic'],
+  get() {
+    try {
+      const v = WorkspaceStorage.getItem(this.KEY);
+      return this.VALID.includes(v) ? v : 'new';
+    } catch (e) { return 'new'; }
+  },
+  set(v) {
+    if (!this.VALID.includes(v)) return;
+    try { WorkspaceStorage.setItem(this.KEY, v); } catch (e) { console.error('[NotifDesign] gagal simpan pilihan tampilan', e); }
+    this.apply(v);
+  },
+  apply(v) {
+    document.documentElement.setAttribute('data-notif-design', this.VALID.includes(v) ? v : this.get());
+  }
+};
+window.NotifDesign = NotifDesign;
+NotifDesign.apply('new'); // default dulu, lalu ikuti pilihan tersimpan begitu storage siap
+Promise.resolve(globalThis._workspaceStorageReady).then(() => NotifDesign.apply()).catch(() => {});
+
 // ── Panel pengaturan suara — dibuka dari tombol 🔔 di menu ✦ ──
 (function injectNotifSoundStyle() {
   const old = document.getElementById('nsp-style'); if (old) old.remove();
@@ -385,6 +410,24 @@ const NotifSound = {
   .nsp-foot label{font-family:'Space Mono',monospace;font-size:10.5px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;}
   .nsp-foot input[type=range]{flex:1;accent-color:var(--color-terracotta);}
   .nsp-vol{font-family:'Space Mono',monospace;font-size:11.5px;width:38px;text-align:right;}
+  .nsp-design{display:flex;flex-direction:column;gap:10px;}
+  .nsp-dopt{display:flex;align-items:center;gap:14px;padding:12px;background:var(--bg-card,#fff);border:1.5px solid var(--color-sand);border-radius:var(--border-radius-sm,12px);cursor:pointer;text-align:left;font-family:inherit;color:inherit;}
+  .nsp-dopt:hover{border-color:var(--color-terracotta);}
+  .nsp-dopt.on{border-color:var(--color-terracotta);background:rgba(var(--color-terracotta-rgb,214,123,82),.08);}
+  .nsp-dopt-info{flex:1;min-width:0;}
+  .nsp-dopt-name{font-size:14px;font-weight:700;}
+  .nsp-dopt-desc{font-size:11.5px;color:var(--text-muted);margin-top:2px;line-height:1.45;}
+  .nsp-dnote{font-size:11.5px;color:var(--text-muted);line-height:1.5;padding:2px 2px 0;}
+  .nsp-pv{width:92px;flex-shrink:0;border-radius:10px;overflow:hidden;border:1.5px solid rgba(0,0,0,.1);height:70px;background:#fff;position:relative;}
+  .nsp-pv i,.nsp-pv b,.nsp-pv u{display:block;border-radius:4px;}
+  .nsp-pv-new{background-color:#fff;background-image:linear-gradient(rgba(var(--color-terracotta-rgb,214,123,82),.1),rgba(var(--color-terracotta-rgb,214,123,82),.1));border-color:rgba(var(--color-terracotta-rgb,214,123,82),.35);padding:7px;}
+  .nsp-pv-new .h{display:flex;align-items:center;gap:5px;margin-bottom:6px;}
+  .nsp-pv-new .h i{width:14px;height:14px;border-radius:5px;background:var(--color-terracotta);}
+  .nsp-pv-new .h b{width:34px;height:5px;background:rgba(0,0,0,.45);}
+  .nsp-pv-new u{background:#fff;border:1px solid rgba(0,0,0,.08);height:14px;margin-bottom:4px;border-radius:6px;text-decoration:none;}
+  .nsp-pv-classic{background:var(--color-paper,#FAF7F2);}
+  .nsp-pv-classic .h{background:var(--color-terracotta);height:20px;}
+  .nsp-pv-classic .r{margin:6px 6px 0;height:13px;border-radius:4px;background:#F3E2D0;border-left:3px solid var(--color-terracotta);}
   @media (max-width:480px){.nsp-backdrop{align-items:flex-end;padding:0;}.nsp-card{border-radius:var(--border-radius-lg,24px) var(--border-radius-lg,24px) 0 0;max-height:92vh;}}
   `;
   document.head.appendChild(st);
@@ -393,27 +436,41 @@ const NotifSound = {
 const NotifSoundSettings = {
   props: { show: { type: Boolean, default: false } },
   emits: ['close'],
-  data() { return { tab: 'notif', prefs: NotifSoundLib.getPrefs() }; },
+  data() { return { tab: 'notif', prefs: NotifSoundLib.getPrefs(), design: NotifDesign.get() }; },
   computed: {
     list() { return NotifSoundLib[this.tab]; },
     volPct() { return Math.round(this.prefs.volume * 100); }
   },
-  watch: { show(v) { if (v) this.prefs = NotifSoundLib.getPrefs(); } },
+  watch: { show(v) { if (v) { this.prefs = NotifSoundLib.getPrefs(); this.design = NotifDesign.get(); } } },
   template: `
     <div v-if="show" class="nsp-backdrop" @click.self="$emit('close')">
-      <div class="nsp-card" role="dialog" aria-label="Suara Notifikasi">
+      <div class="nsp-card" role="dialog" aria-label="Pengaturan Notifikasi">
         <div class="nsp-head">
           <div>
-            <h3 class="nsp-title">🔔 Suara Notifikasi</h3>
-            <div class="nsp-sub">Pilih suara favoritmu · ketuk ▶ untuk mencoba</div>
+            <h3 class="nsp-title">🔔 Pengaturan Notifikasi</h3>
+            <div class="nsp-sub">{{ tab === 'design' ? 'Pilih tampilan popup pengingat' : 'Pilih suara favoritmu · ketuk ▶ untuk mencoba' }}</div>
           </div>
           <button class="nsp-x" @click="$emit('close')" title="Tutup">&times;</button>
         </div>
         <div class="nsp-tabs">
           <button class="nsp-tab" :class="{on: tab==='notif'}" @click="tab='notif'">Pengingat</button>
           <button class="nsp-tab" :class="{on: tab==='check'}" @click="tab='check'">Centang Tugas</button>
+          <button class="nsp-tab" :class="{on: tab==='design'}" @click="tab='design'">Tampilan</button>
         </div>
-        <div class="nsp-body">
+        <div v-if="tab === 'design'" class="nsp-body nsp-design">
+          <button class="nsp-dopt" :class="{on: design==='new'}" @click="chooseDesign('new')">
+            <div class="nsp-pv nsp-pv-new"><div class="h"><i></i><b></b></div><u></u><u></u></div>
+            <div class="nsp-dopt-info"><div class="nsp-dopt-name">Desain Baru</div><div class="nsp-dopt-desc">Kartu putih bersih dengan warna tema, judul di atas deskripsi, header &amp; tombol tetap terlihat.</div></div>
+            <span class="nsp-check">{{ design==='new' ? '✓' : '' }}</span>
+          </button>
+          <button class="nsp-dopt" :class="{on: design==='classic'}" @click="chooseDesign('classic')">
+            <div class="nsp-pv nsp-pv-classic"><div class="h"></div><div class="r"></div><div class="r"></div></div>
+            <div class="nsp-dopt-info"><div class="nsp-dopt-name">Klasik (sebelumnya)</div><div class="nsp-dopt-desc">Tampilan lama dengan pita warna di bagian atas dan item berwarna krem.</div></div>
+            <span class="nsp-check">{{ design==='classic' ? '✓' : '' }}</span>
+          </button>
+          <div class="nsp-dnote">Berlaku untuk popup Pengingat Hari Ini, Waktunya Sekarang, dan Notifikasi Kelewat. Warna mengikuti warna tema di beranda.</div>
+        </div>
+        <div v-else class="nsp-body">
           <button v-for="s in list" :key="s.id" class="nsp-item" :class="{on: prefs[tab]===s.id}" @click="choose(s)">
             <span class="nsp-emoji">{{ s.emoji }}</span>
             <span class="nsp-info"><div class="nsp-name">{{ s.name }}</div><div class="nsp-desc">{{ s.desc }}</div></span>
@@ -421,7 +478,7 @@ const NotifSoundSettings = {
             <span class="nsp-check">{{ prefs[tab]===s.id ? '✓' : '' }}</span>
           </button>
         </div>
-        <div class="nsp-foot">
+        <div v-if="tab !== 'design'" class="nsp-foot">
           <label>Volume</label>
           <input type="range" min="0" max="100" step="5" :value="volPct" @input="onVol($event.target.value)" @change="onVolDone" />
           <span class="nsp-vol">{{ volPct }}%</span>
@@ -430,6 +487,7 @@ const NotifSoundSettings = {
     </div>
   `,
   methods: {
+    chooseDesign(v) { this.design = v; NotifDesign.set(v); },
     save() { NotifSoundLib.setPrefs({ notif: this.prefs.notif, check: this.prefs.check, volume: this.prefs.volume }); },
     choose(s) { this.prefs[this.tab] = s.id; this.save(); this.preview(s); },
     preview(s) { NotifSound.preview(this.tab, s.id, this.prefs.volume); },
