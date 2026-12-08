@@ -11860,6 +11860,7 @@ const GoogleCalendar = {
                   :style="{
                     top: (agendaDrag.blockId === block.id ? agendaDrag.currentTop : block.top) + 'px',
                     height: block.height + 'px',
+                    '--blk-lines': Math.max(1, Math.floor((block.height - 22) / 14.5)),
                     '--blk': block.color,
                     '--blk-bg': localTintColor(block.color, 0.14),
                     '--blk-bd': (agendaDrag.blockId === block.id ? block.color : localTintColor(block.color, 0.4)),
