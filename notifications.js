@@ -1458,7 +1458,7 @@ const ReminderPopup = {
           items.push({
             id: 'content-' + item.id,
             icon: '🎬',
-            title: item.title,
+            title: '[Target Publish] ' + item.title,
             sub: `Content · ${item.platform || ''} · ${label}`,
             time: item.dueTime || null,
             page: 'contentTracker'
@@ -3611,7 +3611,7 @@ const NotificationPanel = {
         list.push({
           id: 'content-' + item.id,
           type: 'content-today',
-          title: item.title,
+          title: '[Target Publish] ' + item.title,
           subtitle,
           badge,
           badgeColor,

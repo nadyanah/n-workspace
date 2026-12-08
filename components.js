@@ -5228,59 +5228,6 @@ const ContentTracker = {
         </div>
       </div>
 
-      <!-- Legend/Keterangan Warna Visual Notifikasi Rilis di bagian paling bawah -->
-      <div style="background-color: #FCFAF7; border: 1.5px solid #EAE5DD; border-radius: 12px; padding: 16px 20px; margin-top: 24px;">
-        <h4 style="font-size: 13.5px; font-weight: 700; color: #1C3B34; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" class="lucide-inline" style="color: var(--color-terracotta)"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-          Keterangan Warna Visual Notifikasi & Urgensi Rilis Konten
-        </h4>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
-          <!-- Lewat Batas Rilis -->
-          <div :style="{ display: 'flex', gap: '8px', alignItems: 'flex-start', padding: '10px', borderRadius: '8px', background: hexToRgba(alertColors.overdue, 0.04), border: '1.5px solid ' + hexToRgba(alertColors.overdue, 0.18) }">
-            <div class="blink-moon-glow" style="margin-top: 2px;">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" :stroke="alertColors.overdue" stroke-width="2.5" :style="{ color: alertColors.overdue }"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
-            </div>
-            <div>
-              <div :style="{ fontSize: '12px', fontWeight: '700', color: alertColors.overdue }">Lewat Batas Rilis!</div>
-              <div style="font-size: 11px; color: #7A6F66; line-height: 1.35; margin-top: 2px;">Target rilis telah melampaui tanggal hari ini (Terlambat).</div>
-            </div>
-          </div>
-
-          <!-- Rilis Hari Ini -->
-          <div :style="{ display: 'flex', gap: '8px', alignItems: 'flex-start', padding: '10px', borderRadius: '8px', background: hexToRgba(alertColors.today, 0.04), border: '1.5px solid ' + hexToRgba(alertColors.today, 0.18) }">
-            <div class="blink-moon-glow" style="margin-top: 2px;">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" :stroke="alertColors.today" stroke-width="2.5" :style="{ color: alertColors.today }"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
-            </div>
-            <div>
-              <div :style="{ fontSize: '12px', fontWeight: '700', color: alertColors.today }">Rilis Hari Ini!</div>
-              <div style="font-size: 11px; color: #7A6F66; line-height: 1.35; margin-top: 2px;">Target rilis adalah hari ini. Segera publish konten Anda!</div>
-            </div>
-          </div>
-
-          <!-- Mendekati Rilis H-1 -->
-          <div :style="{ display: 'flex', gap: '8px', alignItems: 'flex-start', padding: '10px', borderRadius: '8px', background: hexToRgba(alertColors.h1, 0.04), border: '1.5px solid ' + hexToRgba(alertColors.h1, 0.18) }">
-            <div class="blink-moon-glow" style="margin-top: 2px;">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" :stroke="alertColors.h1" stroke-width="2.5" :style="{ color: alertColors.h1 }"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
-            </div>
-            <div>
-              <div :style="{ fontSize: '12px', fontWeight: '700', color: alertColors.h1 }">Mendekati Rilis (H-1)</div>
-              <div style="font-size: 11px; color: #7A6F66; line-height: 1.35; margin-top: 2px;">Tersisa 1 hari sebelum target publish. Persiapkan materi rilis.</div>
-            </div>
-          </div>
-
-          <!-- Mendekati Rilis H-2 -->
-          <div :style="{ display: 'flex', gap: '8px', alignItems: 'flex-start', padding: '10px', borderRadius: '8px', background: hexToRgba(alertColors.h2, 0.04), border: '1.5px solid ' + hexToRgba(alertColors.h2, 0.18) }">
-            <div class="blink-moon-glow" style="margin-top: 2px;">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" :stroke="alertColors.h2" stroke-width="2.5" :style="{ color: alertColors.h2 }"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>
-            </div>
-            <div>
-              <div :style="{ fontSize: '12px', fontWeight: '700', color: alertColors.h2 }">Mendekati Rilis (H-2)</div>
-              <div style="font-size: 11px; color: #7A6F66; line-height: 1.35; margin-top: 2px;">Tersisa 2 hari sebelum target publish. Masuk tenggat review.</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
     </div>
   `,
   data() {
@@ -11989,7 +11936,7 @@ const GoogleCalendar = {
                   <div class="agenda-detail-badge-row">
                     <span v-if="agendaDetailItem.missed" class="agenda-detail-badge agenda-detail-badge-missed">✕ Missed</span>
                     <span v-else-if="agendaDetailItem.done" class="agenda-detail-badge agenda-detail-badge-done">✓ Selesai</span>
-                    <span v-else-if="agendaDetailItem.type === 'manual'" class="agenda-detail-badge agenda-detail-badge-manual">Pengingat<template v-if="agendaDetailItem.raw && agendaDetailItem.raw.category && agendaDetailItem.raw.category !== 'manual'"> - {{ localCategoryLabel(agendaDetailItem.raw.category) }}</template></span>
+                    <span v-else-if="agendaDetailItem.type === 'manual'" class="agenda-detail-badge agenda-detail-badge-manual">Pengingat<template v-if="agendaDetailItem.raw && localItemCategory(agendaDetailItem) && localItemCategory(agendaDetailItem) !== 'manual'"> - {{ localCategoryLabel(localItemCategory(agendaDetailItem)) }}</template></span>
                     <span v-else-if="agendaDetailItem.type === 'habit'" class="agenda-detail-badge agenda-detail-badge-habit">Habit</span>
                     <span v-else-if="agendaDetailItem.type === 'task'" class="agenda-detail-badge agenda-detail-badge-task">Task Plan</span>
                     <span v-else-if="agendaDetailItem.type === 'content'" class="agenda-detail-badge agenda-detail-badge-content">Content Plan</span>
@@ -12043,7 +11990,7 @@ const GoogleCalendar = {
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
                   </span>
                   <span class="agenda-detail-row-text">
-                    {{ localCategoryLabel(agendaDetailItem.raw.category) }}
+                    {{ localCategoryLabel(localItemCategory(agendaDetailItem)) }}
                   </span>
                 </div>
 
@@ -13535,7 +13482,8 @@ const GoogleCalendar = {
       try {
         const manuals = JSON.parse(WorkspaceStorage.getItem('ws_manual_notifs') || '[]');
         manuals.filter(m => reminderOccursOnDate(m, ds)).forEach(m => {
-          const cat = m.category || 'manual';
+          // Pengingat yang diarahkan ke Content Tracker ikut kategori "Content Plan (Content Tracker)" (warna & filter sama)
+          const cat = m.page === 'contentTracker' ? 'content' : (m.category || 'manual');
           if (this.agendaFilters[cat] === false) return;
           const id = 'manual-' + m.id;
           const done = isActionDone(m.id);
@@ -13572,9 +13520,9 @@ const GoogleCalendar = {
               const [sh, sm] = c.dueTime.split(':').map(Number);
               const startMin = sh * 60 + (sm || 0);
               const endMin = startMin + 30;
-              timed.push({ id, title: c.title, type: 'content', color: TYPE_COLORS.content, startMin, endMin, raw: { ...c, subtitle }, actionable: false });
+              timed.push({ id, title: '[Target Publish] ' + c.title, type: 'content', color: TYPE_COLORS.content, startMin, endMin, raw: { ...c, subtitle }, actionable: false });
             } else {
-              allDayItems.push({ id, title: c.title, type: 'content', color: TYPE_COLORS.content, raw: { ...c, subtitle }, actionable: false });
+              allDayItems.push({ id, title: '[Target Publish] ' + c.title, type: 'content', color: TYPE_COLORS.content, raw: { ...c, subtitle }, actionable: false });
             }
           });
         } catch(_e) { /* ignore */ }
@@ -14611,8 +14559,15 @@ const GoogleCalendar = {
       return rec;
     },
 
+    localItemCategory(item) {
+      const raw = item && item.raw;
+      if (raw && raw.page === 'contentTracker') return 'content';
+      return raw ? raw.category : (item && item.category);
+    },
+
     localCategoryLabel(cat) {
       if (!cat || cat === 'manual') return 'Pengingat';
+      if (cat === 'content') return 'Content Plan (Content Tracker)';
       // Cek custom categories
       const custom = this.customReminderCategories.find(c => c.key === cat);
       if (custom) return custom.label;
@@ -15104,7 +15059,8 @@ const GoogleCalendar = {
       try {
         const manuals = JSON.parse(WorkspaceStorage.getItem('ws_manual_notifs') || '[]');
         manuals.filter(m => reminderOccursOnDate(m, dateStr)).forEach(m => {
-          const cat = m.category || 'manual';
+          // Pengingat yang diarahkan ke Content Tracker ikut kategori "Content Plan (Content Tracker)" (warna & filter sama)
+          const cat = m.page === 'contentTracker' ? 'content' : (m.category || 'manual');
           // skip jika kategori (default atau custom) sedang dinonaktifkan di filter agenda
           if (this.agendaFilters[cat] === false) return;
           const done = isActionDone(m.id);
@@ -15142,6 +15098,7 @@ const GoogleCalendar = {
         task:   { color: this.agendaFilterColors.task,   label: 'Task Plan' },
         habit:  { color: this.agendaFilterColors.habit,  label: 'Habit' },
         manual: { color: this.agendaFilterColors.manual, label: 'Pengingat' },
+        content: { color: this.agendaFilterColors.content, label: 'Content Plan (Content Tracker)' },
         event:  { color: '#4285F4', label: 'Acara' },
       };
       const customLabel = {};
