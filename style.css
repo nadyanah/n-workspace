@@ -15286,3 +15286,28 @@ html {
   .gcal-agenda-block, .gcal-agenda-allday-item, .gcal-blk-live i { animation: none; }
   .gcal-agenda-block, .gcal-agenda-progress-fill { transition: none; }
 }
+
+/* ============================================================================
+   PERAPIHAN KOLOM SEMPIT & HP
+   Saat 2+ block berdampingan (kolom sempit), jam di kanan dihilangkan supaya judul
+   dapat ruang penuh (jam tetap terbaca dari garis jam & di popup detail). Block
+   tinggi boleh membungkus judul hingga 3 baris. Semua block sempit seragam.
+   ============================================================================ */
+.gcal-agenda-block-narrow { padding-left: 8px; padding-right: 8px; gap: 6px; }
+.gcal-agenda-block-narrow .gcal-blk-body { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
+.gcal-agenda-block-narrow .gcal-agenda-block-title { width: 100%; flex: none; }
+.gcal-agenda-block-narrow .gcal-agenda-block-time { display: none; }
+.gcal-agenda-block-narrow.gcal-agenda-block-tall .gcal-agenda-block-title {
+  white-space: normal; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+  line-height: 1.3;
+}
+.gcal-agenda-block-narrow .gcal-blk-mark svg { width: 13px; height: 13px; }
+
+@media (max-width: 600px) {
+  .gcal-agenda-block { gap: 6px; padding-left: 8px; padding-right: 8px; }
+  .gcal-blk-body .gcal-agenda-block-title { font-size: 12px; }
+  .gcal-agenda-block .gcal-agenda-block-time { font-size: 10.5px; }
+  .gcal-agenda-block-drag-handle { padding: 4px 2px 4px 0; margin: -4px 0 -4px -3px; }
+  .gcal-agenda-block-drag-handle svg { width: 8px; }
+}

@@ -11853,7 +11853,8 @@ const GoogleCalendar = {
                     (block.type === 'manual' || block.type === 'task' || (block.type === 'habit' && block.actionable)) && 'gcal-agenda-block-draggable',
                     agendaDrag.blockId === block.id && 'gcal-agenda-block-dragging',
                     block.height >= 44 ? 'gcal-agenda-block-tall' : (block.height >= 30 ? 'gcal-agenda-block-compact' : 'gcal-agenda-block-tiny'),
-                    localIsBlockLive(group, block) && 'gcal-agenda-block-live'
+                    localIsBlockLive(group, block) && 'gcal-agenda-block-live',
+                    block.totalCols > 1 && 'gcal-agenda-block-narrow'
                   ]"
                   :style="{
                     top: (agendaDrag.blockId === block.id ? agendaDrag.currentTop : block.top) + 'px',
