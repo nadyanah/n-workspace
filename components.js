@@ -11794,6 +11794,10 @@ const GoogleCalendar = {
             <div class="gcal-agenda-day-header">
               <span class="gcal-agenda-day-hdr-dow">{{ group.dow }}</span>
               <span :class="['gcal-agenda-day-hdr-num', group.isToday && 'gcal-agenda-day-hdr-num-today']">{{ group.day }}</span>
+              <span v-if="localGroupProgress(group).total > 0" class="gcal-agenda-progress" :class="{ 'gcal-agenda-progress-complete': localGroupProgress(group).done === localGroupProgress(group).total }" :title="localGroupProgress(group).done + ' dari ' + localGroupProgress(group).total + ' selesai'">
+                <span class="gcal-agenda-progress-bar"><span class="gcal-agenda-progress-fill" :style="{ width: (localGroupProgress(group).done / localGroupProgress(group).total * 100) + '%' }"></span></span>
+                <span class="gcal-agenda-progress-text">{{ localGroupProgress(group).done === localGroupProgress(group).total ? '✓ Semua selesai' : localGroupProgress(group).done + '/' + localGroupProgress(group).total + ' selesai' }}</span>
+              </span>
             </div>
 
             <!-- All-day / no-time items -->
@@ -11801,16 +11805,12 @@ const GoogleCalendar = {
               <div v-for="item in group.allDayItems" :key="item.id"
                 class="gcal-agenda-allday-item"
                 :class="{ 'gcal-agenda-item-done': item.done, 'gcal-agenda-item-missed': item.missed }"
-                :style="{ background: item.missed ? '#FEF2F2' : localTintColor(item.color, 0.26), borderColor: item.missed ? '#FCA5A5' : localTintColor(item.color, 0.55), color: item.missed ? '#B91C1C' : localBlockTextColor(item.color), cursor: 'pointer' }"
+                :style="{ '--blk': item.color, '--blk-bg': item.missed ? '#FEF2F2' : localTintColor(item.color, 0.14), '--blk-bd': item.missed ? '#FCA5A5' : localTintColor(item.color, 0.4), '--blk-tx': item.missed ? '#B91C1C' : localBlockTextColor(item.color), cursor: 'pointer' }"
                 @click.stop="localShowAgendaDetail(item)"
                 title="Lihat detail">
-                <span class="gcal-agenda-check-icon" style="pointer-events:none; flex-shrink:0;">
+                <span v-if="item.done || item.missed" class="gcal-agenda-check-icon" style="pointer-events:none; flex-shrink:0;">
                   <svg v-if="item.missed" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                  <svg v-else-if="item.done" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="8 12 11 15 16 9"/></svg>
-                  <svg v-else-if="item.type==='task'" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-                  <svg v-else-if="item.type==='habit'" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-                  <svg v-else-if="item.type==='content'" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
-                  <svg v-else viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  <svg v-else viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="8 12 11 15 16 9"/></svg>
                 </span>
                 <span class="gcal-agenda-allday-item-title" :style="item.missed ? 'text-decoration:line-through; text-decoration-color:#EF4444; text-decoration-thickness:2px; opacity:0.8;' : (item.done ? 'text-decoration:line-through; opacity:0.55;' : '')">{{ item.title }}</span>
               </div>
@@ -11851,14 +11851,17 @@ const GoogleCalendar = {
                     block.done && 'gcal-agenda-item-done',
                     block.missed && 'gcal-agenda-item-missed',
                     (block.type === 'manual' || block.type === 'task' || (block.type === 'habit' && block.actionable)) && 'gcal-agenda-block-draggable',
-                    agendaDrag.blockId === block.id && 'gcal-agenda-block-dragging'
+                    agendaDrag.blockId === block.id && 'gcal-agenda-block-dragging',
+                    block.height >= 44 ? 'gcal-agenda-block-tall' : (block.height >= 30 ? 'gcal-agenda-block-compact' : 'gcal-agenda-block-tiny'),
+                    localIsBlockLive(group, block) && 'gcal-agenda-block-live'
                   ]"
                   :style="{
                     top: (agendaDrag.blockId === block.id ? agendaDrag.currentTop : block.top) + 'px',
                     height: block.height + 'px',
-                    background: block.missed ? '#FEF2F2' : localTintColor(block.color, 0.26),
-                    borderColor: block.missed ? '#FCA5A5' : (agendaDrag.blockId === block.id ? block.color : localTintColor(block.color, 0.55)),
-                    color: block.missed ? '#B91C1C' : localBlockTextColor(block.color),
+                    '--blk': block.color,
+                    '--blk-bg': block.missed ? '#FEF2F2' : localTintColor(block.color, 0.14),
+                    '--blk-bd': block.missed ? '#FCA5A5' : (agendaDrag.blockId === block.id ? block.color : localTintColor(block.color, 0.4)),
+                    '--blk-tx': block.missed ? '#B91C1C' : localBlockTextColor(block.color),
                     left: 'calc(' + (block.col * (100/block.totalCols)) + '% + 2px)',
                     width: 'calc(' + (100/block.totalCols) + '% - 4px)',
                     cursor: (block.type === 'manual' || block.type === 'task' || (block.type === 'habit' && block.actionable)) ? (agendaDrag.blockId === block.id ? 'grabbing' : 'grab') : 'pointer',
@@ -11882,10 +11885,17 @@ const GoogleCalendar = {
                       <circle cx="2" cy="12" r="1.3"/><circle cx="6" cy="12" r="1.3"/>
                     </svg>
                   </span>
-                  <span class="gcal-agenda-block-title" :style="block.missed ? 'text-decoration:line-through; text-decoration-color:#EF4444; text-decoration-thickness:2px; opacity:0.8;' : (block.done ? 'text-decoration:line-through; opacity:0.55;' : '')">{{ block.title }}</span>
-                  <span class="gcal-agenda-block-time">
-                    {{ agendaDrag.blockId === block.id ? agendaDrag.previewLabel : (block.endLabel ? block.startLabel + ' – ' + block.endLabel : block.startLabel) }}
+                  <span v-if="block.done || block.missed" class="gcal-agenda-check-icon gcal-blk-mark" style="pointer-events:none;">
+                    <svg v-if="block.missed" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    <svg v-else viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="8 12 11 15 16 9"/></svg>
                   </span>
+                  <span class="gcal-blk-body">
+                    <span class="gcal-agenda-block-title" :style="block.missed ? 'text-decoration:line-through; text-decoration-color:#EF4444; text-decoration-thickness:2px; opacity:0.8;' : (block.done ? 'text-decoration:line-through; opacity:0.55;' : '')">{{ block.title }}</span>
+                    <span class="gcal-agenda-block-time">
+                      {{ agendaDrag.blockId === block.id ? agendaDrag.previewLabel : (block.endLabel ? block.startLabel + ' – ' + block.endLabel : block.startLabel) }}
+                    </span>
+                  </span>
+                  <span v-if="localIsBlockLive(group, block)" class="gcal-blk-live"><i></i>Sekarang</span>
                 </div>
               </div>
             </div>
@@ -14585,6 +14595,20 @@ const GoogleCalendar = {
         return 'Mingguan';
       }
       return rec;
+    },
+
+    // ── Desain baru block agenda: helper ──
+    // Ringkasan progres 1 hari: hanya item yang bisa dicentang
+    localGroupProgress(group) {
+      const all = [...(group.timedBlocks || []), ...(group.allDayItems || [])].filter(i => i.actionable);
+      return { total: all.length, done: all.filter(i => i.done).length };
+    },
+    // Block sedang berlangsung (khusus hari ini, belum selesai/terlewat)
+    localIsBlockLive(group, block) {
+      if (!group || !group.isToday || group.nowLineTop === null || group.nowLineTop === undefined) return false;
+      if (block.done || block.missed) return false;
+      const now = group.nowLineTop * 1;
+      return block.top <= now && now < block.top + block.height;
     },
 
     localItemCategory(item) {

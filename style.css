@@ -15175,3 +15175,114 @@ html {
 }
 .gcal-daily-strip:hover .gcal-daily-strip-label { display: block; }
 .gcal-daily-strip-time { font-weight: 800; }
+
+/* ============================================================================
+   AGENDA DAILY N — DESAIN BLOCK BARU
+   Kartu lembut + aksen warna di kiri, ikon chip (item non-centang), penanda
+   "Sekarang", dan progres harian. Diletakkan paling bawah agar menimpa gaya lama.
+   ============================================================================ */
+
+/* ── Block berjam ── */
+.gcal-agenda-block {
+  border-radius: 12px;
+  padding: 3px 10px 3px 10px;
+  background: var(--blk-bg, #FDFBF7);
+  border: 1.5px solid var(--blk-bd, var(--color-sand));
+  border-left: 4px solid var(--blk, var(--color-terracotta));
+  color: var(--blk-tx, var(--text-dark));
+  justify-content: flex-start;
+  gap: 8px;
+  box-shadow: 0 1px 2px rgba(61,43,31,0.06), 0 2px 6px rgba(61,43,31,0.04);
+  transition: box-shadow 0.15s, transform 0.15s, background 0.15s, opacity 0.2s;
+  animation: gcalBlkIn 0.28s ease both;
+}
+.gcal-agenda-block:hover:not(.gcal-agenda-block-dragging) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(61,43,31,0.13), 0 1px 3px rgba(61,43,31,0.08);
+}
+.gcal-agenda-block-task, .gcal-agenda-block-habit,
+.gcal-agenda-block-manual, .gcal-agenda-block-event {
+  border-color: var(--blk-bd, var(--color-sand));
+  border-left-color: var(--blk, var(--color-terracotta));
+}
+@keyframes gcalBlkIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Isi: SEMUA block seragam — 1 baris: judul di kiri, jam di kanan (font & ukuran sama) */
+.gcal-blk-body { display: flex; flex: 1; min-width: 0; gap: 10px; align-items: center; justify-content: space-between; }
+.gcal-blk-body .gcal-agenda-block-title {
+  min-width: 0; flex: 1;
+  font-size: 12.5px; font-weight: 600; line-height: 1.25;
+}
+.gcal-agenda-block .gcal-agenda-block-time {
+  flex-shrink: 0;
+  font-size: 11px; font-weight: 500; opacity: 0.7;
+  font-family: 'Hack', monospace; letter-spacing: -0.2px;
+}
+/* Block tinggi: baris tetap di bagian atas (bukan melayang di tengah) supaya rapi & sejajar */
+.gcal-agenda-block-tall { align-items: flex-start; padding-top: 7px; padding-bottom: 6px; }
+.gcal-agenda-block-tiny { padding-top: 0; padding-bottom: 0; }
+.gcal-agenda-block-tiny .gcal-blk-live { display: none; }
+
+/* Tanda centang kecil: hanya muncul kalau task sudah selesai / terlewat */
+.gcal-agenda-block .gcal-blk-mark { margin-left: -1px; }
+.gcal-agenda-block-tall .gcal-blk-mark { margin-top: 0; }
+.gcal-agenda-block-tiny .gcal-blk-mark svg { width: 12px; height: 12px; }
+
+/* Penanda "Sekarang" untuk block yang sedang berlangsung */
+.gcal-agenda-block-live {
+  box-shadow: 0 0 0 2px rgba(214,123,82,0.22), 0 4px 12px rgba(61,43,31,0.12);
+}
+.gcal-blk-live {
+  flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px;
+  font-size: 9.5px; font-weight: 800; letter-spacing: 0.3px;
+  padding: 2px 7px; border-radius: 999px;
+  background: var(--color-terracotta, #D67B52); color: #fff;
+}
+.gcal-blk-live i {
+  width: 5px; height: 5px; border-radius: 50%; background: #fff;
+  animation: gcalLivePulse 1.4s ease-in-out infinite;
+}
+@keyframes gcalLivePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.7); }
+}
+
+/* ── Item tanpa jam (all-day) ── */
+.gcal-agenda-allday-item {
+  border-radius: 12px;
+  padding: 8px 12px;
+  gap: 10px;
+  background: var(--blk-bg, #FDFBF7);
+  border: 1.5px solid var(--blk-bd, var(--color-sand));
+  border-left: 4px solid var(--blk, var(--color-terracotta));
+  color: var(--blk-tx, var(--text-dark));
+  animation: gcalBlkIn 0.28s ease both;
+}
+.gcal-agenda-allday-item:hover { transform: translateY(-1px); }
+
+/* ── Progres harian di header tanggal ── */
+.gcal-agenda-progress {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 8px;
+  padding: 4px 10px; border-radius: 999px;
+  background: #FDFBF7; border: 1.5px solid var(--color-sand);
+}
+.gcal-agenda-progress-bar { width: 54px; height: 6px; border-radius: 999px; background: #EFE8DE; overflow: hidden; }
+.gcal-agenda-progress-fill {
+  display: block; height: 100%; border-radius: 999px;
+  background: var(--color-terracotta, #D67B52); transition: width 0.4s ease;
+}
+.gcal-agenda-progress-text { font-size: 11px; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+.gcal-agenda-progress-complete { background: #EEF5EB; border-color: #C9DECA; }
+.gcal-agenda-progress-complete .gcal-agenda-progress-fill { background: var(--color-sage, #7FA882); }
+.gcal-agenda-progress-complete .gcal-agenda-progress-text { color: #3E6B3A; }
+
+@media (max-width: 600px) {
+  .gcal-agenda-progress-bar { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gcal-agenda-block, .gcal-agenda-allday-item, .gcal-blk-live i { animation: none; }
+  .gcal-agenda-block, .gcal-agenda-progress-fill { transition: none; }
+}
