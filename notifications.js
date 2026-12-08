@@ -1,3 +1,10 @@
+// ── Helper tampilan jam: "13:00 – 15:00" → ["13:00", "15:00"] (dipakai untuk tampil atas-bawah).
+// Hanya mengubah TAMPILAN; string data aslinya tidak diubah.
+globalThis.wsTimeLines = function (t) {
+  const str = (t === null || t === undefined) ? '' : String(t);
+  const m = str.match(/^\s*(\d{1,2}[:.]\d{2})\s*[\u2013\u2014-]\s*(\d{1,2}[:.]\d{2})\s*$/);
+  return m ? [m[1], m[2]] : [str];
+};
 // ============================================================================
 // NOTIFICATION SYSTEM — notifications.js
 // ============================================================================
@@ -837,7 +844,7 @@ const ReminderPopup = {
                      :class="{ 'reminder-popup-item-clickable': !!entry.item.page }"
                      :title="entry.item.page ? 'Klik untuk buka halaman terkait' : ''"
                      @click="handleMergedItemClick(entry)">
-                  <div v-if="entry.item.time" class="reminder-popup-item-time">{{ entry.item.time }}</div>
+                  <div v-if="entry.item.time" class="reminder-popup-item-time"><span v-for="(ln, li) in timeLines(entry.item.time)" :key="li" class="ws-time-line">{{ ln }}</span></div>
                   <div class="reminder-popup-item-icon">{{ entry.item.icon }}</div>
                   <div class="reminder-popup-item-info-text" style="flex:1; min-width:0;">
                     <div class="reminder-popup-item-title">{{ entry.item.title }}</div>
@@ -852,7 +859,7 @@ const ReminderPopup = {
                      :class="{ 'reminder-popup-item-clickable': !!entry.item.page }"
                      :title="entry.item.page ? 'Klik untuk buka halaman terkait' : ''"
                      @click="handleMergedItemClick(entry)">
-                  <div class="reminder-popup-item-time">{{ entry.item.time }}</div>
+                  <div class="reminder-popup-item-time"><span v-for="(ln, li) in timeLines(entry.item.time)" :key="li" class="ws-time-line">{{ ln }}</span></div>
                   <div class="reminder-popup-item-info" style="flex:1; min-width:0;">
                     <div class="reminder-popup-item-title">{{ entry.item.title }}</div>
                     <expandable-text :text="entry.item.subtitle"></expandable-text>
@@ -886,9 +893,9 @@ const ReminderPopup = {
                 <!-- Icon: task plan vs pengingat biasa -->
                 <div v-if="currentItem.isTaskPlan" class="reminder-popup-item-time" style="display:flex; flex-direction:column; align-items:center; gap:3px; min-width:38px;">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="var(--color-terracotta,#D67B52)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                  <span style="font-size:10px; font-weight:700; color:var(--color-terracotta,#D67B52); white-space:nowrap;">{{ currentItem.time }}</span>
+                  <span style="font-size:10px; font-weight:700; color:var(--color-terracotta,#D67B52); white-space:nowrap; text-align:center; line-height:1.25;"><span v-for="(ln, li) in timeLines(currentItem.time)" :key="li" class="ws-time-line">{{ ln }}</span></span>
                 </div>
-                <div v-else class="reminder-popup-item-time">{{ currentItem.time }}</div>
+                <div v-else class="reminder-popup-item-time"><span v-for="(ln, li) in timeLines(currentItem.time)" :key="li" class="ws-time-line">{{ ln }}</span></div>
                 <div class="reminder-popup-item-info">
                   <div class="reminder-popup-item-title">{{ currentItem.title }}</div>
                   <expandable-text :text="currentItem.subtitle"></expandable-text>
@@ -916,7 +923,7 @@ const ReminderPopup = {
                   Kamu punya <strong>1 pengingat</strong> yang kelewat hari ini:
                 </p>
                 <div class="reminder-popup-item reminder-popup-item-missed">
-                  <div class="reminder-popup-item-time reminder-popup-item-time-missed">{{ queue[0].time }}</div>
+                  <div class="reminder-popup-item-time reminder-popup-item-time-missed"><span v-for="(ln, li) in timeLines(queue[0].time)" :key="li" class="ws-time-line">{{ ln }}</span></div>
                   <div class="reminder-popup-item-info">
                     <div class="reminder-popup-item-title">{{ queue[0].title }}</div>
                     <expandable-text :text="queue[0].subtitle"></expandable-text>
@@ -957,7 +964,7 @@ const ReminderPopup = {
                     Kamu punya <strong>{{ queue.length }} pengingat</strong> yang kelewat hari ini:
                   </p>
                   <div class="reminder-popup-item reminder-popup-item-missed">
-                    <div class="reminder-popup-item-time reminder-popup-item-time-missed">{{ currentItem.time }}</div>
+                    <div class="reminder-popup-item-time reminder-popup-item-time-missed"><span v-for="(ln, li) in timeLines(currentItem.time)" :key="li" class="ws-time-line">{{ ln }}</span></div>
                     <div class="reminder-popup-item-info">
                       <div class="reminder-popup-item-title">{{ currentItem.title }}</div>
                       <expandable-text :text="currentItem.subtitle"></expandable-text>
@@ -1240,6 +1247,7 @@ const ReminderPopup = {
   },
 
   methods: {
+    timeLines(t) { return globalThis.wsTimeLines(t); },
     _getTodayStr() {
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -2787,7 +2795,7 @@ const NotificationPanel = {
                       <div class="notif-item-sub">{{ entry.item.subtitle }}</div>
                     </div>
                     <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0;">
-                      <span class="notif-time-badge">{{ entry.item.time }}</span>
+                      <span class="notif-time-badge"><span v-for="(ln, li) in timeLines(entry.item.time)" :key="li" class="ws-time-line">{{ ln }}</span></span>
                       <span v-if="entry.item.badge" class="notif-badge" :class="'notif-badge-' + entry.item.badgeColor" style="margin-top:2px;">{{ entry.item.badge }}</span>
                     </div>
                   </div>
@@ -2844,7 +2852,7 @@ const NotificationPanel = {
                     <reminder-checklist-view :item-id="entry.item.id" :date="todayStr"></reminder-checklist-view>
                   </div>
                   <div class="notif-item-right">
-                    <span class="notif-time-badge">{{ entry.item.endTime ? entry.item.time + '–' + entry.item.endTime : entry.item.time }}</span>
+                    <span class="notif-time-badge"><span v-for="(ln, li) in timeLines(entry.item.endTime ? entry.item.time + ' – ' + entry.item.endTime : entry.item.time)" :key="li" class="ws-time-line">{{ ln }}</span></span>
                     <svg v-if="!entry.item.done && entry.item.lockedAny" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#B91C1C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" :title="entry.item.timeLocked ? entry.item.timeLockMessage : 'Terkunci — selesaikan dzikir dulu'"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                     <svg v-else-if="!entry.item.done" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted);"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                     <svg v-else viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted);" title="Klik untuk batalkan"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/></svg>
@@ -2901,7 +2909,7 @@ const NotificationPanel = {
                       <div class="notif-item-sub">{{ entry.item.subtitle }}</div>
                     </div>
                     <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0;">
-                      <span class="notif-time-badge">{{ entry.item.time }}</span>
+                      <span class="notif-time-badge"><span v-for="(ln, li) in timeLines(entry.item.time)" :key="li" class="ws-time-line">{{ ln }}</span></span>
                       <span v-if="entry.item.badge" class="notif-badge" :class="'notif-badge-' + entry.item.badgeColor" style="margin-top:2px;">{{ entry.item.badge }}</span>
                     </div>
                   </div>
@@ -2958,7 +2966,7 @@ const NotificationPanel = {
                     <reminder-checklist-view :item-id="entry.item.id" :date="todayStr"></reminder-checklist-view>
                   </div>
                   <div class="notif-item-right">
-                    <span class="notif-time-badge">{{ entry.item.endTime ? entry.item.time + '–' + entry.item.endTime : entry.item.time }}</span>
+                    <span class="notif-time-badge"><span v-for="(ln, li) in timeLines(entry.item.endTime ? entry.item.time + ' – ' + entry.item.endTime : entry.item.time)" :key="li" class="ws-time-line">{{ ln }}</span></span>
                     <svg v-if="!entry.item.done && entry.item.lockedAny" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#B91C1C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" :title="entry.item.timeLocked ? entry.item.timeLockMessage : 'Terkunci — selesaikan dzikir dulu'"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                     <svg v-else-if="!entry.item.done" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted);"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                     <svg v-else viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted);" title="Klik untuk batalkan"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/></svg>
@@ -3014,7 +3022,7 @@ const NotificationPanel = {
                       <div class="notif-item-sub">{{ entry.item.subtitle }}</div>
                     </div>
                     <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0;">
-                      <span class="notif-time-badge">{{ entry.item.time }}</span>
+                      <span class="notif-time-badge"><span v-for="(ln, li) in timeLines(entry.item.time)" :key="li" class="ws-time-line">{{ ln }}</span></span>
                       <span v-if="entry.item.badge" class="notif-badge" :class="'notif-badge-' + entry.item.badgeColor" style="margin-top:2px;">{{ entry.item.badge }}</span>
                     </div>
                   </div>
@@ -3071,7 +3079,7 @@ const NotificationPanel = {
                     <reminder-checklist-view :item-id="entry.item.id" :date="todayStr"></reminder-checklist-view>
                   </div>
                   <div class="notif-item-right">
-                    <span class="notif-time-badge">{{ entry.item.endTime ? entry.item.time + '–' + entry.item.endTime : entry.item.time }}</span>
+                    <span class="notif-time-badge"><span v-for="(ln, li) in timeLines(entry.item.endTime ? entry.item.time + ' – ' + entry.item.endTime : entry.item.time)" :key="li" class="ws-time-line">{{ ln }}</span></span>
                     <svg v-if="!entry.item.done && entry.item.lockedAny" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#B91C1C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" :title="entry.item.timeLocked ? entry.item.timeLockMessage : 'Terkunci — selesaikan dzikir dulu'"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                     <svg v-else-if="!entry.item.done" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted);"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                     <svg v-else viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted);" title="Klik untuk batalkan"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/></svg>
@@ -3127,7 +3135,7 @@ const NotificationPanel = {
                       <div class="notif-item-sub">{{ entry.item.subtitle }}</div>
                     </div>
                     <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0;">
-                      <span class="notif-time-badge">{{ entry.item.time }}</span>
+                      <span class="notif-time-badge"><span v-for="(ln, li) in timeLines(entry.item.time)" :key="li" class="ws-time-line">{{ ln }}</span></span>
                       <span v-if="entry.item.badge" class="notif-badge" :class="'notif-badge-' + entry.item.badgeColor" style="margin-top:2px;">{{ entry.item.badge }}</span>
                     </div>
                   </div>
@@ -3184,7 +3192,7 @@ const NotificationPanel = {
                     <reminder-checklist-view :item-id="entry.item.id" :date="todayStr"></reminder-checklist-view>
                   </div>
                   <div class="notif-item-right">
-                    <span class="notif-time-badge">{{ entry.item.endTime ? entry.item.time + '–' + entry.item.endTime : entry.item.time }}</span>
+                    <span class="notif-time-badge"><span v-for="(ln, li) in timeLines(entry.item.endTime ? entry.item.time + ' – ' + entry.item.endTime : entry.item.time)" :key="li" class="ws-time-line">{{ ln }}</span></span>
                     <svg v-if="!entry.item.done && entry.item.lockedAny" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#B91C1C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" :title="entry.item.timeLocked ? entry.item.timeLockMessage : 'Terkunci — selesaikan dzikir dulu'"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                     <svg v-else-if="!entry.item.done" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted);"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                     <svg v-else viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted);" title="Klik untuk batalkan"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/></svg>
@@ -3888,6 +3896,7 @@ const NotificationPanel = {
   },
 
   methods: {
+    timeLines(t) { return globalThis.wsTimeLines(t); },
     getTodayStr() {
       const d = new Date();
       const y = d.getFullYear();
@@ -4540,7 +4549,7 @@ const MissedTasksPage = {
                   <span style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:8px;
                                background:var(--bg-cream); border:1px solid var(--color-sand);
                                color:var(--text-dark); white-space:nowrap;">
-                    {{ task.endTime ? task.time + '–' + task.endTime : task.time }}
+                    <span v-for="(ln, li) in timeLines(task.endTime ? task.time + ' – ' + task.endTime : task.time)" :key="li" class="ws-time-line">{{ ln }}</span>
                   </span>
                   <svg v-if="taskHasAction(task)" viewBox="0 0 24 24" width="12" height="12" fill="none"
                        stroke="var(--color-terracotta)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -4730,6 +4739,7 @@ const MissedTasksPage = {
   },
 
   methods: {
+    timeLines(t) { return globalThis.wsTimeLines(t); },
     loadData() {
       try {
         const raw = WorkspaceStorage.getItem('ws_missed_tasks');

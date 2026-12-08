@@ -15309,3 +15309,14 @@ html {
   .gcal-agenda-block-drag-handle { padding: 4px 2px 4px 0; margin: -4px 0 -4px -3px; }
   .gcal-agenda-block-drag-handle svg { width: 8px; }
 }
+
+/* ── Jam rentang (mulai–selesai) tampil atas-bawah, bukan memanjang ── */
+.ws-time-line { white-space: nowrap; }
+.ws-time-line:not(:last-child),
+.ws-time-line + .ws-time-line { display: block; line-height: 1.3; text-align: center; }
+.reminder-popup-item-time:has(> .ws-time-line + .ws-time-line),
+.notif-time-badge:has(> .ws-time-line + .ws-time-line) {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; line-height: 1.3;
+}
+span:has(> .ws-time-line + .ws-time-line) { display: inline-block; text-align: center; }
