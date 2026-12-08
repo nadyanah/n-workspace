@@ -6118,9 +6118,37 @@ const ContentTracker = {
       if (!confirm(`Yakin ingin menghapus konten "${item.title || 'ini'}"? Aksi ini tidak bisa dibatalkan.`)) return;
       const index = this.items.findIndex(i => i.id === item.id);
       if (index !== -1) {
+        const deletedId = String(item.id);
         this.items.splice(index, 1);
         this.saveToStorage();
+        this._removeDailyLinkedToContent(deletedId);
       }
+    },
+    // ── Saat konten dihapus, pengingat Daily N yang terhubung ke konten ITU ikut dihapus ──
+    // Aman: hanya menghapus pengingat di ws_manual_notifs yang page-nya 'contentTracker' DAN
+    // targetItem-nya persis id konten yang dihapus. Pengingat lain, riwayat centang, dan
+    // Task Plan tidak disentuh. Item konten di Agenda/panel notifikasi dibaca langsung dari
+    // daftar konten, jadi otomatis hilang bersama kontennya.
+    _removeDailyLinkedToContent(contentId) {
+      try {
+        const raw = WorkspaceStorage.getItem('ws_manual_notifs');
+        if (raw) {
+          const manuals = JSON.parse(raw);
+          if (Array.isArray(manuals)) {
+            const kept = manuals.filter(m => !(m && m.page === 'contentTracker' && String(m.targetItem) === contentId));
+            if (kept.length !== manuals.length) {
+              WorkspaceStorage.setItem('ws_manual_notifs', JSON.stringify(kept));
+            }
+          }
+        }
+      } catch (e) {
+        // Jangan sampai gagal hapus konten gara-gara pembersihan Daily N.
+        console.error('[Content] Gagal membersihkan pengingat Daily N untuk konten terhapus:', e);
+      }
+      // Refresh Agenda & panel notifikasi Daily N yang sedang terbuka
+      globalThis.dispatchEvent(new CustomEvent('ws-manual-notif-updated'));
+      globalThis.dispatchEvent(new CustomEvent('ws-notif-status-updated', { detail: { source: 'contentTracker' } }));
+      this.agendaTick++;
     },
     // ── Kelola daftar Platform & Username (dipanggil dari Pengaturan Board) ──
     // Aturan keamanan data: menghapus pilihan dari daftar TIDAK mengubah konten yang sudah ada;
