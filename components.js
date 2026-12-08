@@ -11738,7 +11738,7 @@ const GoogleCalendar = {
                     class="gcal-cell-tooltip-item"
                   >
                     <span class="gcal-cell-tooltip-dot" :style="{ background: item.color }"></span>
-                    <span class="gcal-cell-tooltip-title" :style="item.missed ? 'text-decoration:line-through; text-decoration-color:#EF4444; color:#B91C1C; opacity:0.75;' : (item.done ? 'text-decoration:line-through;opacity:0.5;' : '')">{{ item.title }}</span>
+                    <span class="gcal-cell-tooltip-title" :style="item.missed ? 'text-decoration:line-through; text-decoration-color:#EF4444; text-decoration-thickness:2px; opacity:0.75;' : (item.done ? 'text-decoration:line-through;opacity:0.5;' : '')">{{ item.title }}</span>
                     <span v-if="item.startMin !== null" class="gcal-cell-tooltip-time">{{ localFmtMin(item.startMin) }}</span>
                   </div>
                 </div>
@@ -11765,14 +11765,15 @@ const GoogleCalendar = {
                 :key="item.id"
                 class="gcal-week-list-pill"
                 :style="{
-                  background: item.missed ? '#FEF2F2' : localTintColor(item.color, 0.26),
-                  borderColor: item.missed ? '#FCA5A5' : localTintColor(item.color, 0.55),
-                  color: item.missed ? '#B91C1C' : localBlockTextColor(item.color),
-                  opacity: item.done ? 0.5 : (item.missed ? 0.85 : 1)
+                  background: localTintColor(item.color, 0.26),
+                  borderColor: localTintColor(item.color, 0.55),
+                  color: localBlockTextColor(item.color),
+                  opacity: item.done ? 0.5 : 1
                 }"
                 :title="item.title + (item.startMin !== null ? ' · ' + localFmtMin(item.startMin) : '')"
                 @click.stop="localSelectedDate=d.dateStr; localView='agenda'"
               >
+                <svg v-if="item.missed" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                 <span v-if="item.startMin !== null" class="gcal-week-list-pill-time">{{ localFmtMin(item.startMin) }}</span>
                 <span class="gcal-week-list-pill-title" :style="item.missed ? 'text-decoration:line-through; text-decoration-color:#EF4444;' : (item.done ? 'text-decoration:line-through;' : '')">{{ item.title }}</span>
               </div>
@@ -11805,11 +11806,11 @@ const GoogleCalendar = {
               <div v-for="item in group.allDayItems" :key="item.id"
                 class="gcal-agenda-allday-item"
                 :class="{ 'gcal-agenda-item-done': item.done, 'gcal-agenda-item-missed': item.missed }"
-                :style="{ '--blk': item.color, '--blk-bg': item.missed ? '#FEF2F2' : localTintColor(item.color, 0.14), '--blk-bd': item.missed ? '#FCA5A5' : localTintColor(item.color, 0.4), '--blk-tx': item.missed ? '#B91C1C' : localBlockTextColor(item.color), cursor: 'pointer' }"
+                :style="{ '--blk': item.color, '--blk-bg': localTintColor(item.color, 0.14), '--blk-bd': localTintColor(item.color, 0.4), '--blk-tx': localBlockTextColor(item.color), cursor: 'pointer' }"
                 @click.stop="localShowAgendaDetail(item)"
                 title="Lihat detail">
                 <span v-if="item.done || item.missed" class="gcal-agenda-check-icon" style="pointer-events:none; flex-shrink:0;">
-                  <svg v-if="item.missed" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  <svg v-if="item.missed" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                   <svg v-else viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="8 12 11 15 16 9"/></svg>
                 </span>
                 <span class="gcal-agenda-allday-item-title" :style="item.missed ? 'text-decoration:line-through; text-decoration-color:#EF4444; text-decoration-thickness:2px; opacity:0.8;' : (item.done ? 'text-decoration:line-through; opacity:0.55;' : '')">{{ item.title }}</span>
@@ -11860,9 +11861,9 @@ const GoogleCalendar = {
                     top: (agendaDrag.blockId === block.id ? agendaDrag.currentTop : block.top) + 'px',
                     height: block.height + 'px',
                     '--blk': block.color,
-                    '--blk-bg': block.missed ? '#FEF2F2' : localTintColor(block.color, 0.14),
-                    '--blk-bd': block.missed ? '#FCA5A5' : (agendaDrag.blockId === block.id ? block.color : localTintColor(block.color, 0.4)),
-                    '--blk-tx': block.missed ? '#B91C1C' : localBlockTextColor(block.color),
+                    '--blk-bg': localTintColor(block.color, 0.14),
+                    '--blk-bd': (agendaDrag.blockId === block.id ? block.color : localTintColor(block.color, 0.4)),
+                    '--blk-tx': localBlockTextColor(block.color),
                     left: 'calc(' + (block.col * (100/block.totalCols)) + '% + 2px)',
                     width: 'calc(' + (100/block.totalCols) + '% - 4px)',
                     cursor: (block.type === 'manual' || block.type === 'task' || (block.type === 'habit' && block.actionable)) ? (agendaDrag.blockId === block.id ? 'grabbing' : 'grab') : 'pointer',
@@ -11887,7 +11888,7 @@ const GoogleCalendar = {
                     </svg>
                   </span>
                   <span v-if="block.done || block.missed" class="gcal-agenda-check-icon gcal-blk-mark" style="pointer-events:none;">
-                    <svg v-if="block.missed" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    <svg v-if="block.missed" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
                     <svg v-else viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="8 12 11 15 16 9"/></svg>
                   </span>
                   <span class="gcal-blk-body">
@@ -11971,7 +11972,7 @@ const GoogleCalendar = {
               <div class="agenda-detail-title-row">
                 <span class="agenda-detail-color-dot" :style="{ background: agendaDetailItem.color || '#D67B52' }"></span>
                 <div>
-                  <div class="agenda-detail-title" :style="agendaDetailItem.missed ? 'text-decoration:line-through; text-decoration-color:#EF4444; color:#B91C1C; opacity:0.85;' : (agendaDetailItem.done ? 'text-decoration:line-through; opacity:0.5;' : '')">{{ agendaDetailItem.title }}</div>
+                  <div class="agenda-detail-title" :style="agendaDetailItem.missed ? 'text-decoration:line-through; text-decoration-color:#EF4444; text-decoration-thickness:2px; opacity:0.85;' : (agendaDetailItem.done ? 'text-decoration:line-through; opacity:0.5;' : '')">{{ agendaDetailItem.title }}</div>
                   <div class="agenda-detail-badge-row">
                     <span v-if="agendaDetailItem.missed" class="agenda-detail-badge agenda-detail-badge-missed">✕ Missed</span>
                     <span v-else-if="agendaDetailItem.done" class="agenda-detail-badge agenda-detail-badge-done">✓ Selesai</span>

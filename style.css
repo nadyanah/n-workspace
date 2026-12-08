@@ -6976,13 +6976,11 @@ input:checked + .switch-slider:before {
   text-decoration: line-through;
   text-decoration-color: #EF4444;
   text-decoration-thickness: 2px;
-  opacity: 0.8;
-}
-.gcal-agenda-block.gcal-agenda-item-missed {
   opacity: 0.85;
 }
+.gcal-agenda-block.gcal-agenda-item-missed,
 .gcal-agenda-allday-item.gcal-agenda-item-missed {
-  opacity: 0.85;
+  opacity: 1; /* warna block asli tetap, hanya X + garis merah di judul */
 }
 .gcal-agenda-block.gcal-agenda-item-missed .gcal-agenda-check-icon,
 .gcal-agenda-allday-item.gcal-agenda-item-missed .gcal-agenda-check-icon {
