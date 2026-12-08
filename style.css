@@ -15351,11 +15351,13 @@ span:has(> .ws-time-line + .ws-time-line) { display: inline-block; text-align: c
    ============================================================================ */
 .gcal-agenda-block-narrow .gcal-agenda-block-time { display: block; }
 @media (min-width: 601px) {
-  .gcal-agenda-block-narrow:not(.gcal-agenda-block-tall) .gcal-blk-body {
-    flex-direction: row; align-items: center; justify-content: space-between; gap: 8px;
+  /* Laptop/tablet: semua block (pendek maupun tinggi) → judul kiri, jam tetap di KANAN ATAS */
+  .gcal-agenda-block-narrow .gcal-blk-body {
+    flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 8px;
   }
-  .gcal-agenda-block-narrow:not(.gcal-agenda-block-tall) .gcal-agenda-block-title { width: auto; flex: 1; }
-  .gcal-agenda-block-narrow.gcal-agenda-block-tall .gcal-agenda-block-time { margin-top: 2px; }
+  .gcal-agenda-block-narrow:not(.gcal-agenda-block-tall) .gcal-blk-body { align-items: center; }
+  .gcal-agenda-block-narrow .gcal-agenda-block-title { width: auto; flex: 1; }
+  .gcal-agenda-block .gcal-blk-body .gcal-agenda-block-time { margin-top: 0; white-space: nowrap; }
 }
 @media (max-width: 600px) {
   /* block sangat pendek di HP: jam tetap 1 baris di kanan judul */
