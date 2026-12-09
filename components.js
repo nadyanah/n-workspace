@@ -14601,9 +14601,13 @@ const GoogleCalendar = {
     },
 
     // ── Desain baru block agenda: helper ──
-    // Ringkasan progres 1 hari: hanya item yang bisa dicentang
+    // Ringkasan progres 1 hari: semua block hari itu dari sumber manapun
+    // (timed + all-day; task, habit, pengingat, content, event).
+    // - Daily Block (strip di samping garis jam / dailyStrips) TIDAK dihitung: cuma penanda, tidak ada checklist.
+    // - Habit yang diliburkan (skipDays) sudah otomatis tidak ada di daftar, jadi tidak ikut hitungan.
+    // - Item terlewat (missed) / belum dicentang TETAP masuk total, hanya tidak masuk "done".
     localGroupProgress(group) {
-      const all = [...(group.timedBlocks || []), ...(group.allDayItems || [])].filter(i => i.actionable);
+      const all = [...(group.timedBlocks || []), ...(group.allDayItems || [])];
       return { total: all.length, done: all.filter(i => i.done).length };
     },
     // Block sedang berlangsung (khusus hari ini, belum selesai/terlewat)
