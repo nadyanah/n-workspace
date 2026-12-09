@@ -4740,15 +4740,13 @@ const ContentTracker = {
               <div>
                 <div style="font-size: 11px; font-weight: 800; color: #9A8F85; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px;">Isi Konten</div>
                 <div style="display: flex; flex-direction: column; gap: 16px;">
-                  <div class="grid-2">
-                    <div class="form-group" style="margin-bottom: 0;">
-                      <label>Konsep</label>
-                      <textarea class="form-input" v-model="form.concept" rows="4" placeholder="Konsep besar / angle konten..." style="min-height: 104px; resize: vertical; line-height: 1.5;"></textarea>
-                    </div>
-                    <div class="form-group" style="margin-bottom: 0;">
-                      <label>Hook</label>
-                      <textarea class="form-input" v-model="form.hook" rows="4" placeholder="Kalimat pembuka / hook untuk menarik perhatian..." style="min-height: 104px; resize: vertical; line-height: 1.5;"></textarea>
-                    </div>
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label>Konsep</label>
+                    <textarea class="form-input" v-model="form.concept" rows="7" placeholder="Konsep besar / angle konten..." style="width: 100%; min-height: 170px; resize: vertical; line-height: 1.6;"></textarea>
+                  </div>
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label>Hook</label>
+                    <textarea class="form-input" v-model="form.hook" rows="3" placeholder="Kalimat pembuka / hook untuk menarik perhatian..." style="width: 100%; min-height: 84px; resize: vertical; line-height: 1.6;"></textarea>
                   </div>
                   <div class="form-group" style="margin-bottom: 0;">
                     <label>Hashtag</label>
