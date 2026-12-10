@@ -11891,7 +11891,10 @@ const GoogleCalendar = {
                     <svg v-else viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="8 12 11 15 16 9"/></svg>
                   </span>
                   <span class="gcal-blk-body">
-                    <span class="gcal-agenda-block-title" :style="block.missed ? 'text-decoration:line-through; text-decoration-color:#EF4444; text-decoration-thickness:2px; opacity:0.8;' : (block.done ? 'text-decoration:line-through; opacity:0.55;' : '')">{{ block.title }}</span>
+                    <span class="gcal-blk-head">
+                      <span class="gcal-agenda-block-title" :style="block.missed ? 'text-decoration:line-through; text-decoration-color:#EF4444; text-decoration-thickness:2px; opacity:0.8;' : (block.done ? 'text-decoration:line-through; opacity:0.55;' : '')">{{ block.title }}</span>
+                      <span v-if="block.link && block.link.item" class="gcal-blk-link" :title="block.link.item">{{ block.link.item }}</span>
+                    </span>
                     <span class="gcal-agenda-block-time">
                       {{ agendaDrag.blockId === block.id ? agendaDrag.previewLabel : (block.endLabel ? block.startLabel + ' – ' + block.endLabel : block.startLabel) }}
                     </span>
@@ -12044,9 +12047,9 @@ const GoogleCalendar = {
                       <span style="opacity:0.5; font-weight:400; margin:0 3px;">›</span>
                       <span style="color:var(--text-dark); font-weight:600;">{{ agendaDetailItem.raw.section.replace(/^(col_|cat_|bank_)/, '') }}</span>
                     </template>
-                    <template v-if="agendaDetailItem.raw.targetItem">
+                    <template v-if="localLinkParts(agendaDetailItem.raw).item">
                       <span style="opacity:0.5; font-weight:400; margin:0 3px;">›</span>
-                      <span style="color:var(--text-secondary); font-weight:500; font-size:11.5px;">{{ agendaDetailItem.raw.targetItem }}</span>
+                      <span style="color:var(--text-secondary); font-weight:500; font-size:11.5px;">{{ localLinkParts(agendaDetailItem.raw).item }}</span>
                     </template>
                     <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-left:4px; vertical-align:middle;"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                   </span>
@@ -13595,6 +13598,7 @@ const GoogleCalendar = {
         type: item.type,
         color: item.color,
         raw: item.raw,
+        link: item.type === 'manual' ? this.localLinkParts(item.raw) : null,
         isTaskPlan: !!item.isTaskPlan,
         top: item.startMin,
         height: Math.max(item.endMin - item.startMin, 15),
@@ -14638,6 +14642,46 @@ const GoogleCalendar = {
       if (rawCat.includes('daily block') || rawCat.includes('daily_block')) return true;
       const label = String(this.localCategoryLabel(item.category)).toLowerCase().trim();
       return label === 'daily block';
+    },
+
+    // ── "Arahkan ke" → nama Halaman, Section & Item yang bisa dibaca (targetItem disimpan sebagai id) ──
+    localLinkParts(raw) {
+      if (!raw || !raw.page) return null;
+      const page = raw.page;
+      const section = String(raw.section || '');
+      const target = String(raw.targetItem || '');
+      const read = (k) => { try { const v = JSON.parse(WorkspaceStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch (_e) { return []; } };
+      const names = {
+        plans: page === 'dailyNutrition' ? 'Plan Insight Berikutnya' : 'Task Plan',
+        logs: 'Log Harian', notes: 'Catatan / Notes', moments: 'Momen / Kenangan',
+        focus: 'Sesi Fokus', shortBreak: 'Istirahat Pendek', longBreak: 'Istirahat Panjang',
+        income: 'Pemasukan', expense: 'Pengeluaran', reimburse: 'Reimburse', transfer: 'Transfer',
+        month: 'Tampilan Bulan', week: 'Tampilan Minggu', agenda: 'Tampilan Agenda',
+        all: 'Semua'
+      };
+      let sectionLabel = names[section] || section.replace(/^(col_|cat_)/, '');
+      if (section.startsWith('bank_')) {
+        const bank = read('fin_banks').find(b => 'bank_' + b.id === section);
+        sectionLabel = bank ? bank.name : '';
+      }
+      let itemLabel = '';
+      if (target) {
+        const find = (key, pick) => {
+          const found = read(key).find(x => x && String(x.id || x.title) === target);
+          return found ? String(pick(found) || '') : '';
+        };
+        if (page === 'contentTracker') itemLabel = find('personal_workspace_content_items', x => x.title);
+        else if (page === 'jobLogbook') {
+          if (section === 'plans') itemLabel = find('personal_workspace_job_plans', x => x.tasks);
+          else if (section === 'logs') itemLabel = find('personal_workspace_job_logs', x => x.tasks);
+          else if (section === 'notes') itemLabel = find('personal_workspace_job_notes', x => x.title || x.body);
+        }
+        else if (page === 'interviewPractice') itemLabel = find('personal_workspace_interview_questions', x => x.text);
+        else if (page === 'dailyNutrition') itemLabel = find(section === 'plans' ? 'personal_workspace_next_plans' : 'personal_workspace_nutrition_insights', x => x.title);
+        else if (page === 'habitTracker') itemLabel = find('aesthetic_habit_tracker_habits', x => x.name);
+        else if (page === 'financialTracker') itemLabel = find('fin_transactions', x => x.description || x.category);
+      }
+      return { page: this.localPageLabel(page), section: sectionLabel, item: itemLabel };
     },
 
     localPageLabel(page) {

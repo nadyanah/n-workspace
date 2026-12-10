@@ -15525,3 +15525,29 @@ button.cf-hero-stat:hover {
 .ln-count { font-family: 'Hack', monospace; font-size: 11.5px; color: var(--text-muted, #6E6359); }
 .ln-count.over { color: #DC2626; font-weight: 700; }
 .ln-select { margin-left: 4px; border: 1.5px solid var(--color-sand, #E8DFD8); border-radius: 6px; background: #fff; font: inherit; }
+
+/* ============================================================================
+   DAILY N: judul item "Arahkan ke" di BARIS KEDUA, di bawah judul task.
+   Hanya kalau block-nya lebar (container query) dan durasinya minimal 30 menit.
+   ============================================================================ */
+.gcal-agenda-block { container-type: inline-size; }
+.gcal-blk-head { display: contents; }
+.gcal-blk-link { display: none; }
+@media (min-width: 601px) {
+  @container (min-width: 300px) {
+    .gcal-agenda-block:not(.gcal-agenda-block-tiny) .gcal-blk-head {
+      display: flex; flex-direction: column; flex: 1; min-width: 0;
+    }
+    .gcal-agenda-block:not(.gcal-agenda-block-tiny) .gcal-blk-head .gcal-agenda-block-title {
+      flex: none; width: 100%; display: block;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2;
+    }
+    .gcal-agenda-block:not(.gcal-agenda-block-tiny) .gcal-blk-link {
+      display: block; width: 100%;
+      font-size: 11px; font-weight: 500; line-height: 1.15; opacity: 0.7;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    /* block 30 menit: dua baris dirapatkan supaya muat */
+    .gcal-agenda-block-compact { padding-top: 0; padding-bottom: 0; }
+  }
+}
