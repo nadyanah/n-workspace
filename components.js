@@ -11893,7 +11893,7 @@ const GoogleCalendar = {
                   <span class="gcal-blk-body">
                     <span class="gcal-blk-head">
                       <span class="gcal-agenda-block-title" :style="block.missed ? 'text-decoration:line-through; text-decoration-color:#EF4444; text-decoration-thickness:2px; opacity:0.8;' : (block.done ? 'text-decoration:line-through; opacity:0.55;' : '')">{{ block.title }}</span>
-                      <span v-if="block.link && block.link.item" class="gcal-blk-link" :title="block.link.item">{{ block.link.item }}</span>
+                      <span v-if="block.link && block.link.item && !localTitleHasItem(block.title, block.link.item)" class="gcal-blk-link" :title="block.link.item">{{ block.link.item }}</span>
                     </span>
                     <span class="gcal-agenda-block-time">
                       {{ agendaDrag.blockId === block.id ? agendaDrag.previewLabel : (block.endLabel ? block.startLabel + ' – ' + block.endLabel : block.startLabel) }}
@@ -14682,6 +14682,12 @@ const GoogleCalendar = {
         else if (page === 'financialTracker') itemLabel = find('fin_transactions', x => x.description || x.category);
       }
       return { page: this.localPageLabel(page), section: sectionLabel, item: itemLabel };
+    },
+
+    // Judul task sudah memuat judul item → baris kedua tidak perlu (biar tidak dobel)
+    localTitleHasItem(title, item) {
+      const norm = (v) => String(v || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      return norm(title).includes(norm(item));
     },
 
     localPageLabel(page) {
