@@ -4686,6 +4686,24 @@ const ContentTracker = {
                 </p>
               </div>
 
+              <!-- 1c. Progres Scripting & Filming -->
+              <div v-if="isScriptStage(form.status)" class="form-group" style="margin-bottom: 0;">
+                <label>Progres Garapan</label>
+                <div style="display: flex; flex-wrap: wrap; gap: 8px 16px;">
+                  <div v-for="step in sfSteps" :key="step.key" style="display: inline-flex; align-items: center; gap: 2px;">
+                    <button type="button" :style="chipStyle(!!form[step.key] && !form[step.skip])"
+                            :class="{ 'sf-skip': form[step.skip] }" :disabled="form[step.skip]"
+                            :aria-pressed="!!form[step.key]" @click="form[step.key] = !form[step.key]">
+                      <span v-if="form[step.key] && !form[step.skip]">✓ </span>{{ step.label }}
+                    </button>
+                    <button type="button" class="sf-x" @click="form[step.skip] = !form[step.skip]"
+                            :title="form[step.skip] ? 'Pakai ' + step.label + ' lagi' : 'Konten ini tanpa ' + step.label"
+                            :aria-label="form[step.skip] ? 'Pakai ' + step.label + ' lagi' : 'Konten ini tanpa ' + step.label">{{ form[step.skip] ? '↺' : '✕' }}</button>
+                  </div>
+                </div>
+                <p style="font-size: 11.5px; color: #9A8F85; margin: 8px 0 0; line-height: 1.4;">Klik kalau sudah selesai, atau ✕ kalau konten ini tanpa tahap itu.</p>
+              </div>
+
               <!-- 2. Distribusi: platform + username -->
               <div style="background: #FCFAF7; border: 1.5px solid #EAE5DD; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 16px;">
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
@@ -5324,8 +5342,16 @@ const ContentTracker = {
         hashtag: '',
         notes: '',
         username: '@nadya',
-        status: ''
-      }
+        status: '',
+        scriptDone: false,
+        filmDone: false,
+        scriptSkip: false,
+        filmSkip: false
+      },
+      sfSteps: [
+        { key: 'scriptDone', skip: 'scriptSkip', label: 'Scripting' },
+        { key: 'filmDone', skip: 'filmSkip', label: 'Filming' }
+      ]
     };
   },
   async created() {
@@ -5337,7 +5363,7 @@ const ContentTracker = {
     if (savedCols) {
       this.columns = JSON.parse(savedCols);
     } else {
-      this.columns = ['Idea', 'Writing/Filming', 'In Production', 'Scheduled', 'Published'];
+      this.columns = ['Idea', 'Scripting/Filming', 'In Production', 'Scheduled', 'Published'];
     }
 
     // 2. Load Platforms
@@ -5395,29 +5421,54 @@ const ContentTracker = {
       this.items = JSON.parse(savedItems);
     } else {
       this.items = [
-        { id: 1, title: 'Personal Aesthetic Site Walkthrough', platform: 'YouTube', dueDate: '2026-06-05', status: 'Writing/Filming', username: '@nadya', notes: 'Draft video script for visual features' },
+        { id: 1, title: 'Personal Aesthetic Site Walkthrough', platform: 'YouTube', dueDate: '2026-06-05', status: 'Scripting/Filming', username: '@nadya', notes: 'Draft video script for visual features' },
         { id: 2, title: 'Warm Retro Color Schemes Inspiration', platform: 'Instagram', dueDate: '2026-06-01', status: 'Idea', username: '@nanda', notes: 'Create carousel showing beige/cream grids' },
         { id: 3, title: 'Ditch the Blue: Creative Web Design', platform: 'Blog', dueDate: '2026-05-30', status: 'Scheduled', username: '@tim_sosmed', notes: 'Blog post discussing styled vectors and organic tones' }
       ];
       this.saveToStorage();
     }
 
-    // 6b. MIGRASI sekali (idempotent): kolom "Writing" → "Writing/Filming".
-    // Nama diganti di posisi yang sama, lalu SEMUA item berstatus "Writing" ikut
-    // dipindah ke nama baru supaya tidak ada card yang hilang dari board.
-    // Tidak ada data yang dihapus. Kalau kolom "Writing" sudah tidak ada
-    // (atau "Writing/Filming" sudah ada), blok ini tidak melakukan apa-apa.
+    // 6b. MIGRASI (idempotent): kolom "Writing" / "Writing/Filming" → "Scripting/Filming".
+    // Nama diganti di posisi yang sama, lalu item & pengingat Daily N yang memakai nama lama
+    // ikut diperbarui. Tidak ada data yang dihapus.
     try {
-      const OLD_COL = 'Writing', NEW_COL = 'Writing/Filming';
-      const oldIdx = this.columns.indexOf(OLD_COL);
-      if (oldIdx !== -1 && !this.columns.includes(NEW_COL) && Array.isArray(this.items)) {
-        this.columns.splice(oldIdx, 1, NEW_COL);
-        this.items.forEach(it => { if (it && it.status === OLD_COL) it.status = NEW_COL; });
-        this.saveToStorage();
+      const OLD_COLS = ['Writing/Filming', 'Writing'], NEW_COL = 'Scripting/Filming';
+      let changed = false;
+      OLD_COLS.forEach(old => {
+        const idx = this.columns.indexOf(old);
+        if (idx !== -1 && !this.columns.includes(NEW_COL)) {
+          this.columns.splice(idx, 1, NEW_COL);
+          changed = true;
+        }
+      });
+      if (this.columns.includes(NEW_COL)) {
+        // hanya nama lama yang sudah tidak punya kolom sendiri
+        const gone = OLD_COLS.filter(old => !this.columns.includes(old));
+        (this.items || []).forEach(it => {
+          if (it && gone.includes(it.status)) { it.status = NEW_COL; changed = true; }
+        });
+        const manuals = JSON.parse(WorkspaceStorage.getItem('ws_manual_notifs') || '[]');
+        let remindersChanged = false;
+        manuals.forEach(m => {
+          if (!m || m.page !== 'contentTracker') return;
+          gone.forEach(old => {
+            if (m.section === 'col_' + old) { m.section = 'col_' + NEW_COL; remindersChanged = true; }
+            const prefix = '[' + old + '] ';
+            if (typeof m.title === 'string' && m.title.startsWith(prefix)) {
+              m.title = '[' + NEW_COL + '] ' + m.title.slice(prefix.length);
+              remindersChanged = true;
+            }
+          });
+        });
+        if (remindersChanged) WorkspaceStorage.setItem('ws_manual_notifs', JSON.stringify(manuals));
       }
+      if (changed) this.saveToStorage();
     } catch (e) {
-      console.error('[Content] Migrasi nama kolom Writing gagal, data lama dibiarkan apa adanya:', e);
+      console.error('[Content] Migrasi nama kolom ke Scripting/Filming gagal:', e);
     }
+
+    // Setiap halaman Content dibuka, semua tahap mulai dalam keadaan tertutup
+    this.collapsedCols = new Set(this.columns);
 
     // 7. Load Catatan Umum (scratchpad bebas — jadwal posting, dll)
     const savedPageNotes = WorkspaceStorage.getItem('personal_workspace_content_page_notes');
@@ -6012,7 +6063,7 @@ const ContentTracker = {
         (!vis.username || !this.hiddenUsernames.includes(item.username || '')) &&
         this.matchesDateRange(item)
       );
-      // Urutan utama: mengikuti urutan kolom Kanban (Idea → Writing/Filming → In Production →
+      // Urutan utama: mengikuti urutan kolom Kanban (Idea → Scripting/Filming → In Production →
       // Scheduled → Published), jadi yang sudah Published otomatis ada di paling bawah.
       // Status yang tidak ada di daftar kolom diletakkan paling akhir.
       const statusRank = (status) => {
@@ -6396,9 +6447,17 @@ const ContentTracker = {
     saveAlertColors() {
       WorkspaceStorage.setItem('personal_workspace_content_alert_colors', JSON.stringify(this.alertColors));
     },
+    // ── Progres Scripting & Filming ──
+    isScriptStage(status) {
+      return /script|film/i.test(status || '');
+    },
     openAddModal() {
       this.isEditing = false;
       this.editingItemId = null;
+      this.form.scriptDone = false;
+      this.form.filmDone = false;
+      this.form.scriptSkip = false;
+      this.form.filmSkip = false;
       this.form.title = '';
       this.form.notes = '';
       this.form.dueDate = '';
@@ -6425,6 +6484,10 @@ const ContentTracker = {
       this.form.hashtag = item.hashtag || '';
       this.form.status = item.status;
       this.statusBeforeEdit = item.status;
+      this.form.scriptDone = !!item.scriptDone;
+      this.form.filmDone = !!item.filmDone;
+      this.form.scriptSkip = !!item.scriptSkip;
+      this.form.filmSkip = !!item.filmSkip;
       this.showPlatDropdown = false;
       this.showUserDropdown = false;
       
@@ -6473,6 +6536,10 @@ const ContentTracker = {
           existing.hashtag = this.form.hashtag;
           existing.notes = this.form.notes;
           existing.username = finalUsername;
+          existing.scriptDone = this.form.scriptDone;
+          existing.filmDone = this.form.filmDone;
+          existing.scriptSkip = this.form.scriptSkip;
+          existing.filmSkip = this.form.filmSkip;
         }
       } else {
         const newItem = {
@@ -6486,7 +6553,11 @@ const ContentTracker = {
           hook: this.form.hook,
           hashtag: this.form.hashtag,
           notes: this.form.notes,
-          username: finalUsername
+          username: finalUsername,
+          scriptDone: this.form.scriptDone,
+          filmDone: this.form.filmDone,
+          scriptSkip: this.form.scriptSkip,
+          filmSkip: this.form.filmSkip
         };
         this.items.push(newItem);
       }
@@ -13310,7 +13381,7 @@ const GoogleCalendar = {
           ];
           case 'contentTracker': {
             const cols = JSON.parse(WorkspaceStorage.getItem('personal_workspace_content_columns') || '[]');
-            const defaults = ['Idea','Writing/Filming','In Production','Scheduled','Published'];
+            const defaults = ['Idea','Scripting/Filming','In Production','Scheduled','Published'];
             const list = cols.length ? cols : defaults;
             return list.map(c => ({ value: 'col_' + c, label: '📊 ' + c }));
           }
