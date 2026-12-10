@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="icon" href="icon-192.png" type="image/png">
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=20261210i">
+  <link rel="stylesheet" href="style.css?v=20261210k">
   <!-- Load Vue 3 Global from CDN -->
   <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
   <!-- Load SheetJS for Excel Exports and jsPDF + autoTable for PDF Exports -->
@@ -1704,7 +1704,7 @@
       // Dynamically load app scripts setelah storage ready
       const loadScript = (src) => new Promise((resolve) => {
         const s = document.createElement('script');
-        s.src = src + '?v=20261210i'; // cache-busting: naikkan angka v saat file JS diganti
+        s.src = src + '?v=20261210k'; // cache-busting: naikkan angka v saat file JS diganti
         s.onload = resolve;
         document.body.appendChild(s);
       });

@@ -11667,8 +11667,57 @@ const GoogleCalendar = {
                 </template>
               </label>
             </div>
+            <button type="button" class="gcal-move-open-btn" @click="openMoveCategory">⇄ Pindahkan item antar kategori</button>
           </div>
         </transition>
+      </div>
+
+      <!-- Modal: pindahkan pengingat antar kategori (satu, beberapa, atau semua) -->
+      <div v-if="moveCat" class="agenda-detail-overlay" @click.self="moveCat = null">
+        <div class="gcal-move-card">
+          <div class="gcal-move-head">
+            <div class="gcal-move-title">Pindahkan antar kategori</div>
+            <button type="button" class="gcal-filter-float-close-btn" @click="moveCat = null" title="Tutup">✕</button>
+          </div>
+          <div class="gcal-move-controls">
+            <label class="gcal-label">Dari kategori</label>
+            <select class="gcal-input" v-model="moveCat.from" @change="moveCat.selected = []">
+              <option value="all">Semua kategori</option>
+              <option v-for="c in moveCategoryOptions" :key="c.key" :value="c.key">{{ c.label }}</option>
+            </select>
+            <input type="text" class="gcal-input" v-model="moveCat.search" @input="moveCat.selected = []" placeholder="Cari judul..." />
+            <label class="gcal-move-all">
+              <input type="checkbox" :checked="moveAllChecked" :disabled="!moveItems.length" @change="toggleMoveAll" />
+              <span>Pilih semua ({{ moveItems.length }})</span>
+            </label>
+          </div>
+          <div class="gcal-move-list">
+            <div v-if="!moveItems.length" class="gcal-move-empty">Tidak ada pengingat di sini.</div>
+            <label v-for="it in moveItems" :key="it.id" class="gcal-move-row">
+              <input type="checkbox" :value="it.id" v-model="moveCat.selected" />
+              <span class="gcal-filter-dot" :style="{ background: agendaFilterColors[it.category] }"></span>
+              <span class="gcal-move-row-text">
+                <span class="gcal-move-row-title">{{ it.title }}</span>
+                <span class="gcal-move-row-sub">{{ it.when }} · {{ localCategoryLabel(it.category) }}</span>
+              </span>
+            </label>
+          </div>
+          <div class="gcal-move-foot">
+            <div v-if="moveCat.message" class="gcal-move-message">
+              <span>{{ moveCat.message }}</span>
+              <button v-if="moveCat.undo" type="button" @click="undoMoveCategory">Urungkan</button>
+            </div>
+            <label class="gcal-label">Ke kategori</label>
+            <div class="gcal-move-target">
+              <select class="gcal-input" v-model="moveCat.to">
+                <option value="" disabled>Pilih tujuan...</option>
+                <option v-for="c in moveCategoryOptions" :key="c.key" :value="c.key">{{ c.label }}</option>
+              </select>
+              <button type="button" class="gcal-move-submit" :disabled="!moveCat.selected.length || !moveCat.to" @click="applyMoveCategory">Pindahkan {{ moveCat.selected.length || '' }}</button>
+            </div>
+            <div class="gcal-move-hint">Pengingat berulang pindah satu seri (semua tanggalnya).</div>
+          </div>
+        </div>
       </div>
       
       <!-- Top Screen Banner / Header -->
@@ -12049,10 +12098,10 @@ const GoogleCalendar = {
                   <div class="agenda-detail-badge-row">
                     <span v-if="agendaDetailItem.missed" class="agenda-detail-badge agenda-detail-badge-missed">✕ Missed</span>
                     <span v-else-if="agendaDetailItem.done" class="agenda-detail-badge agenda-detail-badge-done">✓ Selesai</span>
-                    <span v-else-if="agendaDetailItem.type === 'manual'" class="agenda-detail-badge agenda-detail-badge-manual">Pengingat<template v-if="agendaDetailItem.raw && localItemCategory(agendaDetailItem) && localItemCategory(agendaDetailItem) !== 'manual'"> - {{ localCategoryLabel(localItemCategory(agendaDetailItem)) }}</template></span>
-                    <span v-else-if="agendaDetailItem.type === 'habit'" class="agenda-detail-badge agenda-detail-badge-habit">Habit</span>
-                    <span v-else-if="agendaDetailItem.type === 'task'" class="agenda-detail-badge agenda-detail-badge-task">Task Plan</span>
-                    <span v-else-if="agendaDetailItem.type === 'content'" class="agenda-detail-badge agenda-detail-badge-content">Content Plan</span>
+                    <span v-else-if="agendaDetailItem.type === 'manual'" class="agenda-detail-badge agenda-detail-badge-manual">{{ localCategoryLabel(localItemCategory(agendaDetailItem)) }}</span>
+                    <span v-else-if="agendaDetailItem.type === 'habit'" class="agenda-detail-badge agenda-detail-badge-habit">Daily Habit Tracker</span>
+                    <span v-else-if="agendaDetailItem.type === 'task'" class="agenda-detail-badge agenda-detail-badge-task">Work : 8-4 Job</span>
+                    <span v-else-if="agendaDetailItem.type === 'content'" class="agenda-detail-badge agenda-detail-badge-content">Content Plan (Content Tracker)</span>
                     <span v-else-if="agendaDetailItem.type === 'event'" class="agenda-detail-badge agenda-detail-badge-event">Acara</span>
                   </div>
                 </div>
@@ -12102,9 +12151,13 @@ const GoogleCalendar = {
                   <span class="agenda-detail-row-icon">
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
                   </span>
-                  <span class="agenda-detail-row-text">
+                  <span v-if="agendaDetailItem.raw.page === 'contentTracker'" class="agenda-detail-row-text">
                     {{ localCategoryLabel(localItemCategory(agendaDetailItem)) }}
                   </span>
+                  <select v-else class="gcal-input gcal-move-inline" :value="normalizeReminderCategory(agendaDetailItem.raw.category)"
+                    @change="moveFromDetail($event.target.value)" title="Pindah kategori">
+                    <option v-for="c in moveCategoryOptions" :key="c.key" :value="c.key">{{ c.label }}</option>
+                  </select>
                 </div>
 
                 <!-- Arahkan ke halaman (untuk manual) — tampilkan path Page › Section › Item -->
@@ -12445,7 +12498,7 @@ const GoogleCalendar = {
                   <div style="margin-top:12px;">
                     <label class="gcal-label">Kategori Pengingat</label>
                     <select v-model="localNewReminder.category" class="gcal-input" style="cursor:pointer;">
-                      <option value="manual">Pengingat (Default)</option>
+                      <option value="manual">Tanpa kategori</option>
                       <option v-for="cat in customReminderCategories" :key="cat.key" :value="cat.key">
                         {{ cat.label }}
                       </option>
@@ -13059,6 +13112,7 @@ const GoogleCalendar = {
       showAddCategoryInput: false,
       editingCategoryKey: null,
       editCategoryLabelInput: '',
+      moveCat: null, // { from, to, search, selected: [id], message, undo }
       customReminderCategories: (() => {
         try {
           const raw = WorkspaceStorage.getItem('gcal_custom_reminder_categories');
@@ -13075,7 +13129,7 @@ const GoogleCalendar = {
       // sama seperti FloatingCountdownTimer & halaman Pomodoro Timer.
       agendaPomo: { show: false, minutesInput: 25, isRunning: false, timeLeft: 0, totalDuration: 0, currentMode: 'focus', deadline: null, everStarted: false },
       agendaFilterOpen: false,
-      agendaFilters: { task: true, habit: true, manual: true, content: true },
+      agendaFilters: { task: true, habit: true, content: true },
       // agendaFilterOptions moved to computed (includes custom categories)
       // Warna kustom per kategori filter agenda (bisa diubah lewat color picker)
       agendaFilterColors: (() => {
@@ -13350,9 +13404,8 @@ const GoogleCalendar = {
     },
     agendaFilterOptions() {
       const base = [
-        { key: 'task',   label: 'Task Plan (Job Logbook)', color: '#D67B52' },
-        { key: 'habit',  label: 'Habit (Habit Tracker)',   color: '#A3B18A' },
-        { key: 'manual', label: 'Pengingat (edit by n)',   color: '#F59E0B' },
+        { key: 'task',   label: 'Work : 8-4 Job', color: '#D67B52' },
+        { key: 'habit',  label: 'Daily Habit Tracker',       color: '#A3B18A' },
         { key: 'content', label: 'Content Plan (Content Tracker)', color: '#8E7CC3' },
         { key: 'year365', label: 'Momen (365 Hari)', color: '#B45309' },
       ];
@@ -13360,6 +13413,34 @@ const GoogleCalendar = {
         key: cat.key, label: cat.label, color: cat.color || '#9CA3AF'
       }));
       return [...base, ...custom];
+    },
+    // ── Pindah kategori: hanya pengingat manual (Task Plan, Habit & Content Plan ikut halaman asalnya) ──
+    moveCategoryOptions() {
+      return [{ key: 'manual', label: this.localCategoryLabel('manual') },
+        ...this.customReminderCategories.map(c => ({ key: c.key, label: c.label }))];
+    },
+    moveItems() {
+      if (!this.moveCat) return [];
+      void this.localStorageTick; // hitung ulang setelah data berubah
+      const q = this.moveCat.search.trim().toLowerCase();
+      return this.readManualReminders()
+        .filter(m => m.page !== 'contentTracker')
+        .map(m => {
+          const rec = m.recurrence && m.recurrence !== 'none';
+          const date = m.date ? this.localFmtDateLabel(m.date) : 'Tanpa tanggal';
+          return {
+            id: m.id,
+            title: m.title || '(tanpa judul)',
+            category: this.normalizeReminderCategory(m.category),
+            sortKey: (m.date || '') + ' ' + (m.time || ''),
+            when: (rec ? 'Berulang, mulai ' : '') + date + (m.time ? ', ' + m.time : '')
+          };
+        })
+        .filter(it => (this.moveCat.from === 'all' || it.category === this.moveCat.from) && it.title.toLowerCase().includes(q))
+        .sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+    },
+    moveAllChecked() {
+      return this.moveItems.length > 0 && this.moveItems.every(it => this.moveCat.selected.includes(it.id));
     },
     agendaActiveFilterCount() {
       return Object.values(this.agendaFilters).filter(Boolean).length;
@@ -13928,7 +14009,7 @@ const GoogleCalendar = {
     },
     momentCategoryLabel(key) {
       const f = this.agendaFilterOptions.find(o => o.key === key);
-      return f ? f.label : (key || 'Umum');
+      return f ? f.label : this.localCategoryLabel(key);
     },
     momentCategoryColor(key) {
       return this.agendaFilterColors[key] || '#9CA3AF';
@@ -14698,7 +14779,7 @@ const GoogleCalendar = {
     },
 
     localCategoryLabel(cat) {
-      if (!cat || cat === 'manual') return 'Pengingat';
+      if (!cat || cat === 'manual') return 'Tanpa kategori';
       if (cat === 'content') return 'Content Plan (Content Tracker)';
       // Cek custom categories
       const custom = this.customReminderCategories.find(c => c.key === cat);
@@ -15273,9 +15354,9 @@ const GoogleCalendar = {
     localDotsForDate(dateStr) {
       const items = this.localAllItemsForDate(dateStr);
       const typeMeta = {
-        task:   { color: this.agendaFilterColors.task,   label: 'Task Plan' },
-        habit:  { color: this.agendaFilterColors.habit,  label: 'Habit' },
-        manual: { color: this.agendaFilterColors.manual, label: 'Pengingat' },
+        task:   { color: this.agendaFilterColors.task,   label: 'Work : 8-4 Job' },
+        habit:  { color: this.agendaFilterColors.habit,  label: 'Daily Habit Tracker' },
+        manual: { color: this.agendaFilterColors.manual, label: 'Tanpa kategori' },
         content: { color: this.agendaFilterColors.content, label: 'Content Plan (Content Tracker)' },
         event:  { color: '#4285F4', label: 'Acara' },
       };
@@ -15576,6 +15657,61 @@ const GoogleCalendar = {
     cancelEditCategory() {
       this.editingCategoryKey = null;
       this.editCategoryLabelInput = '';
+    },
+    // ── Pindah pengingat antar kategori ──
+    readManualReminders() {
+      try { return JSON.parse(WorkspaceStorage.getItem('ws_manual_notifs') || '[]'); } catch(_e) { return []; }
+    },
+    normalizeReminderCategory(key) {
+      return this.customReminderCategories.some(c => c.key === key) ? key : 'manual';
+    },
+    // changes: Map(id -> kategori baru). Mengembalikan Map(id -> kategori lama) untuk "Urungkan".
+    writeReminderCategories(changes) {
+      const previous = new Map();
+      const manuals = this.readManualReminders().map(m => {
+        if (!changes.has(m.id)) return m;
+        const next = changes.get(m.id);
+        if ((m.category || 'manual') === next) return m;
+        previous.set(m.id, m.category || 'manual');
+        return { ...m, category: next };
+      });
+      if (previous.size) {
+        WorkspaceStorage.setItem('ws_manual_notifs', JSON.stringify(manuals));
+        this.localStorageTick++;
+        globalThis.dispatchEvent(new CustomEvent('ws-manual-notif-updated'));
+      }
+      return previous;
+    },
+    openMoveCategory() {
+      this.agendaFilterOpen = false;
+      this.moveCat = { from: 'all', to: '', search: '', selected: [], message: '', undo: null };
+    },
+    toggleMoveAll() {
+      this.moveCat.selected = this.moveAllChecked ? [] : this.moveItems.map(it => it.id);
+    },
+    applyMoveCategory() {
+      const to = this.moveCat.to;
+      const previous = this.writeReminderCategories(new Map(this.moveCat.selected.map(id => [id, to])));
+      this.moveCat.message = previous.size
+        ? previous.size + ' pengingat dipindah ke ' + this.localCategoryLabel(to)
+        : 'Yang dipilih sudah ada di kategori itu.';
+      this.moveCat.undo = previous.size ? previous : null;
+      this.moveCat.selected = [];
+    },
+    undoMoveCategory() {
+      this.writeReminderCategories(this.moveCat.undo);
+      this.moveCat.undo = null;
+      this.moveCat.message = 'Dikembalikan ke kategori semula.';
+    },
+    moveFromDetail(category) {
+      const item = this.agendaDetailItem;
+      this.writeReminderCategories(new Map([[item.raw.id, category]]));
+      this.agendaDetailItem = {
+        ...item,
+        category,
+        color: this.agendaFilterColors[category] || this.agendaFilterColors.manual,
+        raw: { ...item.raw, category }
+      };
     },
     localAddEvent() {
       if (!this.localNewEv.title.trim()) { this.localError = 'Judul acara tidak boleh kosong!'; return; }
