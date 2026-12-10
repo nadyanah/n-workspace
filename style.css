@@ -15364,3 +15364,164 @@ span:has(> .ws-time-line + .ws-time-line) { display: inline-block; text-align: c
   .gcal-agenda-block-tiny .gcal-blk-body { flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; }
   .gcal-agenda-block-tiny .gcal-agenda-block-title { width: auto; flex: 1; }
 }
+
+/* ============================================================================
+   CAREER FOUNDATION — rapihin layout (hero ringkas, tab berkelompok, daftar bersih)
+   Hanya tampilan; tidak menyentuh data.
+   ============================================================================ */
+
+/* Hero lebih ringkas */
+.cf-hero--compact { padding: 22px 24px 20px; margin-bottom: 18px; }
+.cf-hero--compact .cf-hero-badge { margin-bottom: 10px; }
+.cf-hero--compact .cf-hero-title { font-size: 26px; margin-bottom: 6px; }
+.cf-hero--compact .cf-hero-sub { margin-bottom: 14px; font-size: 13px; }
+
+/* Statistik jadi tombol yang bisa diklik (lompat ke tab terkait) */
+button.cf-hero-stat {
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+button.cf-hero-stat:hover {
+  border-color: rgba(214,123,82,0.45);
+  box-shadow: 0 2px 10px rgba(214,123,82,0.10);
+  transform: translateY(-1px);
+}
+.cf-hero--compact .cf-hero-stat { padding: 6px 12px; }
+.cf-hero--compact .cf-hero-stat-num { font-size: 16px; }
+
+/* Tab bar berkelompok */
+.cf-tabbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px 0;
+  margin-bottom: 20px;
+  background: var(--bg-cream, #FDFBF7);
+  border: 1.5px solid var(--color-sand, #E8DFD8);
+  border-radius: 12px;
+  padding: 8px 6px;
+}
+.cf-tabgroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 10px;
+  border-right: 1.5px solid var(--color-sand, #E8DFD8);
+}
+.cf-tabgroup:last-child { border-right: none; }
+.cf-tabgroup-label {
+  font-family: 'Hack', monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #A09690;
+  padding-left: 4px;
+}
+.cf-tabgroup-pills { display: flex; gap: 4px; flex-wrap: wrap; }
+.cf-pill-count {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: rgba(0,0,0,0.07);
+  font-family: 'Hack', monospace;
+  font-size: 10px;
+  line-height: 17px;
+  text-align: center;
+}
+.cf-filter-pill.active .cf-pill-count { background: rgba(255,255,255,0.22); }
+
+/* Daftar dokumen: aksi selalu terlihat (tidak lagi tersembunyi sampai di-hover) */
+.cf-doc-actions { opacity: 1; }
+.cf-doc-action-btn { opacity: .85; }
+.cf-doc-row:hover .cf-doc-action-btn { opacity: 1; }
+
+/* Jarak bar judul -> tip -> isi lebih rapat */
+.cf-section-bar { margin-bottom: 12px; }
+.cf-tip { margin-bottom: 14px; }
+
+/* Layar sempit */
+@media (max-width: 720px) {
+  .cf-hero--compact { padding: 18px 16px 16px; }
+  .cf-tabgroup { border-right: none; padding: 0 6px; width: 100%; }
+  .cf-tabbar { padding: 8px 6px; gap: 10px 0; }
+  .cf-doc-row { flex-wrap: wrap; gap: 10px; }
+  .cf-doc-info { flex-basis: calc(100% - 30px); }
+  .cf-doc-title { white-space: normal; }
+}
+
+/* Hero My Portfolio ikut ringkas */
+.mp-hero--compact { padding: 22px 24px 20px; margin-bottom: 16px; }
+
+/* ============================================================================
+   MY PORTFOLIO — rapihin: satu gaya kartu, zona jelas (Umum / Per Pengalaman)
+   Semua di-scope ke .mp-clean supaya halaman lain (mis. Logbook) tidak terpengaruh.
+   ============================================================================ */
+.mp-clean .mp-hero-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.mp-clean .mp-hero-main { flex: 1; min-width: 260px; }
+.mp-clean .mp-hero-link { flex-shrink: 0; white-space: nowrap; }
+
+/* Judul zona */
+.mp-clean .mp-section-divider { margin: 22px 0 12px; }
+.mp-clean .mp-section-divider--first { margin-top: 4px; }
+.mp-clean .mp-section-divider-hint { font-size: 11.5px; color: var(--text-muted, #6E6359); white-space: nowrap; }
+
+/* Semua panel utama: kartu putih seragam */
+.mp-clean .mp-qn-wrap,
+.mp-clean .mp-note-card,
+.mp-clean .mp-filter-panel {
+  background: var(--bg-card, #FFFFFF);
+  border: 1.5px solid var(--color-sand, #E8DFD8);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm, 0 2px 8px rgba(44,38,33,0.04));
+  padding: 16px 18px;
+  margin-bottom: 16px;
+}
+.mp-clean .mp-filter-panel { border-left: 4px solid var(--color-terracotta, #D67B52); background: var(--bg-cream, #FDFBF7); }
+
+/* Judul kartu seragam (Catatan General = Catatan Pengalaman = Daftar Task) */
+.mp-clean .mp-qn-title,
+.mp-clean .mp-note-card-label {
+  font-family: 'Hack', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-dark, #2C2621);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.mp-clean .mp-note-card-head-text { display: flex; flex-direction: column; gap: 4px; }
+
+/* Baris tambah task: tenang, menyatu dengan kartu */
+.mp-clean .mp-add-row {
+  background: var(--bg-cream, #FDFBF7);
+  border: 1.5px solid var(--color-sand, #E8DFD8);
+  margin: 2px 0 14px;
+}
+.mp-clean .mp-tasks-card .mp-table-container { box-shadow: none; }
+
+@media (max-width: 720px) {
+  .mp-clean .mp-section-divider-hint { white-space: normal; }
+  .mp-clean .mp-qn-wrap, .mp-clean .mp-note-card, .mp-clean .mp-filter-panel { padding: 14px; }
+  .mp-clean .mp-search-wrap { max-width: none; }
+}
+
+/* ── LinkedIn Note Generator ── */
+.ln-muted { font-size: 11.5px; color: var(--text-muted, #6E6359); line-height: 1.5; margin: 0; }
+.ln-warn { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: #FDECEC; border: 1.5px solid #E9A9A9; color: #9B2C2C; font-size: 12.5px; }
+.ln-templates { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.ln-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; align-items: start; }
+.ln-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--bg-cream, #FDFBF7); border: 1.5px solid var(--color-sand, #E8DFD8); border-radius: 12px; min-width: 0; }
+.ln-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ln-preview { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.7; color: var(--text-dark, #2C2621); background: #fff; border: 1.5px solid var(--color-sand, #E8DFD8); border-radius: 8px; padding: 12px 14px; }
+.ln-missing { background: rgba(214,123,82,0.18); color: inherit; border-radius: 4px; padding: 0 3px; }
+.ln-result-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ln-result-foot .cf-btn-primary:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.ln-count { font-family: 'Hack', monospace; font-size: 11.5px; color: var(--text-muted, #6E6359); }
+.ln-count.over { color: #DC2626; font-weight: 700; }
+.ln-select { margin-left: 4px; border: 1.5px solid var(--color-sand, #E8DFD8); border-radius: 6px; background: #fff; font: inherit; }

@@ -18891,62 +18891,62 @@ const BucketList100 = {
 
 
 
+// Helper: pindah ke Career Foundation dan langsung membuka tab tertentu
+// (dipakai tombol/menu yang dulu mengarah ke halaman Magnet Connection terpisah).
+globalThis.openCareerTab = function (tabKey) {
+  globalThis.__cfOpenTab = tabKey;                                   // dibaca CF kalau belum ter-mount
+  globalThis.dispatchEvent(new CustomEvent('navigate-to-career-foundation'));
+  globalThis.dispatchEvent(new CustomEvent('cf-open-tab', { detail: tabKey })); // kalau CF sudah aktif
+};
+
 // ============================================================================
 // 11. CAREER FOUNDATION Component
 // ============================================================================
 const CareerFoundation = {
   template: `
   <div class="cf-clean">
-
-    <!-- ── Hero Header (job board style) ── -->
-    <div class="cf-hero">
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <div class="cf-hero-badge">
-          <span class="cf-hero-badge-dot"></span>
-          Dokumen Karir
-        </div>
-        <button @click="goToPortfolio" title="My Portfolio"
-          style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;background:transparent;border:1.5px solid var(--color-sand,#C8BDB5);border-radius:8px;cursor:pointer;color:var(--text-secondary,#7A6F66);transition:background 0.15s,border-color 0.15s;"
-          onmouseover="this.style.background='var(--color-sand-light,#EDE8E1)';this.style.borderColor='var(--color-terracotta,#D67B52)'"
-          onmouseout="this.style.background='transparent';this.style.borderColor='var(--color-sand,#C8BDB5)'">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
-        </button>
+    <!-- ── Hero Header (ringkas) ── -->
+    <div class="cf-hero cf-hero--compact">
+      <div class="cf-hero-badge">
+        <span class="cf-hero-badge-dot"></span>
+        Dokumen Karir
       </div>
       <h2 class="cf-hero-title">Career Foundation</h2>
       <p class="cf-hero-sub">Semua dokumen siap kirim — CV, cover letter, surat lamaran, dan template email dalam satu tempat.</p>
       <div class="cf-hero-stats">
-        <div class="cf-hero-stat">
+        <button type="button" class="cf-hero-stat cf-hero-stat--link" title="Lihat semua dokumen" @click="activeTab = 'all'">
           <span class="cf-hero-stat-num">{{ docs.length }}</span>
           <span>dokumen tersimpan</span>
-        </div>
-        <div class="cf-hero-stat">
+        </button>
+        <button type="button" class="cf-hero-stat cf-hero-stat--link" @click="activeTab = 'cover_letter'">
           <span class="cf-hero-stat-num">{{ docsByType('cover_letter').length }}</span>
           <span>cover letter</span>
-        </div>
-        <div class="cf-hero-stat">
+        </button>
+        <button type="button" class="cf-hero-stat cf-hero-stat--link" @click="activeTab = 'surat_lamaran'">
           <span class="cf-hero-stat-num">{{ docsByType('surat_lamaran').length }}</span>
           <span>surat lamaran</span>
-        </div>
-        <div class="cf-hero-stat">
-          <span class="cf-hero-stat-num">{{ docsByType('linkedin_note').length }}</span>
-          <span>connect note</span>
-        </div>
-        <div class="cf-hero-stat">
+        </button>
+        <button type="button" class="cf-hero-stat cf-hero-stat--link" @click="activeTab = 'linkedin_about'">
           <span class="cf-hero-stat-num">{{ docsByType('linkedin_about').length }}</span>
           <span>about linkedin</span>
-        </div>
+        </button>
       </div>
     </div>
 
-    <!-- ── Filter pills (job board category filter) ── -->
-    <div class="cf-filter-row">
-      <button
-        v-for="tab in tabs" :key="tab.key"
-        class="cf-filter-pill"
-        :class="{ active: activeTab === tab.key }"
-        @click="activeTab = tab.key">
-        {{ tab.label }}
-      </button>
+    <!-- ── Tab dikelompokkan: CV · Surat & Email · LinkedIn · Pustaka ── -->
+    <div class="cf-tabbar">
+      <div v-for="g in tabGroups" :key="g.label" class="cf-tabgroup">
+        <span class="cf-tabgroup-label">{{ g.label }}</span>
+        <div class="cf-tabgroup-pills">
+          <button
+            v-for="tab in g.tabs" :key="tab.key"
+            class="cf-filter-pill"
+            :class="{ active: activeTab === tab.key }"
+            @click="activeTab = tab.key">
+            {{ tab.label }}<span v-if="tab.count !== null" class="cf-pill-count">{{ tab.count }}</span>
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- ── Konten Tab ── -->
@@ -19386,7 +19386,6 @@ const CareerFoundation = {
             </div>
           </div>
           <div class="cf-doc-actions">
-            <button class="cf-doc-action-btn" @click="viewDoc(doc)">Lihat</button>
             <button class="cf-doc-action-btn" @click="editDoc(doc)">Edit</button>
             <button class="cf-doc-action-btn del" @click="deleteDoc(doc.id)">
               <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
@@ -19433,56 +19432,6 @@ const CareerFoundation = {
             </div>
           </div>
           <div class="cf-doc-actions">
-            <button class="cf-doc-action-btn" @click="viewDoc(doc)">Lihat</button>
-            <button class="cf-doc-action-btn" @click="editDoc(doc)">Edit</button>
-            <button class="cf-doc-action-btn del" @click="deleteDoc(doc.id)">
-              <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
-            </button>
-          </div>
-          <button class="cf-doc-apply-btn" @click="viewDoc(doc)">
-            Buka
-            <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
-          </button>
-        </div>
-      </div>
-    </div>
-    </transition>
-
-    <!-- ══ TAB: CONNECT NOTE LINKEDIN ══ -->
-    <transition name="cf-fade">
-    <div v-if="activeTab === 'linkedin_note'" key="linkedin_note">
-      <div class="cf-section-bar">
-        <span class="cf-section-label">Connect Note LinkedIn · {{ docsByType('linkedin_note').length }} dokumen</span>
-        <button class="cf-btn-primary" @click="openAddDocOfType('linkedin_note')">
-          <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          Tambah
-        </button>
-      </div>
-      <div class="cf-tip">
-        <button class="cf-tip-edit-btn" title="Edit tip" @click="openTipEdit('linkedin_note')">
-          <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-        </button>
-        <p class="cf-tip-title cf-tip-toggle" role="button" tabindex="0" :aria-expanded="isTipOpen('linkedin_note') ? 'true' : 'false'" @click="toggleTip('linkedin_note')" @keydown.enter.prevent="toggleTip('linkedin_note')" @keydown.space.prevent="toggleTip('linkedin_note')"><span class="cf-tip-title-text">{{ cfTips.linkedin_note.title }}</span><svg class="cf-tip-chevron" :class="{ open: isTipOpen('linkedin_note') }" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></p>
-        <p class="cf-tip-text" v-show="isTipOpen('linkedin_note')">{{ cfTips.linkedin_note.text }}</p>
-      </div>
-      <div v-if="docsByType('linkedin_note').length === 0" class="cf-empty">
-        <p class="cf-empty-label">Belum ada Connect Note LinkedIn</p>
-        <p class="cf-empty-sub">Simpan template pesan koneksi LinkedIn untuk tiap recruiter/HRD.</p>
-      </div>
-      <div v-else class="cf-doc-list">
-        <div v-for="doc in docsByType('linkedin_note')" :key="doc.id" class="cf-doc-row">
-          <span class="cf-doc-type-dot" style="background:#0A66C2;"></span>
-          <div class="cf-doc-info">
-            <p class="cf-doc-title">{{ doc.title }}</p>
-            <div class="cf-doc-meta">
-              <span v-if="doc.target" style="font-size:11.5px;color:var(--text-muted,#6E6359);">{{ doc.target }}</span>
-              <span style="font-size:11px;font-family:'Hack',monospace;" :style="{ color: (doc.content_id||'').length > 300 ? '#DC2626' : '#C8BDB5' }">🇮🇩 {{ (doc.content_id||'').length }}/300</span>
-              <span style="font-size:11px;font-family:'Hack',monospace;" :style="{ color: (doc.content_en||'').length > 300 ? '#DC2626' : '#C8BDB5' }">🇬🇧 {{ (doc.content_en||'').length }}/300</span>
-              <span v-if="doc.updatedAt" style="font-size:11px;color:#C8BDB5;font-family:'Hack',monospace;">{{ formatLastUpdated(doc.updatedAt) }}</span>
-            </div>
-          </div>
-          <div class="cf-doc-actions">
-            <button class="cf-doc-action-btn" @click="viewDoc(doc)">Lihat</button>
             <button class="cf-doc-action-btn" @click="editDoc(doc)">Edit</button>
             <button class="cf-doc-action-btn del" @click="deleteDoc(doc.id)">
               <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
@@ -19551,6 +19500,14 @@ const CareerFoundation = {
     </div>
     </transition>
 
+    <!-- ══ TAB: LINKEDIN NOTE GENERATOR ══ -->
+    <transition name="cf-fade">
+    <div v-if="activeTab === 'magnet_connection'" key="magnet_connection">
+
+      <magnet-connection-tracker embedded></magnet-connection-tracker>
+    </div>
+    </transition>
+
     <!-- ══ TAB: BODY EMAIL ══ -->
     <transition name="cf-fade">
     <div v-if="activeTab === 'body_email'" key="body_email">
@@ -19583,7 +19540,6 @@ const CareerFoundation = {
             </div>
           </div>
           <div class="cf-doc-actions">
-            <button class="cf-doc-action-btn" @click="viewDoc(doc)">Lihat</button>
             <button class="cf-doc-action-btn" @click="editDoc(doc)">Edit</button>
             <button class="cf-doc-action-btn del" @click="deleteDoc(doc.id)">
               <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
@@ -19624,7 +19580,6 @@ const CareerFoundation = {
             </div>
           </div>
           <div class="cf-doc-actions">
-            <button class="cf-doc-action-btn" @click="viewDoc(doc)">Lihat</button>
             <button class="cf-doc-action-btn" @click="editDoc(doc)">Edit</button>
             <button class="cf-doc-action-btn del" @click="deleteDoc(doc.id)">
               <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
@@ -20196,8 +20151,8 @@ const CareerFoundation = {
         { key: 'cv',            label: 'CV ATS',           emoji: '📄', color: '#6366F1',                 shadowColor: 'rgba(99,102,241,0.3)' },
         { key: 'cover_letter',  label: 'Cover Letter',     emoji: '✉️',  color: '#D67B52',                 shadowColor: 'rgba(214,123,82,0.3)' },
         { key: 'surat_lamaran', label: 'Surat Lamaran',    emoji: '📝', color: '#059669',                 shadowColor: 'rgba(5,150,105,0.3)' },
-        { key: 'linkedin_note', label: 'Connect Note LinkedIn', emoji: '🔗', color: '#0A66C2',            shadowColor: 'rgba(10,102,194,0.3)' },
         { key: 'linkedin_about', label: 'LinkedIn: About',  emoji: '🪪', color: '#004182',                 shadowColor: 'rgba(0,65,130,0.3)' },
+        { key: 'magnet_connection', label: 'LinkedIn Note Generator', emoji: '🧲', color: '#0A66C2', shadowColor: 'rgba(10,102,194,0.3)' },
         { key: 'body_email',    label: 'Body Email',       emoji: '📧', color: '#0369A1',                 shadowColor: 'rgba(3,105,161,0.3)' },
         { key: 'all',           label: 'Semua Dokumen',    emoji: '📂', color: 'var(--color-forest)',      shadowColor: 'rgba(40,54,24,0.3)' },
         { key: 'kata_kunci',    label: 'Kata Kunci',       emoji: '🔑', color: '#B07D3E',                  shadowColor: 'rgba(176,125,62,0.3)' },
@@ -20350,6 +20305,30 @@ const CareerFoundation = {
   },
 
   computed: {
+    // Pengelompokan tab (hanya tampilan; key & data tab tidak berubah)
+    tabGroups() {
+      const byKey = {};
+      this.tabs.forEach(t => { byKey[t.key] = t; });
+      const countOf = (k) => {
+        if (k === 'cv') return null;
+        if (k === 'all') return this.docs.length;
+        if (k === 'kata_kunci') return this.keywordBank.length;
+        if (k === 'magnet_connection') return null; // generator, tanpa angka
+        return this.docsByType(k).length;
+      };
+      const layout = [
+        { label: 'CV',            keys: ['cv'] },
+        { label: 'Surat & Email', keys: ['cover_letter', 'surat_lamaran', 'body_email'] },
+        { label: 'LinkedIn',      keys: ['magnet_connection', 'linkedin_about'] },
+        { label: 'Pustaka',       keys: ['all', 'kata_kunci'] },
+      ];
+      const used = new Set(layout.flatMap(g => g.keys));
+      const rest = this.tabs.map(t => t.key).filter(k => !used.has(k));
+      if (rest.length) layout.push({ label: 'Lainnya', keys: rest });
+      return layout
+        .map(g => ({ label: g.label, tabs: g.keys.filter(k => byKey[k]).map(k => ({ ...byKey[k], count: countOf(k) })) }))
+        .filter(g => g.tabs.length);
+    },
     sortedKeywordBank() {
       return [...this.keywordBank].sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }));
     },
@@ -20504,6 +20483,22 @@ const CareerFoundation = {
         k.toLowerCase() === text && k !== this.editingKeywordOriginal
       );
     },
+  },
+
+  created() {
+    // Dibuka dari halaman lain dengan tab tertentu (mis. dulu tombol "Magnet Connection")
+    this._onOpenTab = (e) => {
+      const k = (e && e.detail) === 'linkedin_note' ? 'magnet_connection' : (e && e.detail);
+      if (k && this.tabs.some(t => t.key === k)) this.activeTab = k;
+      globalThis.__cfOpenTab = null;
+    };
+    globalThis.addEventListener('cf-open-tab', this._onOpenTab);
+    const pending = globalThis.__cfOpenTab === 'linkedin_note' ? 'magnet_connection' : globalThis.__cfOpenTab;
+    if (pending && this.tabs.some(t => t.key === pending)) this.activeTab = pending;
+    globalThis.__cfOpenTab = null;
+  },
+  beforeUnmount() {
+    if (this._onOpenTab) globalThis.removeEventListener('cf-open-tab', this._onOpenTab);
   },
 
   methods: {
@@ -21269,29 +21264,29 @@ const CareerFoundation = {
 const MyPortfolio = {
   template: `
   <div class="mp-clean">
-
     <!-- ── Hero Header ── -->
-    <div class="mp-hero">
-      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-        <div class="mp-hero-badge">
-          <span class="mp-hero-badge-dot"></span>
-          Showcase
+    <div class="mp-hero mp-hero--compact">
+      <div class="mp-hero-row">
+        <div class="mp-hero-main">
+          <div class="mp-hero-badge">
+            <span class="mp-hero-badge-dot"></span>
+            Showcase
+          </div>
+          <h2 class="mp-hero-title">My 'hidden gem' Portfolio</h2>
+          <p class="mp-hero-sub">Catat task portfolio untuk tiap pengalaman kerja. Task berstatus <strong>Fix</strong> otomatis tampil sebagai Poin Pencapaian di CV ATS.</p>
         </div>
-        <button @click="goToCareer" title="Kembali ke Career Foundation"
-          style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;background:transparent;border:1.5px solid var(--color-sand,#C8BDB5);border-radius:8px;cursor:pointer;color:var(--text-secondary,#7A6F66);transition:background 0.15s,border-color 0.15s;"
-          onmouseover="this.style.background='var(--color-sand-light,#EDE8E1)';this.style.borderColor='var(--color-terracotta,#D67B52)'"
-          onmouseout="this.style.background='transparent';this.style.borderColor='var(--color-sand,#C8BDB5)'">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-        </button>
+      <button class="cf-btn-ghost mp-hero-link" @click="goToMagnet" title="Buka LinkedIn Note Generator">
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        LinkedIn Note Generator
+      </button>
       </div>
-      <h2 class="mp-hero-title">My 'hidden gem' Portfolio</h2>
-      <p class="mp-hero-sub">Catat task portfolio untuk tiap pengalaman kerja. Task berstatus <strong>Fix</strong> otomatis tampil sebagai Poin Pencapaian di CV ATS.</p>
-      <div style="margin: 10px 0 2px;">
-        <button class="cf-btn-ghost" @click="goToMagnet" title="Buka LinkedIn Connection Tracker">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          Magnet Connection — LinkedIn Tracker
-        </button>
-      </div>
+    </div>
+
+    <!-- Zona 1: UMUM -->
+    <div class="mp-section-divider mp-section-divider--first">
+      <span class="mp-section-divider-label">Umum</span>
+      <span class="mp-section-divider-hint">Berlaku untuk semua pengalaman kerja</span>
+      <span class="mp-section-divider-line"></span>
     </div>
 
     <!-- ── Catatan General Porto (tampilan Quick Notes seperti Logbook): selalu tampil, tidak terpengaruh filter Pengalaman Kerja ── -->
@@ -21369,9 +21364,10 @@ const MyPortfolio = {
     <!-- ── Filter + Tambah Task + Tabel ── -->
     <template v-else>
 
-      <!-- Section: Pilih Pengalaman Kerja -->
+      <!-- Zona 2: PER PENGALAMAN -->
       <div class="mp-section-divider">
-        <span class="mp-section-divider-label">Pilih Pengalaman</span>
+        <span class="mp-section-divider-label">Per Pengalaman</span>
+        <span class="mp-section-divider-hint">Pilih pengalaman — catatan &amp; task di bawah ikut menyesuaikan</span>
         <span class="mp-section-divider-line"></span>
       </div>
 
@@ -21448,12 +21444,6 @@ const MyPortfolio = {
 
       <template v-else>
 
-      <!-- Section: Catatan Pengalaman -->
-      <div class="mp-section-divider">
-        <span class="mp-section-divider-label">Catatan Pengalaman</span>
-        <span class="mp-section-divider-line"></span>
-      </div>
-
       <!-- ── Catatan Pengalaman: ikut menyesuaikan filter Pengalaman Kerja di atas ── -->
       <div class="mp-note-card">
         <div class="mp-note-card-head">
@@ -21478,11 +21468,14 @@ const MyPortfolio = {
         </div>
       </div>
 
-      <!-- Section: Daftar Task -->
-      <div class="mp-section-divider">
-        <span class="mp-section-divider-label">Daftar Task</span>
-        <span class="mp-section-divider-line"></span>
-      </div>
+      <!-- Daftar Task (kartu, gaya sama dengan Catatan Pengalaman) -->
+      <div class="mp-note-card mp-tasks-card">
+        <div class="mp-note-card-head">
+          <div class="mp-note-card-head-text">
+            <span class="mp-note-card-label">Daftar Task <span class="mp-qn-count">{{ tableTasks.length }}</span></span>
+            <span class="mp-note-card-sub">Task berstatus <strong>Fix</strong> otomatis tampil sebagai Poin Pencapaian pada entri ini di CV ATS.</span>
+          </div>
+        </div>
 
       <div class="mp-add-row">
         <input type="text" class="form-input mp-add-input" v-model="newTaskTitle"
@@ -21590,11 +21583,8 @@ const MyPortfolio = {
           </table>
         </div>
 
-        <p class="mp-fix-note">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-          Task berstatus <strong>Fix</strong> akan otomatis tampil sebagai Poin Pencapaian pada entri ini di CV ATS.
-        </p>
       </template>
+      </div>
       </template>
     </template>
 
@@ -23188,7 +23178,7 @@ const MyPortfolio = {
     },
 
     goToMagnet() {
-      globalThis.dispatchEvent(new CustomEvent('navigate-to-page', { detail: 'magnetConnectionTracker' }));
+      globalThis.openCareerTab('magnet_connection');
     },
     goToCareer() {
       globalThis.dispatchEvent(new CustomEvent('navigate-to-career-foundation'));
@@ -23352,6 +23342,8 @@ const CareerNavFab = {
       this.open = false;
       if (it.key === 'careerFoundation') {
         globalThis.dispatchEvent(new CustomEvent('navigate-to-career-foundation'));
+      } else if (it.key === 'magnetConnectionTracker') {
+        globalThis.openCareerTab('magnet_connection'); // sudah digabung jadi tab di Career Foundation
       } else {
         globalThis.dispatchEvent(new CustomEvent('navigate-to-page', { detail: it.key }));
       }
@@ -23366,9 +23358,8 @@ const CareerNavFab = {
 const CompanyDatabase = {
   template: `
   <div class="cf-clean">
-
     <!-- ── Hero ── -->
-    <div class="cf-hero">
+    <div class="cf-hero cf-hero--compact">
       <div class="cf-hero-badge">
         <span class="cf-hero-badge-dot"></span>
         Company Database
@@ -23690,20 +23681,13 @@ const CompanyDatabase = {
 const JobApplicationTracker = {
   template: `
   <div class="cf-clean">
-
     <!-- ── Hero Header ── -->
-    <div class="cf-hero">
+    <div class="cf-hero cf-hero--compact">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <div class="cf-hero-badge">
           <span class="cf-hero-badge-dot"></span>
           Job Tracker
         </div>
-        <button @click="goToCareer" title="Kembali ke Career Foundation"
-          style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;background:transparent;border:1.5px solid var(--color-sand,#C8BDB5);border-radius:8px;cursor:pointer;color:var(--text-secondary,#7A6F66);transition:background 0.15s,border-color 0.15s;"
-          onmouseover="this.style.background='var(--color-sand-light,#EDE8E1)';this.style.borderColor='var(--color-terracotta,#D67B52)'"
-          onmouseout="this.style.background='transparent';this.style.borderColor='var(--color-sand,#C8BDB5)'">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-        </button>
       </div>
       <h2 class="cf-hero-title">Tracker Lamaran Kerja</h2>
       <p class="cf-hero-sub">Catat lowongan incaranmu (belum dilamar pun boleh) & pantau progresnya — dari wishlist sampai hasil akhir.</p>
@@ -24236,661 +24220,338 @@ const JobApplicationTracker = {
 };
 
 // ============================================================================
-// MAGNET CONNECTION — LinkedIn Tracker
+// LINKEDIN NOTE GENERATOR (dulu: Magnet Connection — LinkedIn Tracker)
 // ----------------------------------------------------------------------------
-// Tabel pelacak koneksi LinkedIn: Nama, Perusahaan, Posisi, Chat Connect,
-// Chat Terima Kasih + kolom custom yang bisa ditambah sendiri.
+// Pilih jenis (Chat Connect / Makasih) → pilih template → isi data → salin.
+// Kolom isian dibuat OTOMATIS dari kata dalam kurung kurawal di template,
+// mis. {nama}, {postingan}, {core_value}, atau apa pun yang kamu tulis.
 //
-// 🛡️ PENGAMAN DATA (anti-hilang):
-//  1. Pakai WorkspaceStorage (Supabase) — key TERPISAH dari data lain:
-//       career_magnet_connections           → baris data
-//       career_magnet_connection_columns    → definisi kolom custom
-//       career_magnet_connections_trash     → baris yang dihapus (bisa dipulihkan)
-//       career_magnet_connections_snapshot  → titik pulih otomatis tiap halaman dibuka
-//  2. Tidak pernah menyimpan kalau data lama GAGAL dibaca / storage belum siap
-//     (supaya data kosong tidak menimpa data asli).
-//  3. Hapus baris = pindah ke Sampah (bisa dipulihkan), bukan hilang.
-//  4. "Hapus" kolom = Sembunyikan. Isi kolom tetap tersimpan di tiap baris.
-//  5. Ada tombol Export CSV & Backup JSON langsung dari halaman ini.
+// Penyimpanan:
+//   career_linkedin_note_templates  → daftar template
+//   career_linkedin_note_limit      → batas karakter note (200 / 300)
+// Data tracker lama (career_magnet_connections*) TIDAK diubah / dihapus,
+// hanya bisa diunduh sebagai CSV.
+//
+// Nama variabel MagnetConnectionTracker sengaja dipertahankan supaya
+// pendaftaran komponen & navigasi lama tetap jalan.
 // ============================================================================
+const LINKEDIN_NOTE_DEFAULTS = [
+  { id: 'tpl_connect_postingan', type: 'connect', title: 'Dari postingan',
+    body: 'Halo Kak {nama}, aku Nad. Aku baca postingan Kakak soal {postingan} dan suka banget sama sudut pandangnya. Boleh connect ya, Kak?' },
+  { id: 'tpl_connect_keunikan', type: 'connect', title: 'Dari keunikan',
+    body: 'Halo Kak {nama}, aku Nad. Aku tertarik sama {keunikan} di profil Kakak. Pengin belajar lebih banyak, boleh connect ya?' },
+  { id: 'tpl_connect_value', type: 'connect', title: 'Dari core value',
+    body: 'Halo Kak {nama}, aku Nad. Core value {core_value} yang Kakak pegang relate banget buat aku. Boleh connect ya, Kak?' },
+  { id: 'tpl_thanks_postingan', type: 'thanks', title: 'Makasih + postingan',
+    body: 'Halo Kak {nama}, makasih banyak sudah terima connect aku! Postingan Kakak soal {postingan} jadi insight baru buat aku. Ditunggu sharing berikutnya ya, Kak. Sehat selalu!' },
+  { id: 'tpl_thanks_value', type: 'thanks', title: 'Makasih + core value',
+    body: 'Halo Kak {nama}, makasih sudah accept ya! Aku senang bisa terhubung, apalagi lihat Kakak pegang value {core_value}. Semoga bisa saling sharing. Sukses terus, Kak!' },
+];
+
 const MagnetConnectionTracker = {
   template: `
-  <div class="cf-clean">
-
-    <!-- ── Hero Header ── -->
-    <div class="cf-hero">
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <div class="cf-hero-badge">
-          <span class="cf-hero-badge-dot"></span>
-          Magnet Connection
-        </div>
-        <button @click="goToPortfolio" title="Kembali ke My Portfolio"
-          style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;background:transparent;border:1.5px solid var(--color-sand,#C8BDB5);border-radius:8px;cursor:pointer;color:var(--text-secondary,#7A6F66);transition:background 0.15s,border-color 0.15s;"
-          onmouseover="this.style.background='var(--color-sand-light,#EDE8E1)';this.style.borderColor='var(--color-terracotta,#D67B52)'"
-          onmouseout="this.style.background='transparent';this.style.borderColor='var(--color-sand,#C8BDB5)'">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
-        </button>
+  <div class="cf-clean ln-gen">
+    <div class="cf-section-bar">
+      <div style="display:flex; flex-direction:column; gap:4px; min-width:0;">
+        <span class="cf-section-label">LinkedIn Note Generator</span>
+        <span class="ln-muted">Pilih template, isi datanya, pesan langsung jadi.</span>
       </div>
-      <h2 class="cf-hero-title">LinkedIn Connection Tracker</h2>
-      <p class="cf-hero-sub">Catat siapa saja yang kamu ajak connect di LinkedIn, chat yang kamu kirim, dan ucapan terima kasihnya. Kolom bisa ditambah sesuai kebutuhan.</p>
-      <div class="cf-hero-stats">
-        <div class="cf-hero-stat">
-          <span class="cf-hero-stat-num">{{ rows.length }}</span>
-          <span>total koneksi</span>
-        </div>
-        <div class="cf-hero-stat">
-          <span class="cf-hero-stat-num">{{ chatConnectCount }}</span>
-          <span>sudah chat connect</span>
-        </div>
-        <div class="cf-hero-stat">
-          <span class="cf-hero-stat-num">{{ chatThanksCount }}</span>
-          <span>sudah chat terima kasih</span>
-        </div>
+      <div class="cf-type-pills">
+        <button type="button" class="cf-filter-pill" :class="{ active: type === 'connect' }" @click="setType('connect')">Chat Connect</button>
+        <button type="button" class="cf-filter-pill" :class="{ active: type === 'thanks' }" @click="setType('thanks')">Makasih</button>
       </div>
     </div>
 
-    <!-- ── Peringatan kalau penyimpanan tidak aman ── -->
-    <div v-if="!canSave" style="margin: 14px 0 0; padding: 12px 16px; border-radius: 12px; background: #FDECEC; border: 1.5px solid #E9A9A9; color: #9B2C2C; font-size: 13px; line-height: 1.55;">
-      <strong>⚠️ Penyimpanan dikunci demi keamanan data.</strong>
-      {{ lockReason }}
-      Data lama kamu TIDAK disentuh. Coba refresh halaman; kalau masih begini, jangan menambah data dulu.
+    <div v-if="loaded && !canSave" class="ln-warn">
+      Template tersimpan tidak bisa dibaca atau penyimpanan belum siap, jadi perubahan template dikunci supaya data lama tidak tertimpa. Coba refresh halaman.
     </div>
 
-    <!-- ── Toolbar: cari, kolom, export, sampah, tambah ── -->
-    <div class="mp-filter-panel" style="margin: 18px 0 14px;">
-      <div class="mp-filter-row">
-        <div class="mp-search-wrap">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="mp-search-icon"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input type="text" class="form-input mp-search-input" v-model="searchQuery"
-            placeholder="Cari nama, perusahaan, posisi, atau isi chat..." />
-          <button v-if="searchQuery" class="mp-search-clear" title="Hapus pencarian" @click="searchQuery = ''">
-            <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          </button>
+    <div class="ln-templates">
+      <button v-for="t in typeTemplates" :key="t.id" type="button" class="cf-filter-pill"
+        :class="{ active: current && current.id === t.id }" @click="selectedId = t.id">{{ t.title }}</button>
+      <button type="button" class="cf-btn-ghost" :disabled="!canSave" @click="openEditor(null)">+ Template baru</button>
+    </div>
+
+    <div v-if="!current" class="mp-empty-state" style="padding:32px 20px;">
+      <p class="mp-empty-title">Belum ada template di sini</p>
+      <p class="mp-empty-sub">Buat template baru, atau kembalikan template bawaan.</p>
+      <button type="button" class="cf-btn-ghost" :disabled="!canSave" @click="restoreDefaults">Kembalikan template bawaan</button>
+    </div>
+
+    <div v-else class="ln-grid">
+      <div class="ln-card">
+        <div class="ln-card-head">
+          <span class="cf-field-label" style="margin:0;">Isi data</span>
+          <button type="button" class="cf-doc-action-btn" @click="values = {}">Kosongkan</button>
         </div>
-        <button class="cf-btn-ghost" style="white-space: nowrap;" @click="showColumnsModal = true">Kolom ({{ visibleColumns.length + 5 }})</button>
-        <select class="form-input mp-filter-select" v-model="filterColumn" style="max-width: 190px;">
-          <option value="">Filter kolom...</option>
-          <option v-for="fc in filterableColumns" :key="fc.key" :value="fc.key">{{ fc.title }}</option>
-        </select>
-        <select v-if="filterColumn" class="form-input mp-filter-select" v-model="filterMode" style="max-width: 160px;">
-          <option value="filled">Sudah terisi</option>
-          <option value="empty">Belum terisi</option>
-          <option value="contains">Berisi kata...</option>
-        </select>
-        <input v-if="filterColumn && filterMode === 'contains'" type="text" class="form-input" v-model="filterText" placeholder="Ketik kata..." style="max-width: 180px;" />
-        <button v-if="filterColumn || searchQuery" class="cf-btn-ghost" style="white-space: nowrap;" @click="resetFilters">Reset filter</button>
-        <button class="cf-btn-primary" style="margin-left: auto; white-space: nowrap;" :disabled="!canSave" @click="openAddModal">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          Tambah Koneksi
-        </button>
+        <p v-if="!fields.length" class="ln-muted">Template ini tidak punya isian.</p>
+        <div v-for="f in fields" :key="f">
+          <label class="cf-field-label" :for="'ln-' + f">{{ labelOf(f) }}</label>
+          <input v-if="f === 'nama'" :id="'ln-' + f" class="cf-input" v-model="values[f]" placeholder="mis. Rina" />
+          <textarea v-else :id="'ln-' + f" class="cf-textarea" rows="2" v-model="values[f]" :placeholder="'Isi ' + labelOf(f).toLowerCase() + '...'"></textarea>
+        </div>
+      </div>
+
+      <div class="ln-card">
+        <div class="ln-card-head">
+          <span class="cf-field-label" style="margin:0;">Hasil</span>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="cf-doc-action-btn" :disabled="!canSave" @click="openEditor(current)">Edit template</button>
+            <button type="button" class="cf-doc-action-btn del" :disabled="!canSave" @click="deleteTemplate(current)">Hapus</button>
+          </div>
+        </div>
+        <div class="ln-preview"><template v-for="(p, i) in parts" :key="i"><mark v-if="p.missing" class="ln-missing">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></div>
+        <div class="ln-result-foot">
+          <span class="ln-count" :class="{ over: tooLong }">{{ result.length }}{{ type === 'connect' ? '/' + limit : '' }} karakter{{ tooLong ? ' — kepanjangan' : '' }}</span>
+          <label v-if="type === 'connect'" class="ln-muted">Batas
+            <select class="ln-select" v-model.number="limit" @change="saveLimit">
+              <option :value="200">200</option>
+              <option :value="300">300</option>
+            </select>
+          </label>
+          <button type="button" class="cf-btn-primary" style="margin-left:auto;" :disabled="missing.length > 0" @click="copyResult">{{ copied ? 'Tersalin ✓' : 'Salin pesan' }}</button>
+        </div>
+        <p v-if="missing.length" class="ln-muted">Belum diisi: {{ missing.map(labelOf).join(', ') }}</p>
       </div>
     </div>
 
-    <!-- ── Empty state ── -->
-    <div v-if="!rows.length" class="mp-empty-state">
-      <div class="mp-empty-icon">
-        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-      </div>
-      <p class="mp-empty-title">Belum ada koneksi tercatat</p>
-      <p class="mp-empty-sub">Klik "Tambah Koneksi" untuk mencatat orang pertama yang kamu ajak connect.</p>
-    </div>
+    <p v-if="oldRows.length" class="ln-muted" style="margin-top:14px;">
+      Data tracker lama ({{ oldRows.length }} koneksi) masih tersimpan.
+      <button type="button" class="cf-doc-action-btn" @click="exportOld">Unduh CSV</button>
+    </p>
 
-    <div v-else-if="!filteredRows.length" class="mp-empty-state" style="padding: 40px 24px;">
-      <p class="mp-empty-title">Tidak ada hasil</p>
-      <p class="mp-empty-sub">Coba kata kunci atau filter yang lain.</p>
-    </div>
-
-    <!-- ── Tabel ── -->
-    <div v-else class="mp-table-container">
-      <table class="mp-table" :style="{ minWidth: tableMinWidth + 'px' }">
-        <thead>
-          <tr>
-            <th style="width: 170px;">Nama</th>
-            <th style="width: 170px;">Perusahaan</th>
-            <th style="width: 170px;">Posisi</th>
-            <th style="width: 260px;">Chat Connect</th>
-            <th style="width: 260px;">Chat Terima Kasih</th>
-            <th v-for="col in visibleColumns" :key="col.id" style="width: 200px;">{{ col.title }}</th>
-            <th style="width: 100px;"></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in filteredRows" :key="row.id" style="vertical-align: top;">
-            <td style="overflow-wrap: break-word; vertical-align: top;">
-              <span style="font-weight: 700; color: var(--text-dark);">{{ row.name }}</span>
-            </td>
-            <td style="overflow-wrap: break-word; vertical-align: top;">{{ row.company || '—' }}</td>
-            <td style="overflow-wrap: break-word; vertical-align: top;">{{ row.position || '—' }}</td>
-            <td style="vertical-align: top;">
-              <expandable-text v-if="row.chatConnect" :text="row.chatConnect"></expandable-text>
-              <span v-else style="color: var(--text-muted); font-size: 12px;">—</span>
-              <button v-if="row.chatConnect" class="cf-doc-action-btn" style="margin-top: 6px; padding: 2px 8px; font-size: 10.5px;" @click="copyText(row.chatConnect)">Salin</button>
-            </td>
-            <td style="vertical-align: top;">
-              <expandable-text v-if="row.chatThanks" :text="row.chatThanks"></expandable-text>
-              <span v-else style="color: var(--text-muted); font-size: 12px;">—</span>
-              <button v-if="row.chatThanks" class="cf-doc-action-btn" style="margin-top: 6px; padding: 2px 8px; font-size: 10.5px;" @click="copyText(row.chatThanks)">Salin</button>
-            </td>
-            <td v-for="col in visibleColumns" :key="col.id" style="vertical-align: top;">
-              <expandable-text v-if="customValue(row, col.id)" :text="customValue(row, col.id)"></expandable-text>
-              <span v-else style="color: var(--text-muted); font-size: 12px;">—</span>
-            </td>
-            <td style="vertical-align: top;">
-              <div class="cf-doc-actions">
-                <button class="cf-doc-action-btn" :disabled="!canSave" @click="openEditModal(row)">Edit</button>
-                <button class="cf-doc-action-btn del" :disabled="!canSave" @click="deleteRow(row.id)" title="Pindahkan ke Sampah (bisa dipulihkan)">
-                  <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                </button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <!-- ══ MODAL: Tambah / Edit Koneksi ══ -->
     <transition name="cf-fade">
-      <div v-if="showModal" class="cf-modal-overlay" @click.self="closeModal">
+      <div v-if="editor" class="cf-modal-overlay" @click.self="editor = null">
         <div class="cf-modal">
           <div class="cf-modal-header">
-            <h3 class="cf-modal-title">{{ editingId ? 'Edit Koneksi' : 'Tambah Koneksi' }}</h3>
-            <button class="cf-modal-close" @click="closeModal">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
+            <h3 class="cf-modal-title">{{ editor.id ? 'Edit Template' : 'Template Baru' }}</h3>
+            <button type="button" class="cf-modal-close" aria-label="Tutup" @click="editor = null">✕</button>
           </div>
           <div class="cf-modal-body">
             <div>
-              <label class="cf-field-label">Nama *</label>
-              <input class="cf-input" v-model="form.name" placeholder="mis. Rina Kusuma" />
-            </div>
-            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-              <div style="flex: 1; min-width: 180px;">
-                <label class="cf-field-label">Perusahaan</label>
-                <input class="cf-input" v-model="form.company" placeholder="mis. PT Maju Bersama" />
-              </div>
-              <div style="flex: 1; min-width: 180px;">
-                <label class="cf-field-label">Posisi</label>
-                <input class="cf-input" v-model="form.position" placeholder="mis. HR Recruiter" />
-              </div>
+              <label class="cf-field-label">Nama template *</label>
+              <input class="cf-input" v-model="editor.title" placeholder="mis. Dari quote" />
             </div>
             <div>
-              <label class="cf-field-label">Chat Connect</label>
-              <textarea class="cf-textarea" v-model="form.chatConnect" rows="4" placeholder="Pesan yang kamu kirim saat mengajak connect..."></textarea>
+              <label class="cf-field-label">Jenis</label>
+              <select class="cf-input" v-model="editor.type">
+                <option value="connect">Chat Connect</option>
+                <option value="thanks">Makasih</option>
+              </select>
+            </div>
+            <div v-if="oldNotes.length">
+              <label class="cf-field-label">Ambil dari Connect Note lama (opsional)</label>
+              <select class="cf-input" @change="useOldNote($event)">
+                <option value="">Pilih...</option>
+                <option v-for="(n, i) in oldNotes" :key="i" :value="i">{{ n.label }}</option>
+              </select>
             </div>
             <div>
-              <label class="cf-field-label">Chat Terima Kasih</label>
-              <textarea class="cf-textarea" v-model="form.chatThanks" rows="4" placeholder="Pesan terima kasih setelah diterima / dibalas..."></textarea>
-            </div>
-            <div v-for="col in visibleColumns" :key="col.id">
-              <label class="cf-field-label">{{ col.title }}</label>
-              <textarea class="cf-textarea" v-model="form.custom[col.id]" rows="2"></textarea>
+              <label class="cf-field-label">Isi pesan *</label>
+              <textarea ref="body" class="cf-textarea" rows="7" v-model="editor.body" placeholder="Halo Kak {nama}, ..."></textarea>
+              <div class="cf-type-pills" style="margin-top:8px;">
+                <button v-for="k in quickFields" :key="k" type="button" class="cf-doc-action-btn" @click="insertField(k)">+ {{ labelOf(k) }}</button>
+              </div>
+              <p class="ln-muted" style="margin-top:8px;">Bagian yang berubah-ubah ditulis dalam kurung kurawal. Mau isian lain? Ketik saja, mis. {posisi_incaran}.</p>
             </div>
           </div>
           <div class="cf-modal-footer">
-            <button v-if="editingId" class="cf-doc-action-btn del" style="margin-right: auto;" @click="deleteRow(editingId, true)">Hapus</button>
-            <button class="cf-btn-ghost" @click="closeModal">Batal</button>
-            <button class="cf-btn-primary" :disabled="!form.name.trim() || !canSave" @click="saveRow">Simpan</button>
+            <button type="button" class="cf-btn-ghost" @click="editor = null">Batal</button>
+            <button type="button" class="cf-btn-primary" :disabled="!editor.title.trim() || !editor.body.trim() || !canSave" @click="saveTemplate">Simpan</button>
           </div>
         </div>
       </div>
     </transition>
-
-    <!-- ══ MODAL: Kelola Kolom ══ -->
-    <transition name="cf-fade">
-      <div v-if="showColumnsModal" class="cf-modal-overlay" @click.self="showColumnsModal = false">
-        <div class="cf-modal">
-          <div class="cf-modal-header">
-            <h3 class="cf-modal-title">Kelola Kolom</h3>
-            <button class="cf-modal-close" @click="showColumnsModal = false">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
-          </div>
-          <div class="cf-modal-body">
-            <p style="margin: 0; font-size: 12px; color: var(--text-muted,#A09690); line-height: 1.6;">
-              Kolom bawaan: Nama, Perusahaan, Posisi, Chat Connect, Chat Terima Kasih. Kolom yang kamu sembunyikan <strong>tidak menghapus isinya</strong> — data tetap aman dan muncul lagi kalau kolomnya ditampilkan.
-            </p>
-            <div>
-              <label class="cf-field-label">Tambah kolom baru</label>
-              <div style="display: flex; gap: 8px;">
-                <input class="cf-input" v-model="newColumnTitle" placeholder="mis. Tanggal Connect, Link LinkedIn, Status Balasan..." @keyup.enter="addColumn" />
-                <button class="cf-btn-primary" style="white-space: nowrap;" :disabled="!newColumnTitle.trim() || !canSave" @click="addColumn">Tambah</button>
-              </div>
-            </div>
-            <div v-if="columns.length">
-              <label class="cf-field-label">Kolom tambahan kamu</label>
-              <div style="display: flex; flex-direction: column; gap: 6px;">
-                <div v-for="col in columns" :key="col.id" style="display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1.5px solid var(--color-sand,#E8DFD8); border-radius: 9px;">
-                  <input class="cf-input" style="flex: 1;" v-model="col.title" @change="renameColumn(col)" :disabled="!canSave" />
-                  <span v-if="col.hidden" style="font-size: 11px; color: var(--text-muted,#A09690);">tersembunyi</span>
-                  <button class="cf-doc-action-btn" :disabled="!canSave" @click="toggleColumn(col)">{{ col.hidden ? 'Tampilkan' : 'Sembunyikan' }}</button>
-                </div>
-              </div>
-            </div>
-            <p v-else style="margin: 0; font-size: 12px; color: var(--text-muted,#A09690);">Belum ada kolom tambahan.</p>
-          </div>
-          <div class="cf-modal-footer">
-            <button class="cf-btn-primary" @click="showColumnsModal = false">Selesai</button>
-          </div>
-        </div>
-      </div>
-    </transition>
-
-    <!-- ══ MODAL: Sampah & Pemulihan ══ -->
-    <transition name="cf-fade">
-      <div v-if="showRecoveryModal" class="cf-modal-overlay" @click.self="showRecoveryModal = false">
-        <div class="cf-modal">
-          <div class="cf-modal-header">
-            <h3 class="cf-modal-title">Sampah & Pemulihan</h3>
-            <button class="cf-modal-close" @click="showRecoveryModal = false">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
-          </div>
-          <div class="cf-modal-body">
-            <div>
-              <label class="cf-field-label">Baris yang kamu hapus</label>
-              <p v-if="!trash.length" style="margin: 0; font-size: 12px; color: var(--text-muted,#A09690);">Sampah kosong.</p>
-              <div v-else style="display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto;">
-                <div v-for="t in trash" :key="t.id" style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1.5px solid var(--color-sand,#E8DFD8); border-radius: 9px;">
-                  <div style="flex: 1; min-width: 0;">
-                    <div style="font-weight: 700; font-size: 13px; overflow-wrap: anywhere;">{{ t.name }}</div>
-                    <div style="font-size: 11.5px; color: var(--text-muted,#A09690); overflow-wrap: anywhere;">{{ [t.company, t.position].filter(Boolean).join(' · ') || '—' }}</div>
-                  </div>
-                  <button class="cf-doc-action-btn" :disabled="!canSave" @click="restoreFromTrash(t.id)">Pulihkan</button>
-                </div>
-              </div>
-            </div>
-            <div>
-              <label class="cf-field-label">Titik pulih otomatis</label>
-              <p style="margin: 0 0 8px; font-size: 12px; color: var(--text-muted,#A09690); line-height: 1.6;">
-                Setiap kali halaman ini dibuka, salinan data dari sesi sebelumnya disimpan otomatis.
-                <template v-if="snapshotInfo">Snapshot terakhir: <strong>{{ snapshotInfo.count }} baris</strong>, disimpan {{ snapshotInfo.when }}.</template>
-                <template v-else>Belum ada snapshot.</template>
-              </p>
-              <button class="cf-btn-ghost" :disabled="!canSave || !snapshotInfo" @click="restoreMissingFromSnapshot">Kembalikan baris yang hilang dari snapshot</button>
-              <p style="margin: 6px 0 0; font-size: 11px; color: var(--text-muted,#A09690);">Hanya menambahkan baris yang tidak ada sekarang — tidak menimpa data yang sudah ada.</p>
-            </div>
-          </div>
-          <div class="cf-modal-footer">
-            <button class="cf-btn-primary" @click="showRecoveryModal = false">Tutup</button>
-          </div>
-        </div>
-      </div>
-    </transition>
-
-    <!-- ── Floating Button: menu shortcut halaman Career ── -->
-    <career-nav-fab current="magnetConnectionTracker"></career-nav-fab>
-
   </div>
   `,
 
+  props: { embedded: { type: Boolean, default: false } },
+  created() {
+    // Halaman terpisah sudah digabung ke Career Foundation → arahkan ke tab-nya.
+    if (!this.embedded) globalThis.openCareerTab('magnet_connection');
+  },
+
   data() {
     return {
-      KEY_ROWS: 'career_magnet_connections',
-      KEY_COLS: 'career_magnet_connection_columns',
-      KEY_TRASH: 'career_magnet_connections_trash',
-      KEY_SNAP: 'career_magnet_connections_snapshot',
-      rows: [],
-      columns: [],      // kolom custom: [{ id, title, hidden }]
-      trash: [],        // baris terhapus: [{ ...row, deletedAt }]
-      snapshotInfo: null,
-      loaded: false,    // true hanya setelah SEMUA data berhasil dibaca
-      loadFailed: false,
-      searchQuery: '',
-      filterColumn: '',   // '' = tanpa filter; selain itu = key kolom
-      filterMode: 'filled', // 'filled' | 'empty' | 'contains'
-      filterText: '',
-      showModal: false,
-      showColumnsModal: false,
-      showRecoveryModal: false,
-      editingId: null,
-      newColumnTitle: '',
-      form: { name: '', company: '', position: '', chatConnect: '', chatThanks: '', custom: {} },
+      KEY_TPL: 'career_linkedin_note_templates',
+      KEY_LIMIT: 'career_linkedin_note_limit',
+      templates: LINKEDIN_NOTE_DEFAULTS.map(t => ({ ...t })),
+      type: 'connect',
+      selectedId: null,
+      values: {},       // dipakai bersama, jadi pindah Connect → Makasih tidak perlu isi ulang
+      limit: 200,
+      loaded: false,
+      storageOk: false,
+      editor: null,
+      copied: false,
+      oldRows: [],
+      oldColumns: [],
+      oldNotes: [],
+      quickFields: ['nama', 'postingan', 'keunikan', 'core_value', 'prinsip', 'quote', 'tagline', 'perusahaan', 'posisi'],
     };
   },
 
   computed: {
-    // Boleh menyimpan? Hanya kalau data lama sukses dibaca & storage sehat.
-    canSave() {
-      return this.loaded && !this.loadFailed &&
-        !!globalThis.WorkspaceStorage && WorkspaceStorage._initialized === true;
+    canSave() { return this.loaded && this.storageOk; },
+    typeTemplates() { return this.templates.filter(t => t.type === this.type); },
+    current() {
+      return this.typeTemplates.find(t => t.id === this.selectedId) || this.typeTemplates[0] || null;
     },
-    lockReason() {
-      if (this.loadFailed) return 'Data yang tersimpan tidak bisa dibaca dengan benar, jadi halaman ini tidak akan menulis apa pun supaya tidak menimpanya.';
-      return 'Koneksi ke penyimpanan server belum siap.';
+    fields() {
+      if (!this.current) return [];
+      return [...new Set([...this.current.body.matchAll(/\{([^{}\n]+)\}/g)].map(m => m[1]))];
     },
-    // Semua kolom yang bisa dipakai untuk filter (bawaan + kolom tambahan yang tampil)
-    filterableColumns() {
-      const fixed = [
-        { key: 'name', title: 'Nama' },
-        { key: 'company', title: 'Perusahaan' },
-        { key: 'position', title: 'Posisi' },
-        { key: 'chatConnect', title: 'Chat Connect' },
-        { key: 'chatThanks', title: 'Chat Terima Kasih' },
-      ];
-      return fixed.concat(this.visibleColumns.map(c => ({ key: c.id, title: c.title })));
+    parts() {
+      if (!this.current) return [];
+      // split dengan grup → indeks ganjil = nama isian
+      return this.current.body.split(/\{([^{}\n]+)\}/g).map((s, i) => {
+        if (i % 2 === 0) return { text: s, missing: false };
+        const v = (this.values[s] || '').trim();
+        return v ? { text: v, missing: false } : { text: '{' + this.labelOf(s) + '}', missing: true };
+      });
     },
-    visibleColumns() {
-      return this.columns.filter(c => !c.hidden);
-    },
-    tableMinWidth() {
-      return 1030 + this.visibleColumns.length * 200;
-    },
-    chatConnectCount() {
-      return this.rows.filter(r => (r.chatConnect || '').trim()).length;
-    },
-    chatThanksCount() {
-      return this.rows.filter(r => (r.chatThanks || '').trim()).length;
-    },
-    filteredRows() {
-      const q = this.searchQuery.trim().toLowerCase();
-      let list = this.rows.slice();
-      if (q) {
-        list = list.filter(r => {
-          const base = [r.name, r.company, r.position, r.chatConnect, r.chatThanks];
-          const extra = Object.values(r.custom || {});
-          return base.concat(extra).some(v => (v || '').toString().toLowerCase().includes(q));
-        });
-      }
-      // Filter berdasarkan kolom
-      if (this.filterColumn && this.filterableColumns.some(c => c.key === this.filterColumn)) {
-        const t = this.filterText.trim().toLowerCase();
-        list = list.filter(r => {
-          const v = this.fieldValue(r, this.filterColumn).trim();
-          if (this.filterMode === 'filled') return v !== '';
-          if (this.filterMode === 'empty') return v === '';
-          return !t || v.toLowerCase().includes(t);
-        });
-      }
-      // Terbaru di atas
-      list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      return list;
-    },
+    result() { return this.parts.map(p => p.text).join(''); },
+    missing() { return this.fields.filter(f => !(this.values[f] || '').trim()); },
+    tooLong() { return this.type === 'connect' && this.result.length > this.limit; },
   },
 
   methods: {
-    uid(prefix) {
-      return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    labelOf(key) {
+      return key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
     },
-
-    // ── Baca satu key; bedakan "memang kosong" vs "ada tapi rusak" ──
-    readKey(key, fallback) {
+    setType(t) { this.type = t; this.selectedId = null; },
+    parseJson(key) {
       const raw = WorkspaceStorage.getItem(key);
-      if (raw === null || raw === undefined || raw === '') return { ok: true, value: fallback };
-      try {
-        const v = JSON.parse(raw);
-        if (!Array.isArray(v)) return { ok: false, value: fallback };
-        return { ok: true, value: v };
-      } catch (_e) {
-        return { ok: false, value: fallback };
-      }
+      if (!raw) return null;
+      return JSON.parse(raw);
     },
-
-    // ── Tulis satu key (hanya kalau aman) ──
-    writeKey(key, data) {
+    persist(list) {
       if (!this.canSave) return false;
       try {
-        WorkspaceStorage.setItem(key, JSON.stringify(data));
+        WorkspaceStorage.setItem(this.KEY_TPL, JSON.stringify(list));
+        this.templates = list;
         return true;
       } catch (e) {
-        console.error('[MagnetConnection] gagal menyimpan ' + key, e);
-        alert('Gagal menyimpan data. Coba lagi, atau klik "Backup JSON" dulu.');
+        console.error('[LinkedinNote] gagal menyimpan template', e);
+        alert('Gagal menyimpan template. Coba lagi.');
         return false;
       }
     },
-    saveRows()  { return this.writeKey(this.KEY_ROWS, this.rows); },
-    saveCols()  { return this.writeKey(this.KEY_COLS, this.columns); },
-    saveTrash() { return this.writeKey(this.KEY_TRASH, this.trash); },
-
-    fieldValue(row, key) {
-      const fixed = ['name', 'company', 'position', 'chatConnect', 'chatThanks'];
-      const v = fixed.includes(key) ? row[key] : (row.custom && row.custom[key]);
-      return v == null ? '' : String(v);
+    saveLimit() {
+      if (this.canSave) WorkspaceStorage.setItem(this.KEY_LIMIT, String(this.limit));
     },
-    resetFilters() {
-      this.searchQuery = '';
-      this.filterColumn = '';
-      this.filterMode = 'filled';
-      this.filterText = '';
-    },
-    customValue(row, colId) {
-      return (row.custom && row.custom[colId]) || '';
-    },
-
-    // ── Tambah / Edit ──
-    emptyForm() {
-      const custom = {};
-      this.columns.forEach(c => { custom[c.id] = ''; });
-      return { name: '', company: '', position: '', chatConnect: '', chatThanks: '', custom };
-    },
-    openAddModal() {
+    openEditor(tpl) {
       if (!this.canSave) return;
-      this.editingId = null;
-      this.form = this.emptyForm();
-      this.showModal = true;
+      this.editor = tpl ? { ...tpl } : { id: null, type: this.type, title: '', body: '' };
     },
-    openEditModal(row) {
-      if (!this.canSave) return;
-      this.editingId = row.id;
-      const custom = {};
-      this.columns.forEach(c => { custom[c.id] = (row.custom && row.custom[c.id]) || ''; });
-      this.form = {
-        name: row.name || '',
-        company: row.company || '',
-        position: row.position || '',
-        chatConnect: row.chatConnect || '',
-        chatThanks: row.chatThanks || '',
-        custom,
-      };
-      this.showModal = true;
+    insertField(key) {
+      const el = this.$refs.body;
+      const text = this.editor.body;
+      const start = el ? el.selectionStart : text.length;
+      const end = el ? el.selectionEnd : text.length;
+      const token = '{' + key + '}';
+      this.editor.body = text.slice(0, start) + token + text.slice(end);
+      this.$nextTick(() => {
+        if (!el) return;
+        el.focus();
+        el.setSelectionRange(start + token.length, start + token.length);
+      });
     },
-    closeModal() {
-      this.showModal = false;
+    useOldNote(e) {
+      const n = this.oldNotes[e.target.value];
+      if (!n) return;
+      if (this.editor.body.trim() && !confirm('Timpa isi pesan dengan Connect Note ini?')) return;
+      // [Nama] → {nama}
+      this.editor.body = n.text.replace(/\[([^\[\]\n]+)\]/g, (_m, k) => '{' + k.trim().toLowerCase().replace(/\s+/g, '_') + '}');
+      if (!this.editor.title.trim()) this.editor.title = n.label;
     },
-    saveRow() {
-      if (!this.canSave) return;
-      const name = this.form.name.trim();
-      if (!name) return;
-      const now = Date.now();
-      const fields = {
-        name,
-        company: this.form.company.trim(),
-        position: this.form.position.trim(),
-        chatConnect: this.form.chatConnect,
-        chatThanks: this.form.chatThanks,
-      };
-      if (this.editingId) {
-        const idx = this.rows.findIndex(r => r.id === this.editingId);
-        if (idx === -1) { this.showModal = false; return; }
-        const old = this.rows[idx];
-        // Gabungkan custom lama + baru, supaya isi kolom yang disembunyikan tidak ikut hilang
-        const custom = { ...(old.custom || {}), ...this.form.custom };
-        this.rows.splice(idx, 1, { ...old, ...fields, custom, updatedAt: now });
+    saveTemplate() {
+      const t = { ...this.editor, title: this.editor.title.trim(), body: this.editor.body.trim() };
+      if (!t.title || !t.body) return;
+      let list;
+      if (t.id) {
+        list = this.templates.map(x => (x.id === t.id ? t : x));
       } else {
-        this.rows.push({
-          id: this.uid('mgn'),
-          ...fields,
-          custom: { ...this.form.custom },
-          createdAt: now,
-          updatedAt: now,
-        });
+        t.id = 'tpl_' + Date.now().toString(36);
+        list = this.templates.concat(t);
       }
-      this.saveRows();
-      this.showModal = false;
+      if (!this.persist(list)) return;
+      this.type = t.type;
+      this.selectedId = t.id;
+      this.editor = null;
     },
-
-    // ── Hapus = pindah ke Sampah (bisa dipulihkan) ──
-    deleteRow(id, closeModalAfter) {
-      if (!this.canSave) return;
-      const row = this.rows.find(r => r.id === id);
-      if (!row) return;
-      if (!confirm('Pindahkan "' + row.name + '" ke Sampah? Kamu masih bisa memulihkannya lewat tombol "Sampah / Pulihkan".')) return;
-      // Urutan penting: simpan ke sampah DULU, baru hapus dari daftar utama.
-      this.trash.unshift({ ...row, deletedAt: Date.now() });
-      if (this.trash.length > 500) this.trash.length = 500;
-      this.saveTrash();
-      this.rows = this.rows.filter(r => r.id !== id);
-      this.saveRows();
-      if (closeModalAfter) this.showModal = false;
+    deleteTemplate(tpl) {
+      if (!confirm('Hapus template "' + tpl.title + '"?')) return;
+      if (this.persist(this.templates.filter(t => t.id !== tpl.id))) this.selectedId = null;
     },
-    restoreFromTrash(id) {
-      if (!this.canSave) return;
-      const t = this.trash.find(x => x.id === id);
-      if (!t) return;
-      const { deletedAt, ...row } = t;
-      if (!this.rows.some(r => r.id === row.id)) this.rows.push(row);
-      this.saveRows();
-      this.trash = this.trash.filter(x => x.id !== id);
-      this.saveTrash();
+    restoreDefaults() {
+      const have = new Set(this.templates.map(t => t.id));
+      this.persist(this.templates.concat(LINKEDIN_NOTE_DEFAULTS.filter(t => !have.has(t.id)).map(t => ({ ...t }))));
     },
-    restoreMissingFromSnapshot() {
-      if (!this.canSave) return;
-      const res = this.readSnapshot();
-      if (!res || !res.rows.length) { alert('Snapshot kosong.'); return; }
-      const have = new Set(this.rows.map(r => r.id));
-      const missing = res.rows.filter(r => r && r.id && !have.has(r.id));
-      if (!missing.length) { alert('Semua baris di snapshot sudah ada di daftar kamu.'); return; }
-      this.rows = this.rows.concat(missing);
-      this.saveRows();
-      alert(missing.length + ' baris berhasil dikembalikan.');
-    },
-    readSnapshot() {
+    async copyResult() {
       try {
-        const raw = WorkspaceStorage.getItem(this.KEY_SNAP);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.rows)) return parsed;
-      } catch (_e) {}
-      return null;
+        await navigator.clipboard.writeText(this.result);
+      } catch (_e) {
+        const ta = document.createElement('textarea');
+        ta.value = this.result;
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        if (!ok) { alert('Gagal menyalin. Blok teks hasilnya lalu salin manual.'); return; }
+      }
+      this.copied = true;
+      clearTimeout(this._copyTimer);
+      this._copyTimer = setTimeout(() => { this.copied = false; }, 1500);
     },
-
-    // ── Kolom custom (tidak pernah dihapus, hanya disembunyikan) ──
-    addColumn() {
-      const title = this.newColumnTitle.trim();
-      if (!title || !this.canSave) return;
-      this.columns.push({ id: this.uid('col'), title, hidden: false });
-      this.newColumnTitle = '';
-      this.saveCols();
-    },
-    renameColumn(col) {
-      if (!col.title.trim()) col.title = 'Kolom';
-      col.title = col.title.trim();
-      this.saveCols();
-    },
-    toggleColumn(col) {
-      col.hidden = !col.hidden;
-      this.saveCols();
-    },
-
-    // ── Export / Backup ──
-    download(filename, content, mime) {
-      const blob = new Blob([content], { type: mime });
-      const url = URL.createObjectURL(blob);
+    exportOld() {
+      const cols = this.oldColumns;   // termasuk kolom tersembunyi
+      const header = ['Nama', 'Perusahaan', 'Posisi', 'Chat Connect', 'Chat Terima Kasih'].concat(cols.map(c => c.title));
+      const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const lines = [header].concat(this.oldRows.map(r =>
+        [r.name, r.company, r.position, r.chatConnect, r.chatThanks].concat(cols.map(c => r.custom && r.custom[c.id]))
+      )).map(l => l.map(esc).join(','));
+      const url = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
       const a = document.createElement('a');
       a.href = url;
-      a.download = filename;
+      a.download = 'magnet-connection-' + new Date().toISOString().slice(0, 10) + '.csv';
       document.body.appendChild(a);
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
     },
-    stamp() {
-      return new Date().toISOString().slice(0, 10);
-    },
-    exportCsv() {
-      const cols = this.visibleColumns;
-      const header = ['Nama', 'Perusahaan', 'Posisi', 'Chat Connect', 'Chat Terima Kasih'].concat(cols.map(c => c.title));
-      const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-      const lines = [header.map(esc).join(',')];
-      this.rows.forEach(r => {
-        const line = [r.name, r.company, r.position, r.chatConnect, r.chatThanks].concat(cols.map(c => this.customValue(r, c.id)));
-        lines.push(line.map(esc).join(','));
-      });
-      // BOM supaya Excel membaca UTF-8 dengan benar
-      this.download('magnet-connection-' + this.stamp() + '.csv', '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
-    },
-    exportJson() {
-      const payload = {
-        exported_at: new Date().toISOString(),
-        rows: this.rows,
-        columns: this.columns,
-        trash: this.trash,
-      };
-      this.download('magnet-connection-backup-' + this.stamp() + '.json', JSON.stringify(payload, null, 2), 'application/json');
-    },
-    async copyText(text) {
-      try {
-        await navigator.clipboard.writeText(text);
-      } catch (_e) {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        document.body.appendChild(ta);
-        ta.select();
-        try { document.execCommand('copy'); } catch (_e2) {}
-        ta.remove();
-      }
-    },
-
-    goToPortfolio() {
-      globalThis.dispatchEvent(new CustomEvent('navigate-to-page', { detail: 'myPortfolio' }));
-    },
   },
 
   async mounted() {
     await globalThis._workspaceStorageReady;
-
-    // Kalau storage belum/gagal init, JANGAN lanjut menandai "loaded" — halaman terkunci.
     if (!globalThis.WorkspaceStorage || WorkspaceStorage._initialized !== true) {
-      this.loaded = false;
-      return;
-    }
-
-    const r = this.readKey(this.KEY_ROWS, []);
-    const c = this.readKey(this.KEY_COLS, []);
-    const t = this.readKey(this.KEY_TRASH, []);
-
-    if (!r.ok || !c.ok || !t.ok) {
-      // Ada data tapi tidak terbaca → kunci penyimpanan, jangan menimpa.
-      this.loadFailed = true;
       this.loaded = true;
-      console.error('[MagnetConnection] Data tersimpan tidak terbaca — penyimpanan dikunci.');
       return;
     }
-
-    this.rows = r.value;
-    this.columns = c.value;
-    this.trash = t.value;
+    try {
+      const saved = this.parseJson(this.KEY_TPL);
+      if (saved !== null) {
+        if (!Array.isArray(saved)) throw new Error('format template tidak dikenal');
+        this.templates = saved;
+      }
+      this.storageOk = true;
+    } catch (e) {
+      console.error('[LinkedinNote] template tidak terbaca, penyimpanan dikunci', e);
+    }
+    this.limit = Number(WorkspaceStorage.getItem(this.KEY_LIMIT)) === 300 ? 300 : 200;
     this.loaded = true;
 
-    // Kolom bawaan tentang profil orang tsb. Ditambahkan HANYA kalau id-nya belum ada,
-    // jadi aman dijalankan berkali-kali & tidak menimpa kolom/isi yang sudah ada.
-    const defaults = [
-      { id: 'col_postingan',   title: 'Postingan' },
-      { id: 'col_keunikan',    title: 'Keunikan' },
-      { id: 'col_prinsip',     title: 'Prinsip' },
-      { id: 'col_quote',       title: 'Quote' },
-      { id: 'col_core_value',  title: 'Core Value' },
-      { id: 'col_tagline',     title: 'Tagline' },
-    ];
-    let added = false;
-    defaults.forEach(d => {
-      if (!this.columns.some(c => c.id === d.id)) {
-        this.columns.push({ id: d.id, title: d.title, hidden: false });
-        added = true;
-      }
-    });
-    if (added) this.saveCols();
-
-    // Titik pulih otomatis: simpan salinan data yang baru dimuat (kalau tidak kosong)
-    if (this.rows.length) {
-      this.writeKey(this.KEY_SNAP, { savedAt: Date.now(), rows: this.rows });
-    }
-    const snap = this.readSnapshot();
-    if (snap) {
-      this.snapshotInfo = {
-        count: snap.rows.length,
-        when: new Date(snap.savedAt || Date.now()).toLocaleString('id-ID'),
-      };
-    }
+    // Data lama: hanya DIBACA.
+    try {
+      this.oldRows = this.parseJson('career_magnet_connections') || [];
+      this.oldColumns = this.parseJson('career_magnet_connection_columns') || [];
+    } catch (_e) {}
+    try {
+      const docs = (this.parseJson('career_docs') || []).filter(d => d.type === 'linkedin_note');
+      this.oldNotes = docs.flatMap(d => [['ID', d.content_id], ['EN', d.content_en]]
+        .filter(([, text]) => (text || '').trim())
+        .map(([lang, text]) => ({ label: d.title + ' (' + lang + ')', text })));
+    } catch (_e) {}
   },
 };
 
@@ -24915,6 +24576,10 @@ const MagnetConnectionTracker = {
 //   Terjemahan EN: GET /surah/{no}/en.asad
 // Progres tersimpan di WorkspaceStorage (ws_quran_progress, ws_quran_prefs)
 // ============================================================================
+// Daftarkan Magnet Connection sebagai komponen lokal Career Foundation (tab "LinkedIn Note Generator").
+// Dilakukan di sini karena MagnetConnectionTracker baru terdefinisi setelah CareerFoundation.
+CareerFoundation.components = Object.assign({}, CareerFoundation.components, { 'magnet-connection-tracker': MagnetConnectionTracker });
+
 const QuranReader = {
   template: `
     <transition name="quran-modal-fade">
