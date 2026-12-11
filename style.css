@@ -15581,3 +15581,9 @@ button.cf-hero-stat:hover {
 .gcal-move-submit:disabled { opacity: 0.4; cursor: not-allowed; }
 .gcal-move-inline { flex: 1; min-width: 0; cursor: pointer; }
 .gcal-move-head .gcal-filter-float-close-btn { background: var(--color-sand, #E8DFD8); color: var(--text-dark, #2C2621); }
+
+/* Aksi cepat: centang semua / hapus semua centang (Kelola Kategori) */
+.gcal-filter-bulk-row { display: flex; gap: 8px; padding: 6px 14px 4px; flex-shrink: 0; }
+.gcal-filter-bulk-btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 6px 8px; border: 1.5px solid var(--color-sand, #E8DFD8); border-radius: 10px; background: transparent; color: var(--text-dark, #2C2621); font: 600 11.5px 'Outfit', sans-serif; cursor: pointer; transition: background .15s, opacity .15s; }
+.gcal-filter-bulk-btn:hover:not(:disabled) { background: var(--color-sand, #E8DFD8); }
+.gcal-filter-bulk-btn:disabled { opacity: .4; cursor: not-allowed; }

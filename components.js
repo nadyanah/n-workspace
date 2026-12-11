@@ -11628,6 +11628,18 @@ const GoogleCalendar = {
               </div>
             </transition>
 
+            <!-- Aksi cepat: centang semua / hapus centang semua -->
+            <div class="gcal-filter-bulk-row">
+              <button type="button" class="gcal-filter-bulk-btn" :disabled="allAgendaFiltersChecked" @click.stop="setAllAgendaFilters(true)">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                Centang semua
+              </button>
+              <button type="button" class="gcal-filter-bulk-btn" :disabled="noAgendaFiltersChecked" @click.stop="setAllAgendaFilters(false)">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                Hapus semua centang
+              </button>
+            </div>
+
             <div class="gcal-filter-float-popup-body">
               <label v-for="f in agendaFilterOptions" :key="f.key" class="gcal-agenda-filter-item" :class="{ checked: agendaFilters[f.key] }">
                 <template v-if="editingCategoryKey === f.key">
@@ -13441,6 +13453,12 @@ const GoogleCalendar = {
     },
     moveAllChecked() {
       return this.moveItems.length > 0 && this.moveItems.every(it => this.moveCat.selected.includes(it.id));
+    },
+    allAgendaFiltersChecked() {
+      return this.agendaFilterOptions.every(f => this.agendaFilters[f.key]);
+    },
+    noAgendaFiltersChecked() {
+      return this.agendaFilterOptions.every(f => !this.agendaFilters[f.key]);
     },
     agendaActiveFilterCount() {
       return Object.values(this.agendaFilters).filter(Boolean).length;
@@ -15681,6 +15699,9 @@ const GoogleCalendar = {
         globalThis.dispatchEvent(new CustomEvent('ws-manual-notif-updated'));
       }
       return previous;
+    },
+    setAllAgendaFilters(value) {
+      this.agendaFilterOptions.forEach(f => { this.agendaFilters[f.key] = value; });
     },
     openMoveCategory() {
       this.agendaFilterOpen = false;
