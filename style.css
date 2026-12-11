@@ -5665,7 +5665,7 @@ input:checked + .switch-slider:before {
   border-radius: 18px;
   box-shadow: 0 20px 56px rgba(44, 38, 33, 0.18), 0 4px 12px rgba(0,0,0,0.08);
   width: min(360px, calc(100vw - 48px));
-  max-height: min(280px, 55vh);
+  max-height: min(320px, 60vh);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -15582,8 +15582,13 @@ button.cf-hero-stat:hover {
 .gcal-move-inline { flex: 1; min-width: 0; cursor: pointer; }
 .gcal-move-head .gcal-filter-float-close-btn { background: var(--color-sand, #E8DFD8); color: var(--text-dark, #2C2621); }
 
-/* Aksi cepat: centang semua / hapus semua centang (Kelola Kategori) */
-.gcal-filter-bulk-row { display: flex; gap: 8px; padding: 6px 14px 4px; flex-shrink: 0; }
-.gcal-filter-bulk-btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 6px 8px; border: 1.5px solid var(--color-sand, #E8DFD8); border-radius: 10px; background: transparent; color: var(--text-dark, #2C2621); font: 600 11.5px 'Outfit', sans-serif; cursor: pointer; transition: background .15s, opacity .15s; }
-.gcal-filter-bulk-btn:hover:not(:disabled) { background: var(--color-sand, #E8DFD8); }
-.gcal-filter-bulk-btn:disabled { opacity: .4; cursor: not-allowed; }
+/* Toolbar aksi Kelola Kategori (centang semua / kosongkan / pindahkan) */
+.gcal-filter-toolbar { flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 8px 12px 10px; border-top: 1.5px solid var(--color-sand, #E8DFD8); background: var(--bg-card, #fff); }
+.gcal-filter-toolbar-btn { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 7px 6px; border: 1.5px solid var(--color-sand, #E8DFD8); border-radius: 10px; background: transparent; color: var(--text-dark, #2C2621); font: 600 11.5px 'Outfit', sans-serif; white-space: nowrap; cursor: pointer; transition: background .15s, opacity .15s; }
+.gcal-filter-toolbar-btn svg { flex-shrink: 0; }
+.gcal-filter-toolbar-btn span { overflow: hidden; text-overflow: ellipsis; }
+.gcal-filter-toolbar-btn:hover:not(:disabled) { background: var(--color-sand, #E8DFD8); }
+.gcal-filter-toolbar-btn:disabled { opacity: .4; cursor: not-allowed; }
+.gcal-filter-toolbar-btn--accent { border-color: var(--color-terracotta, #D67B52); color: var(--color-terracotta, #D67B52); }
+.gcal-filter-toolbar-btn--accent:hover:not(:disabled) { background: rgba(214, 123, 82, 0.1); }
+.gcal-filter-toolbar-sep { width: 1.5px; align-self: stretch; margin: 3px 0; background: var(--color-sand, #E8DFD8); flex-shrink: 0; }

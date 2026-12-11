@@ -11628,18 +11628,6 @@ const GoogleCalendar = {
               </div>
             </transition>
 
-            <!-- Aksi cepat: centang semua / hapus centang semua -->
-            <div class="gcal-filter-bulk-row">
-              <button type="button" class="gcal-filter-bulk-btn" :disabled="allAgendaFiltersChecked" @click.stop="setAllAgendaFilters(true)">
-                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                Centang semua
-              </button>
-              <button type="button" class="gcal-filter-bulk-btn" :disabled="noAgendaFiltersChecked" @click.stop="setAllAgendaFilters(false)">
-                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                Hapus semua centang
-              </button>
-            </div>
-
             <div class="gcal-filter-float-popup-body">
               <label v-for="f in agendaFilterOptions" :key="f.key" class="gcal-agenda-filter-item" :class="{ checked: agendaFilters[f.key] }">
                 <template v-if="editingCategoryKey === f.key">
@@ -11679,7 +11667,22 @@ const GoogleCalendar = {
                 </template>
               </label>
             </div>
-            <button type="button" class="gcal-move-open-btn" @click="openMoveCategory">⇄ Pindahkan item antar kategori</button>
+            <!-- Toolbar aksi: centang semua, kosongkan, pindahkan item -->
+            <div class="gcal-filter-toolbar">
+              <button type="button" class="gcal-filter-toolbar-btn" :disabled="allAgendaFiltersChecked" @click.stop="setAllAgendaFilters(true)" title="Centang semua kategori">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>Centang semua</span>
+              </button>
+              <button type="button" class="gcal-filter-toolbar-btn" :disabled="noAgendaFiltersChecked" @click.stop="setAllAgendaFilters(false)" title="Hapus semua centang">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                <span>Kosongkan</span>
+              </button>
+              <span class="gcal-filter-toolbar-sep"></span>
+              <button type="button" class="gcal-filter-toolbar-btn gcal-filter-toolbar-btn--accent" @click="openMoveCategory" title="Pindahkan item antar kategori">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                <span>Pindahkan</span>
+              </button>
+            </div>
           </div>
         </transition>
       </div>
