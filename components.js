@@ -11947,6 +11947,15 @@ const GoogleCalendar = {
                   <svg v-else viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="8 12 11 15 16 9"/></svg>
                 </span>
                 <span class="gcal-agenda-allday-item-title" :style="item.missed ? 'text-decoration:line-through; text-decoration-color:#EF4444; text-decoration-thickness:2px; opacity:0.8;' : (item.done ? 'text-decoration:line-through; opacity:0.55;' : '')">{{ item.title }}</span>
+                <!-- Tombol panah bawah: buka/tutup Keterangan. Hanya muncul kalau item punya keterangan. -->
+                <button v-if="localAlldayNote(item)" type="button" class="gcal-allday-note-toggle"
+                  :class="{ 'is-open': allDayNoteOpen[group.dateStr + '|' + item.id] }"
+                  :aria-expanded="!!allDayNoteOpen[group.dateStr + '|' + item.id]"
+                  :title="allDayNoteOpen[group.dateStr + '|' + item.id] ? 'Tutup keterangan' : 'Lihat keterangan'"
+                  @click.stop="localToggleAlldayNote(group.dateStr, item)">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div v-if="localAlldayNote(item) && allDayNoteOpen[group.dateStr + '|' + item.id]" class="gcal-allday-note" @click.stop>{{ localAlldayNote(item) }}</div>
               </div>
             </div>
 
@@ -13164,6 +13173,7 @@ const GoogleCalendar = {
       ],
       localHours: ['00:00','01:00','02:00','03:00','04:00','05:00','06:00','07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00','21:00','22:00','23:00'],
       monthHoverDate: null,
+      allDayNoteOpen: {},   // { 'YYYY-MM-DD|itemId': true } — keterangan item tanpa jam yang sedang dibuka
       // ── Drag-to-reschedule state (agenda view) ──
       agendaDrag: {
         blockId: null,         // id block yang sedang di-drag
@@ -14729,6 +14739,25 @@ const GoogleCalendar = {
     // ─────────────────────────────────────────────
     // AGENDA DETAIL POPUP METHODS
     // ─────────────────────────────────────────────
+    // Keterangan item tanpa jam. Kosong ('') kalau tidak ada / hanya teks bawaan otomatis → tombol buka tidak ditampilkan.
+    localAlldayNote(item) {
+      const r = item && item.raw;
+      if (!r) return '';
+      let t = '';
+      if (item.type === 'content') t = r.notes;
+      else if (item.type === 'event') t = r.desc || r.description;
+      else if (item.type === 'task') t = r.notes || r.description || r.achievements;
+      else t = r.subtitle;
+      t = (typeof t === 'string' ? t : '').trim();
+      const AUTO = ['Pengingat manual', 'Habit harian'];
+      if (!t || AUTO.includes(t)) return '';
+      return t;
+    },
+    localToggleAlldayNote(dateStr, item) {
+      const k = dateStr + '|' + item.id;
+      this.allDayNoteOpen = { ...this.allDayNoteOpen, [k]: !this.allDayNoteOpen[k] };
+    },
+
     localShowAgendaDetail(block) {
       // Gabungkan data block dengan dateStr halaman yang sedang tampil
       const ds = this.localSelectedDate || this.localFmtDate(new Date());

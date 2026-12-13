@@ -15592,3 +15592,21 @@ button.cf-hero-stat:hover {
 .gcal-filter-toolbar-btn--accent { border-color: var(--color-terracotta, #D67B52); color: var(--color-terracotta, #D67B52); }
 .gcal-filter-toolbar-btn--accent:hover:not(:disabled) { background: rgba(214, 123, 82, 0.1); }
 .gcal-filter-toolbar-sep { width: 1.5px; align-self: stretch; margin: 3px 0; background: var(--color-sand, #E8DFD8); flex-shrink: 0; }
+
+
+/* ── Item tanpa jam: tombol panah bawah untuk buka Keterangan ── */
+.gcal-agenda-allday-item { flex-wrap: wrap; }
+.gcal-allday-note-toggle {
+  flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; padding: 0; border: none; border-radius: 50%;
+  background: rgba(255,255,255,0.45); color: inherit; cursor: pointer;
+  transition: background 0.15s, transform 0.2s;
+}
+.gcal-allday-note-toggle:hover { background: rgba(255,255,255,0.8); }
+.gcal-allday-note-toggle.is-open { transform: rotate(180deg); }
+.gcal-allday-note {
+  flex-basis: 100%; margin-top: 2px; padding: 8px 10px;
+  border-radius: 8px; background: rgba(255,255,255,0.55);
+  font-size: 12.5px; font-weight: 500; line-height: 1.5;
+  white-space: pre-wrap; word-break: break-word; cursor: default;
+}
