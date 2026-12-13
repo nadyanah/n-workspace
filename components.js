@@ -11960,6 +11960,7 @@ const GoogleCalendar = {
             </div>
 
             <!-- Hour grid timeline -->
+            <div class="gcal-agenda-scroll">
             <div class="gcal-agenda-timeline-wrap">
               <div class="gcal-agenda-timeline-time-col">
                 <div v-for="h in localHours" :key="h" class="gcal-agenda-hour-label">{{ h }}</div>
@@ -12046,6 +12047,7 @@ const GoogleCalendar = {
                   <span v-if="localIsBlockLive(group, block)" class="gcal-blk-live"><i></i>Sekarang</span>
                 </div>
               </div>
+            </div>
             </div>
           </template>
         </div>

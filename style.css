@@ -6833,7 +6833,25 @@ input:checked + .switch-slider:before {
 }
 
 /* ---- AGENDA VIEW ---- */
-.gcal-agenda-wrap { background: var(--bg-card); border: 1.5px solid var(--color-sand); border-radius: 12px; overflow: hidden; margin-top: 0; }
+.gcal-agenda-wrap { background: var(--bg-card); border: 1.5px solid var(--color-sand); border-radius: 12px; overflow: hidden; margin-top: 0;
+  /* Header hari + strip tanpa-waktu (all-day) DIAM di atas, hanya grid 24 jam yang scroll di dalam kotak */
+  display: flex; flex-direction: column;
+}
+.gcal-agenda-wrap > .gcal-agenda-day-header { flex-shrink: 0; }
+.gcal-agenda-wrap > .gcal-agenda-allday {
+  flex-shrink: 0;
+  max-height: 168px; overflow-y: auto; /* kalau item all-day banyak, tidak makan seluruh layar */
+}
+.gcal-agenda-scroll {
+  /* Kotak panjang: minimal 720px (00:00-12:00 kelihatan), mengikuti tinggi layar, maksimal 1440px (24 jam penuh).
+     Isinya tetap 24 jam, jadi bisa di-scroll di dalam kotak ini. */
+  flex: 0 0 auto;
+  height: clamp(720px, calc(100vh - 160px), 1440px);
+  height: clamp(720px, calc(100dvh - 160px), 1440px);
+  overflow-y: auto; overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
 .gcal-agenda-empty { text-align: center; padding: 56px 24px; }
 .gcal-agenda-empty-overlay {
   position: absolute;
