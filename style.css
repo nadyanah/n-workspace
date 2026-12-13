@@ -6844,7 +6844,7 @@ input:checked + .switch-slider:before {
 .gcal-agenda-wrap > .gcal-agenda-allday {
   flex-shrink: 0;
   gap: 4px; padding: 6px 12px;
-  max-height: 120px; overflow-y: auto; /* kalau item banyak, scroll sendiri */
+  /* Tanpa max-height & tanpa scroll: semua item tanpa waktu tampil penuh */
 }
 /* Item tanpa waktu diperkecil */
 .gcal-agenda-wrap .gcal-agenda-allday-item { font-size: 12px; padding: 3px 10px; gap: 5px; }
