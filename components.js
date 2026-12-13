@@ -4767,12 +4767,16 @@ const ContentTracker = {
                     <textarea class="form-input" v-model="form.hook" rows="3" placeholder="Kalimat pembuka / hook untuk menarik perhatian..." style="width: 100%; min-height: 84px; resize: vertical; line-height: 1.6;"></textarea>
                   </div>
                   <div class="form-group" style="margin-bottom: 0;">
-                    <label>Hashtag</label>
-                    <input type="text" class="form-input" v-model="form.hashtag" placeholder="cth., #contentplanning #vuejs" style="height: 40px;" />
-                  </div>
-                  <div class="form-group" style="margin-bottom: 0;">
                     <label>Catatan / Outline</label>
                     <textarea class="form-input" v-model="form.notes" rows="6" placeholder="Sebutkan outline utama konten..." style="min-height: 150px; resize: vertical; line-height: 1.5;"></textarea>
+                  </div>
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label>Caption</label>
+                    <textarea class="form-input" v-model="form.caption" rows="5" placeholder="Tulis caption yang akan di-posting..." style="width: 100%; min-height: 120px; resize: vertical; line-height: 1.6;"></textarea>
+                  </div>
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label>Hashtag</label>
+                    <input type="text" class="form-input" v-model="form.hashtag" placeholder="cth., #contentplanning #vuejs" style="height: 40px;" />
                   </div>
                 </div>
               </div>
@@ -5339,6 +5343,7 @@ const ContentTracker = {
         dueTime: '',
         concept: '',
         hook: '',
+        caption: '',
         hashtag: '',
         notes: '',
         username: '@nadya',
@@ -6464,6 +6469,7 @@ const ContentTracker = {
       this.form.dueTime = '';
       this.form.concept = '';
       this.form.hook = '';
+      this.form.caption = '';
       this.form.hashtag = '';
       this.form.platform = this.platforms[0] || 'Instagram';
       this.form.username = this.usernames[0] || '@nadya';
@@ -6481,6 +6487,7 @@ const ContentTracker = {
       this.form.notes = item.notes || '';
       this.form.concept = item.concept || '';
       this.form.hook = item.hook || '';
+      this.form.caption = item.caption || '';
       this.form.hashtag = item.hashtag || '';
       this.form.status = item.status;
       this.statusBeforeEdit = item.status;
@@ -6533,6 +6540,7 @@ const ContentTracker = {
           existing.dueTime = this.form.dueTime;
           existing.concept = this.form.concept;
           existing.hook = this.form.hook;
+          existing.caption = this.form.caption;
           existing.hashtag = this.form.hashtag;
           existing.notes = this.form.notes;
           existing.username = finalUsername;
@@ -6551,6 +6559,7 @@ const ContentTracker = {
           dueTime: this.form.dueTime,
           concept: this.form.concept,
           hook: this.form.hook,
+          caption: this.form.caption,
           hashtag: this.form.hashtag,
           notes: this.form.notes,
           username: finalUsername,
@@ -6573,6 +6582,7 @@ const ContentTracker = {
       this.form.dueTime = '';
       this.form.concept = '';
       this.form.hook = '';
+      this.form.caption = '';
       this.form.hashtag = '';
       this.form.platform = this.platforms[0] || 'Instagram';
       this.form.username = this.usernames[0] || '@nadya';
