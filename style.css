@@ -6834,20 +6834,24 @@ input:checked + .switch-slider:before {
 
 /* ---- AGENDA VIEW ---- */
 .gcal-agenda-wrap { background: var(--bg-card); border: 1.5px solid var(--color-sand); border-radius: 12px; overflow: hidden; margin-top: 0;
-  /* Header hari + strip tanpa-waktu (all-day) DIAM di atas, hanya grid 24 jam yang scroll di dalam kotak */
+  /* Seluruh kotak agenda dibuat PAS setinggi layar (dikurangi toolbar ±95px), jadi dasar kotak selalu kelihatan
+     dan scroll mentok = jam 23:00 ke bawah benar-benar terlihat. Header + item tanpa waktu diam, hanya grid jam yang scroll. */
   display: flex; flex-direction: column;
+  height: calc(100vh - 95px); height: calc(100dvh - 95px);
+  min-height: 420px;
 }
-.gcal-agenda-wrap > .gcal-agenda-day-header { flex-shrink: 0; }
+.gcal-agenda-wrap > .gcal-agenda-day-header { flex-shrink: 0; padding: 7px 16px; }
 .gcal-agenda-wrap > .gcal-agenda-allday {
   flex-shrink: 0;
-  max-height: 168px; overflow-y: auto; /* kalau item all-day banyak, tidak makan seluruh layar */
+  gap: 4px; padding: 6px 12px;
+  max-height: 120px; overflow-y: auto; /* kalau item banyak, scroll sendiri */
 }
+/* Item tanpa waktu diperkecil */
+.gcal-agenda-wrap .gcal-agenda-allday-item { font-size: 12px; padding: 3px 10px; gap: 5px; }
+.gcal-agenda-wrap .gcal-agenda-allday-item .gcal-agenda-check-icon svg { width: 13px; height: 13px; }
+.gcal-agenda-wrap .gcal-allday-note-toggle svg { width: 13px; height: 13px; }
 .gcal-agenda-scroll {
-  /* Kotak panjang: minimal 720px (00:00-12:00 kelihatan), mengikuti tinggi layar, maksimal 1440px (24 jam penuh).
-     Isinya tetap 24 jam, jadi bisa di-scroll di dalam kotak ini. */
-  flex: 0 0 auto;
-  height: clamp(720px, calc(100vh - 160px), 1440px);
-  height: clamp(720px, calc(100dvh - 160px), 1440px);
+  flex: 1 1 auto; min-height: 0; /* sisa tinggi kotak = area scroll grid 24 jam */
   overflow-y: auto; overflow-x: hidden;
   overscroll-behavior: contain;
   scrollbar-width: thin;
