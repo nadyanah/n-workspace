@@ -507,12 +507,43 @@ window.NotifSoundSettings = NotifSoundSettings;
 // ── ExpandableText: teks panjang dipotong "..." (3 baris), klik untuk buka/tutup ──
 // Murni tampilan. Tidak menyentuh data / storage sama sekali.
 const ExpandableText = {
-  props: { text: { type: String, default: '' }, pre: { type: Boolean, default: true } },
+  props: {
+    text: { type: String, default: '' },
+    pre: { type: Boolean, default: true },
+    // lines  : jumlah baris saat tertutup (default 3, dari CSS .rp-sub-clamped)
+    // toggle : kalau true → tampil tombol panah buka/tutup di kanan teks (hanya muncul kalau teksnya terpotong)
+    lines: { type: Number, default: 0 },
+    toggle: { type: Boolean, default: false }
+  },
   data() { return { expanded: false, overflowing: false }; },
-  template: `<div ref="el" class="reminder-popup-item-sub rp-sub-expandable"
+  template: `<div v-if="toggle" style="display:flex; align-items:flex-start; gap:6px;">
+                <div ref="el" class="reminder-popup-item-sub rp-sub-expandable"
+                     :class="{ 'rp-sub-pre': pre }"
+                     :style="expanded ? { flex: '1 1 auto', minWidth: 0 } : clampStyle"
+                     @click="onClick">{{ text }}</div>
+                <button v-if="overflowing || expanded" type="button"
+                        :title="expanded ? 'Tutup keterangan' : 'Buka keterangan'"
+                        :aria-expanded="expanded"
+                        @click.stop="expanded = !expanded"
+                        style="flex-shrink:0; width:20px; height:20px; padding:0; border:none; border-radius:50%; background:rgba(0,0,0,0.06); color:var(--text-muted); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; transition:transform 0.2s;"
+                        :style="{ transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)' }">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+              </div>
+              <div v-else ref="el" class="reminder-popup-item-sub rp-sub-expandable"
                   :class="{ 'rp-sub-clamped': !expanded, 'rp-sub-clickable': overflowing, 'rp-sub-pre': pre }"
+                  :style="(!expanded && lines) ? { WebkitLineClamp: lines } : null"
                   :title="overflowing ? (expanded ? 'Klik untuk ringkas' : 'Klik untuk lihat selengkapnya') : ''"
                   @click="onClick">{{ text }}</div>`,
+  computed: {
+    clampStyle() {
+      return {
+        flex: '1 1 auto', minWidth: 0,
+        display: '-webkit-box', WebkitBoxOrient: 'vertical',
+        WebkitLineClamp: this.lines || 1, overflow: 'hidden'
+      };
+    }
+  },
   watch: { text() { this.expanded = false; this.$nextTick(this.measure); } },
   mounted() {
     this.$nextTick(this.measure);
@@ -526,6 +557,7 @@ const ExpandableText = {
       this.overflowing = el.scrollHeight > el.clientHeight + 1;
     },
     onClick(e) {
+      if (this.toggle) return;            // mode tombol: teks tidak ikut toggle, klik tetap lewat ke kartu
       if (!this.overflowing) return;      // teks pendek: biarkan klik lewat seperti biasa
       e.stopPropagation();                // supaya tidak ikut memicu klik kartu (buka halaman, dll)
       this.expanded = !this.expanded;
@@ -833,8 +865,22 @@ const ReminderPopup = {
           <template v-if="mode === 'open'">
             <div class="reminder-popup-body reminder-popup-body-scroll">
 
+              <!-- Section terpisah: Daily Block hari ini (penanda jam saja, tidak bisa dicentang) -->
+              <template v-if="dailyBlockItems.length > 0">
+                <div class="reminder-popup-section-label">
+                  <span class="reminder-popup-dot reminder-popup-dot-sage"></span> Daily Block
+                </div>
+                <div v-for="blk in dailyBlockItems" :key="'dblock-' + blk.id" class="reminder-popup-item reminder-popup-item-info">
+                  <div class="reminder-popup-item-time"><span v-for="(ln, li) in timeLines(blk.time)" :key="li" class="ws-time-line">{{ ln }}</span></div>
+                  <div class="reminder-popup-item-info" style="flex:1; min-width:0;">
+                    <div class="reminder-popup-item-title">{{ blk.title }}</div>
+                    <expandable-text v-if="blk.subtitle" :text="blk.subtitle" :lines="1" :toggle="true"></expandable-text>
+                  </div>
+                </div>
+              </template>
+
               <!-- Section gabungan: Hari Ini (info items + pengingat), diurutkan berdasarkan waktu -->
-              <div class="reminder-popup-section-label">
+              <div class="reminder-popup-section-label" :style="dailyBlockItems.length > 0 ? 'margin-top:14px;' : ''">
                 <span class="reminder-popup-dot reminder-popup-dot-terra"></span> Hari Ini
               </div>
               <template v-for="entry in mergedTodayItems" :key="entry.key">
@@ -848,7 +894,8 @@ const ReminderPopup = {
                   <div class="reminder-popup-item-icon">{{ entry.item.icon }}</div>
                   <div class="reminder-popup-item-info-text" style="flex:1; min-width:0;">
                     <div class="reminder-popup-item-title">{{ entry.item.title }}</div>
-                    <expandable-text :text="entry.item.sub" :pre="false"></expandable-text>
+                    <expandable-text v-if="noteText(entry.item)" :text="noteText(entry.item)" :pre="false" :lines="1" :toggle="true"></expandable-text>
+                    <div v-if="linkText(entry.item)" title="Buka halaman ini" @click.stop="handleMergedItemClick(entry)" style="font-size:11px; font-weight:600; color:var(--color-terracotta, #D67B52); margin-top:3px; line-height:1.5; cursor:pointer; text-decoration:underline; text-decoration-style:dotted; text-underline-offset:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ linkText(entry.item) }}</div>
                   </div>
                   <svg v-if="entry.item.page" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text-muted); opacity:0.55; flex-shrink:0; align-self:center;"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                 </div>
@@ -862,7 +909,8 @@ const ReminderPopup = {
                   <div class="reminder-popup-item-time"><span v-for="(ln, li) in timeLines(entry.item.time)" :key="li" class="ws-time-line">{{ ln }}</span></div>
                   <div class="reminder-popup-item-info" style="flex:1; min-width:0;">
                     <div class="reminder-popup-item-title">{{ entry.item.title }}</div>
-                    <expandable-text :text="entry.item.subtitle"></expandable-text>
+                    <expandable-text v-if="noteText(entry.item)" :text="noteText(entry.item)" :lines="1" :toggle="true"></expandable-text>
+                    <div v-if="linkText(entry.item)" title="Buka halaman ini" @click.stop="handleMergedItemClick(entry)" style="font-size:11px; font-weight:600; color:var(--color-terracotta, #D67B52); margin-top:3px; line-height:1.5; cursor:pointer; text-decoration:underline; text-decoration-style:dotted; text-underline-offset:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ linkText(entry.item) }}</div>
                     <reminder-checklist-view :item-id="entry.item.id" :date="todayStr"></reminder-checklist-view>
                   </div>
                   <svg v-if="entry.item.page" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text-muted); opacity:0.55; flex-shrink:0; align-self:center;"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
@@ -870,7 +918,7 @@ const ReminderPopup = {
               </template>
 
               <!-- Kalau tidak ada apa-apa -->
-              <p v-if="mergedTodayItems.length === 0"
+              <p v-if="mergedTodayItems.length === 0 && dailyBlockItems.length === 0"
                  style="font-size:12px; color:var(--text-muted); text-align:center; padding:8px 0;">
                 Tidak ada agenda hari ini 🎉
               </p>
@@ -898,7 +946,7 @@ const ReminderPopup = {
                 <div v-else class="reminder-popup-item-time"><span v-for="(ln, li) in timeLines(currentItem.time)" :key="li" class="ws-time-line">{{ ln }}</span></div>
                 <div class="reminder-popup-item-info">
                   <div class="reminder-popup-item-title">{{ currentItem.title }}</div>
-                  <expandable-text :text="currentItem.subtitle"></expandable-text>
+                  <expandable-text v-if="noteText(currentItem)" :text="noteText(currentItem)"></expandable-text>
                 </div>
               </div>
             </div>
@@ -926,7 +974,7 @@ const ReminderPopup = {
                   <div class="reminder-popup-item-time reminder-popup-item-time-missed"><span v-for="(ln, li) in timeLines(queue[0].time)" :key="li" class="ws-time-line">{{ ln }}</span></div>
                   <div class="reminder-popup-item-info">
                     <div class="reminder-popup-item-title">{{ queue[0].title }}</div>
-                    <expandable-text :text="queue[0].subtitle"></expandable-text>
+                    <expandable-text v-if="noteText(queue[0])" :text="noteText(queue[0])"></expandable-text>
                     <reminder-checklist-view :item-id="queue[0].id" :date="todayStr"></reminder-checklist-view>
                   </div>
                 </div>
@@ -967,7 +1015,7 @@ const ReminderPopup = {
                     <div class="reminder-popup-item-time reminder-popup-item-time-missed"><span v-for="(ln, li) in timeLines(currentItem.time)" :key="li" class="ws-time-line">{{ ln }}</span></div>
                     <div class="reminder-popup-item-info">
                       <div class="reminder-popup-item-title">{{ currentItem.title }}</div>
-                      <expandable-text :text="currentItem.subtitle"></expandable-text>
+                      <expandable-text v-if="noteText(currentItem)" :text="noteText(currentItem)"></expandable-text>
                       <reminder-checklist-view :item-id="currentItem.id" :date="todayStr"></reminder-checklist-view>
                     </div>
                   </div>
@@ -1216,6 +1264,27 @@ const ReminderPopup = {
       });
 
       return result.sort((a, b) => a.timeVal - b.timeVal);
+    },
+
+    // ── Daily Block hari ini — penanda jam saja (bukan aksi): TIDAK bisa dicentang, tidak memicu notif,
+    // tidak dihitung terlewat. Ditampilkan di section terpisah supaya kelihatan hari ini ada block apa saja. ──
+    dailyBlockItems() {
+      void this.mode; // recompute tiap popup dibuka, supaya data terbaru dari storage terbaca
+      const out = [];
+      try {
+        const raw = WorkspaceStorage.getItem('ws_manual_notifs');
+        const manuals = raw ? JSON.parse(raw) : [];
+        manuals.filter(m => reminderOccursOnDate(m, this.todayStr) && isDailyBlockReminder(m) && m.time).forEach(m => {
+          const t = String(m.time).match(/^(\d{1,2}):(\d{2})/);
+          const timeVal = t ? parseInt(t[1], 10) * 60 + parseInt(t[2], 10) : 0;
+          const sub = (m.subtitle && m.subtitle !== 'Pengingat manual') ? m.subtitle : '';
+          out.push({
+            id: m.id, title: m.title, subtitle: sub, timeVal,
+            time: m.endTime ? m.time + ' – ' + m.endTime : m.time
+          });
+        });
+      } catch (e) {}
+      return out.sort((a, b) => a.timeVal - b.timeVal);
     }
   },
 
@@ -1292,6 +1361,15 @@ const ReminderPopup = {
           const manuals = JSON.parse(raw);
           manuals.filter(m => reminderOccursOnDate(m, this.todayStr) && !isDailyBlockReminder(m)).forEach(m => {
             if (!base.find(b => b.id === m.id)) {
+              // Pengingat yang diarahkan ke konten: keterangan = catatan konten itu (bukan teks otomatis "Content Tracker · platform")
+              const extra = {};
+              if (m.page === 'contentTracker' && m.targetItem) {
+                try {
+                  const c = JSON.parse(WorkspaceStorage.getItem('personal_workspace_content_items') || '[]')
+                    .find(i => String(i.id) === String(m.targetItem));
+                  extra.note = c ? String(c.notes || '').trim() : '';
+                } catch (e) { extra.note = ''; }
+              }
               base.push({
                 id: m.id,
                 title: m.title,
@@ -1299,8 +1377,11 @@ const ReminderPopup = {
                 time: m.time,
                 timeVal: m.timeVal,
                 page: m.page || null,
+                section: m.section || '',
+                targetItem: m.targetItem || '',
                 isHabit: false,
-                isManual: true
+                isManual: true,
+                ...extra
               });
             }
           });
@@ -1326,6 +1407,7 @@ const ReminderPopup = {
               id,
               title: p.tasks,
               subtitle: 'Task Plan · ' + (p.category || 'Umum') + (p.requester ? ' · dari ' + p.requester : ''),
+              note: String(p.notes || p.description || '').trim(),
               time: timeLabel,
               timeVal,
               isTaskPlan: true
@@ -1359,6 +1441,68 @@ const ReminderPopup = {
     },
 
     // ── Dipanggil sekali saat web dibuka ──────────────────────────────────
+    // Jalur tujuan item: "Halaman › Bagian › Item" — sama seperti detail block di Daily N.
+    // Kosong kalau item tidak terhubung ke halaman manapun.
+    linkText(item) {
+      if (!item || !item.page) return '';
+      const labels = {
+        jobLogbook: 'Job Logbook', calendarMoment: 'Calendar Moment', contentTracker: 'Content Tracker',
+        interviewPractice: 'Interview Practice', dailyNutrition: 'Daily Nutrition (Insight)', habitTracker: 'Habit Tracker',
+        pomodoroTimer: 'Pomodoro Timer', googleCalendar: 'Daily n (Kalender)', financialTracker: 'Financial Tracker'
+      };
+      const names = {
+        plans: item.page === 'dailyNutrition' ? 'Plan Insight Berikutnya' : 'Task Plan',
+        logs: 'Log Harian', notes: 'Catatan / Notes', moments: 'Momen / Kenangan',
+        focus: 'Sesi Fokus', shortBreak: 'Istirahat Pendek', longBreak: 'Istirahat Panjang',
+        income: 'Pemasukan', expense: 'Pengeluaran', reimburse: 'Reimburse', transfer: 'Transfer',
+        month: 'Tampilan Bulan', week: 'Tampilan Minggu', agenda: 'Tampilan Agenda', all: 'Semua'
+      };
+      const read = (k) => { try { const v = JSON.parse(WorkspaceStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+      let section = String(item.section || '');
+      // Habit dari Habit Tracker: bagiannya = kategori habit (dari "Kategori · Habit harian")
+      if (!section && item.isHabit) {
+        const mm = String(item.subtitle || '').match(/^(.*) · Habit harian$/);
+        if (mm && mm[1]) section = 'cat_' + mm[1];
+      }
+      let sectionLabel = names[section] || section.replace(/^(col_|cat_)/, '');
+      if (section.startsWith('bank_')) {
+        const bank = read('fin_banks').find(b => 'bank_' + b.id === section);
+        sectionLabel = bank ? bank.name : '';
+      }
+      let itemLabel = '';
+      const target = String(item.targetItem || '');
+      if (target) {
+        const find = (key, pick) => {
+          const f = read(key).find(x => x && String(x.id || x.title) === target);
+          return f ? String(pick(f) || '') : '';
+        };
+        if (item.page === 'contentTracker') itemLabel = find('personal_workspace_content_items', x => x.title);
+        else if (item.page === 'jobLogbook') {
+          if (section === 'plans') itemLabel = find('personal_workspace_job_plans', x => x.tasks);
+          else if (section === 'logs') itemLabel = find('personal_workspace_job_logs', x => x.tasks);
+          else if (section === 'notes') itemLabel = find('personal_workspace_job_notes', x => x.title || x.body);
+        }
+        else if (item.page === 'interviewPractice') itemLabel = find('personal_workspace_interview_questions', x => x.text);
+        else if (item.page === 'dailyNutrition') itemLabel = find(section === 'plans' ? 'personal_workspace_next_plans' : 'personal_workspace_nutrition_insights', x => x.title);
+        else if (item.page === 'habitTracker') itemLabel = find('aesthetic_habit_tracker_habits', x => x.name);
+        else if (item.page === 'financialTracker') itemLabel = find('fin_transactions', x => x.description || x.category);
+      }
+      // Judul sudah memuat nama item → jangan ditulis dobel
+      const norm = (v) => String(v || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      if (itemLabel && norm(item.title).includes(norm(itemLabel))) itemLabel = '';
+      return [labels[item.page] || item.page, sectionLabel, itemLabel].filter(Boolean).join(' › ');
+    },
+
+    // Keterangan item untuk ditampilkan di popup (Pengingat Hari Ini / Kelewat / Waktunya Sekarang).
+    // Yang ditampilkan isi keterangan task-nya, BUKAN nama kategori. Kosong → tidak ada baris sama sekali.
+    noteText(item) {
+      if (!item) return '';
+      if (typeof item.note === 'string') return item.note;
+      const s = String(item.subtitle || item.sub || '').trim();
+      if (!s || s === 'Pengingat manual' || /(^|· )Habit harian$/.test(s) || /^(Task Plan|Content|Content Tracker)( · |$)/.test(s)) return '';
+      return s;
+    },
+
     _checkOnOpen() {
       const all    = this._allActions();
       const nowMin = this._nowMinutes();
@@ -1447,8 +1591,10 @@ const ReminderPopup = {
             icon: '📋',
             title: p.tasks,
             sub: `Task Plan · ${p.category || 'Umum'}`,
+            note: String(p.notes || p.description || '').trim(),
             time: timeLabel,
-            page: 'jobLogbook'
+            page: 'jobLogbook',
+            section: 'plans'
           });
         });
       } catch(e) {}
@@ -1468,8 +1614,10 @@ const ReminderPopup = {
             icon: '🎬',
             title: '[Target Publish] ' + item.title,
             sub: `Content · ${item.platform || ''} · ${label}`,
+            note: String(item.notes || '').trim(),
             time: item.dueTime || null,
-            page: 'contentTracker'
+            page: 'contentTracker',
+            section: item.status ? 'col_' + item.status : ''
           });
         });
       } catch(e) {}
