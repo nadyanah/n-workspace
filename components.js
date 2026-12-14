@@ -24634,6 +24634,13 @@ const MagnetConnectionTracker = {
         :class="{ active: !oneOff && current && current.id === t.id }" @click="selectedId = t.id; oneOff = false">{{ t.title }}</button>
       <button type="button" class="cf-filter-pill" :class="{ active: oneOff }" title="Tulis pesan langsung, tidak disimpan sebagai template" @click="oneOff = true">✎ Sekali pakai</button>
       <button type="button" class="cf-btn-ghost" :disabled="!canSave" @click="openEditor(null)">+ Template baru</button>
+      <div v-if="current" class="ln-tpl-actions">
+        <button v-if="oneOff" type="button" class="cf-doc-action-btn" :disabled="!canSave || !oneOffBody.trim()" @click="openEditor({ id: null, type: type, title: '', body: oneOffBody })">Simpan jadi template</button>
+        <template v-else>
+          <button type="button" class="cf-doc-action-btn" :disabled="!canSave" @click="openEditor(current)">✎ Edit template</button>
+          <button type="button" class="cf-doc-action-btn del" :disabled="!canSave" @click="deleteTemplate(current)">Hapus</button>
+        </template>
+      </div>
     </div>
 
     <div v-if="!current" class="mp-empty-state" style="padding:32px 20px;">
@@ -24653,74 +24660,68 @@ const MagnetConnectionTracker = {
           <textarea id="ln-oneoff" class="cf-textarea" rows="6" v-model="oneOffBody" placeholder="Tulis pesan langsung di sini..."></textarea>
           <p class="ln-muted">Tidak disimpan sebagai template. Kalau mau ada isian yang bisa diubah, tulis dalam kurung kurawal, mis. {nama}, {panggilan}.</p>
         </div>
-        <div v-if="usesSapaan" class="ln-field-group">
-          <label class="cf-field-label" style="margin:0;">Sapaan</label>
-          <div class="ln-chips">
-            <button v-for="o in sapaanOptions" :key="o.key" type="button" class="cf-filter-pill"
-              :class="{ active: sapaanKey === o.key }" @click="setSapaan(o.key)">{{ o.text || 'Lainnya' }}</button>
-          </div>
-          <input v-if="sapaanKey === 'custom'" class="cf-input" v-model="customSapaan" @change="savePrefs" placeholder="mis. Assalamualaikum, Salam kenal, Permisi..." />
-        </div>
-        <div v-if="usesPanggilan" class="ln-field-group">
-          <label class="cf-field-label" style="margin:0;">Panggilan</label>
-          <div class="ln-chips">
-            <button v-for="o in panggilanOptions" :key="o.key" type="button" class="cf-filter-pill"
-              :class="{ active: panggilanKey === o.key }" :title="o.full || 'Tulis sendiri'" @click="setPanggilan(o.key)">{{ o.short || 'Lainnya' }}</button>
-          </div>
-          <input v-if="panggilanKey === 'custom'" class="cf-input" v-model="customPanggilan" @change="savePrefs" placeholder="mis. Bu Dosen, Dr., Mas Rizky..." />
-        </div>
-        <p v-if="!fields.length && !usesPanggilan && !usesSapaan && !oneOff" class="ln-muted">Template ini tidak punya isian.</p>
+        <p v-if="!fields.length && !oneOff" class="ln-muted">Template ini tidak punya isian yang perlu diisi.</p>
         <div v-for="f in fields" :key="f">
           <label class="cf-field-label" :for="'ln-' + f">{{ labelOf(f) }}</label>
           <p v-if="hintOf(f)" class="ln-hint">💡 {{ hintOf(f) }}</p>
           <input v-if="f === 'nama'" :id="'ln-' + f" class="cf-input" v-model="values[f]" placeholder="mis. Rina" />
           <textarea v-else :id="'ln-' + f" class="cf-textarea" rows="2" v-model="values[f]" :placeholder="'Isi ' + labelOf(f).toLowerCase() + '...'"></textarea>
         </div>
-        <div v-for="kind in bankKinds" :key="kind" class="ln-field-group">
-          <div class="ln-card-head">
-            <label class="cf-field-label" style="margin:0;">{{ bankMeta[kind].label }}</label>
-            <button type="button" class="cf-doc-action-btn" @click="openBankModal(kind)">Kelola bank</button>
+
+        <div class="ln-settings">
+          <div class="ln-settings-title">
+            <span class="cf-field-label" style="margin:0;">Pengaturan pesan <span class="ln-muted">· sekali atur, tersimpan</span></span>
+            <button type="button" class="cf-doc-action-btn" @click="openBankModal(usesPembuka ? 'opening' : 'closing')">Kelola bank kalimat</button>
           </div>
-          <template v-if="kind === 'closing' || usesPembuka">
-            <div class="ln-chips">
-              <button type="button" class="cf-filter-pill" :class="{ active: bankFilter[kind] === 'none' }" @click="setBankFilter(kind, 'none')">Tanpa</button>
-              <button type="button" class="cf-filter-pill" :class="{ active: bankFilter[kind] === 'thanks' }" @click="setBankFilter(kind, 'thanks')">Terima kasih</button>
-              <button type="button" class="cf-filter-pill" :class="{ active: bankFilter[kind] === 'connect' }" @click="setBankFilter(kind, 'connect')">Connect</button>
+
+          <div v-if="usesSapaan" class="ln-cell">
+            <label class="ln-cell-label" for="ln-sapaan">Sapaan</label>
+            <select id="ln-sapaan" class="cf-input ln-pick" :value="sapaanKey" @change="setSapaan($event.target.value)">
+              <option v-for="o in sapaanOptions" :key="o.key" :value="o.key">{{ o.text || 'Tulis sendiri…' }}</option>
+            </select>
+            <input v-if="sapaanKey === 'custom'" class="cf-input" v-model="customSapaan" @change="savePrefs" placeholder="mis. Assalamualaikum, Salam kenal" />
+          </div>
+
+          <div v-if="usesPanggilan" class="ln-cell">
+            <label class="ln-cell-label" for="ln-panggilan">Panggilan</label>
+            <select id="ln-panggilan" class="cf-input ln-pick" :value="panggilanKey" @change="setPanggilan($event.target.value)">
+              <option v-for="o in panggilanOptions" :key="o.key" :value="o.key">{{ o.short || 'Tulis sendiri…' }}</option>
+            </select>
+            <input v-if="panggilanKey === 'custom'" class="cf-input" v-model="customPanggilan" @change="savePrefs" placeholder="mis. Bu Dosen, Dr." />
+          </div>
+
+          <template v-for="kind in bankKinds" :key="kind">
+            <div v-if="kind === 'closing' || usesPembuka" class="ln-cell">
+              <label class="ln-cell-label" :for="'ln-bank-' + kind">{{ bankMeta[kind].label }}</label>
+              <select :id="'ln-bank-' + kind" class="cf-input ln-pick" :value="selectedBank(kind) ? selectedBank(kind).id : ''" @change="selectBank(kind, $event.target.value || null)">
+                <option value="">Tanpa</option>
+                <option v-if="!bankLists[kind].length" value="" disabled>Bank kosong, klik "Kelola bank kalimat"</option>
+                <optgroup v-for="g in bankGroups(kind)" :key="g.label" :label="g.label">
+                  <option v-for="c in g.items" :key="c.id" :value="c.id">{{ c.text }}</option>
+                </optgroup>
+              </select>
             </div>
-            <div v-if="bankFilter[kind] !== 'none'" class="ln-closing-list">
-              <button v-for="c in filteredBank(kind)" :key="c.id" type="button" class="ln-closing-opt"
-                :class="{ active: selectedBank(kind) && selectedBank(kind).id === c.id }" @click="pickBank(kind, c)">
-                <span class="ln-closing-dot"></span><span class="ln-closing-text">{{ c.text }}</span>
-              </button>
-              <p v-if="!filteredBank(kind).length" class="ln-muted">Belum ada kalimat di kategori ini. Klik "Kelola bank" untuk menambah.</p>
+            <div v-else class="ln-cell">
+              <span class="ln-cell-label">{{ bankMeta[kind].label }}</span>
+              <button type="button" class="cf-doc-action-btn" style="align-self:flex-start;" @click="addPembukaToTemplate">+ Pasang di template ini</button>
             </div>
-            <p v-if="selectedBank(kind)" class="ln-muted ln-closing-picked">Terpilih: {{ selectedBank(kind).text }}</p>
           </template>
-          <p v-else class="ln-muted">Belum dipakai di template ini. Buka Edit template lalu klik "+ Pembuka" untuk menaruh kalimat pembuka di posisi yang kamu mau (mis. gantikan kalimat "Terima kasih sudah terhubung...").</p>
         </div>
       </div>
 
-      <div class="ln-card">
+      <div class="ln-card ln-result-card">
         <div class="ln-card-head">
           <span class="cf-field-label" style="margin:0;">Hasil</span>
-          <div style="display:flex; gap:6px;">
-            <button v-if="oneOff" type="button" class="cf-doc-action-btn" :disabled="!canSave || !oneOffBody.trim()" @click="openEditor({ id: null, type: type, title: '', body: oneOffBody })">Simpan jadi template</button>
-            <button v-if="!oneOff" type="button" class="cf-doc-action-btn" :disabled="!canSave" @click="openEditor(current)">Edit template</button>
-            <button v-if="!oneOff" type="button" class="cf-doc-action-btn del" :disabled="!canSave" @click="deleteTemplate(current)">Hapus</button>
-          </div>
+          <span class="ln-count" :class="{ over: tooLong }">{{ result.length }}{{ type === 'connect' ? '/' + limit : '' }} karakter{{ tooLong ? ' — kepanjangan' : '' }}</span>
         </div>
         <div class="ln-preview"><template v-for="(p, i) in parts" :key="i"><mark v-if="p.missing" class="ln-missing">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></div>
-        <div class="ln-result-foot">
-          <span class="ln-count" :class="{ over: tooLong }">{{ result.length }}{{ type === 'connect' ? '/' + limit : '' }} karakter{{ tooLong ? ' — kepanjangan' : '' }}</span>
-          <label v-if="type === 'connect'" class="ln-muted">Batas
-            <select class="ln-select" v-model.number="limit" @change="saveLimit">
-              <option :value="200">200</option>
-              <option :value="300">300</option>
-            </select>
-          </label>
-          <button type="button" class="cf-btn-primary" style="margin-left:auto;" :disabled="missing.length > 0 || !result.trim()" @click="copyResult">{{ copied ? 'Tersalin ✓' : 'Salin pesan' }}</button>
-        </div>
-        <p v-if="missing.length" class="ln-muted">Belum diisi: {{ missing.map(labelOf).join(', ') }}</p>
+        <label v-if="type === 'connect'" class="ln-muted">Batas karakter
+          <select class="ln-select" v-model.number="limit" @change="saveLimit">
+            <option :value="200">200</option>
+            <option :value="300">300</option>
+          </select>
+        </label>
+        <button type="button" class="cf-btn-primary ln-copy" :disabled="missing.length > 0 || !result.trim()" @click="copyResult">{{ copied ? 'Tersalin ✓' : (missing.length ? 'Lengkapi dulu: ' + missing.map(labelOf).join(', ') : 'Salin pesan') }}</button>
       </div>
     </div>
 
@@ -24737,38 +24738,56 @@ const MagnetConnectionTracker = {
             <button type="button" class="cf-modal-close" aria-label="Tutup" @click="bankModal = false">✕</button>
           </div>
           <div class="cf-modal-body">
-            <div class="ln-chips">
-              <button v-for="k in bankKinds" :key="k" type="button" class="cf-filter-pill" :class="{ active: bankTab === k }" @click="bankTab = k">{{ bankMeta[k].label }}</button>
+            <div class="ln-bank-tabs">
+              <button v-for="k in bankKinds" :key="k" type="button" :class="{ active: bankTab === k }" @click="bankTab = k; cancelBankEdit()">
+                {{ bankMeta[k].label }} <span class="ln-bank-count">{{ bankLists[k].length }}</span>
+              </button>
             </div>
-            <p class="ln-muted">Tulis kalimat sendiri, nanti tinggal dipilih dan otomatis ditempel di posisinya. Boleh pakai {sapaan}, {panggilan}, {panggilan_penuh}, {nama}, dll.</p>
+            <p class="ln-muted">{{ bankMeta[bankTab].desc }}</p>
             <p v-if="loaded && !bankOk[bankTab]" class="ln-warn">Bank ini tidak bisa dibaca atau penyimpanan belum siap, jadi perubahan dikunci supaya data lama tidak tertimpa. Coba refresh halaman.</p>
-            <div class="ln-field-group">
-              <label class="cf-field-label" style="margin:0;">Kalimat baru</label>
-              <textarea class="cf-textarea" rows="3" v-model="newBank.text" :placeholder="bankMeta[bankTab].placeholder"></textarea>
-              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                <select class="cf-input" style="width:auto;" v-model="newBank.type">
+
+            <div class="ln-bank-add">
+              <textarea class="cf-textarea" rows="2" v-model="newBank.text" :placeholder="bankMeta[bankTab].placeholder" @keydown.enter.exact.prevent="addBank"></textarea>
+              <div class="ln-bank-add-row">
+                <select class="cf-input ln-bank-type" v-model="newBank.type" title="Kalimat ini dipakai untuk jenis pesan apa">
                   <option value="both">Semua jenis</option>
-                  <option value="connect">Connect saja</option>
-                  <option value="thanks">Terima kasih saja</option>
+                  <option value="connect">Connect</option>
+                  <option value="thanks">Terima kasih</option>
                 </select>
-                <button type="button" class="cf-btn-primary" :disabled="!newBank.text.trim() || !bankOk[bankTab]" @click="addBank">+ Tambah ke bank</button>
+                <button type="button" class="cf-btn-primary" :disabled="!newBank.text.trim() || !bankOk[bankTab]" @click="addBank">+ Tambah</button>
               </div>
             </div>
-            <div v-if="bankLists[bankTab].length" class="ln-field-group">
-              <label class="cf-field-label" style="margin:0;">Tersimpan ({{ bankLists[bankTab].length }})</label>
-              <div v-for="c in bankLists[bankTab]" :key="c.id" class="ln-closing-row">
-                <textarea class="cf-textarea" rows="2" :value="c.text" :disabled="!bankOk[bankTab]" @change="updateBank(bankTab, c, 'text', $event.target.value)"></textarea>
-                <div style="display:flex; gap:8px; align-items:center; justify-content:space-between;">
-                  <select class="cf-input" style="width:auto;" :value="c.type" :disabled="!bankOk[bankTab]" @change="updateBank(bankTab, c, 'type', $event.target.value)">
-                    <option value="both">Semua jenis</option>
-                    <option value="connect">Connect saja</option>
-                    <option value="thanks">Terima kasih saja</option>
-                  </select>
-                  <button type="button" class="cf-doc-action-btn del" :disabled="!bankOk[bankTab]" @click="deleteBank(bankTab, c)">Hapus</button>
-                </div>
+            <p class="ln-muted ln-bank-tip">Enter = tambah · Shift+Enter = baris baru · boleh pakai {sapaan} {panggilan} {nama}</p>
+
+            <div v-if="!bankLists[bankTab].length" class="ln-bank-empty">
+              <p class="ln-muted">Bank masih kosong. Tulis kalimat di atas, atau klik contoh di bawah untuk mulai:</p>
+              <div class="ln-chips">
+                <button v-for="ex in bankMeta[bankTab].examples" :key="ex" type="button" class="cf-filter-pill" @click="newBank.text = ex">{{ ex }}</button>
               </div>
             </div>
-            <p v-else class="ln-muted">Bank masih kosong.</p>
+            <div v-else class="ln-bank-list">
+              <div v-for="c in bankLists[bankTab]" :key="c.id" class="ln-bank-item">
+                <template v-if="bankEditId === c.id">
+                  <textarea class="cf-textarea" rows="2" v-model="bankEditText" @keydown.enter.exact.prevent="saveBankEdit"></textarea>
+                  <div class="ln-bank-item-actions">
+                    <button type="button" class="cf-btn-primary" style="padding:6px 12px;" @click="saveBankEdit">Simpan</button>
+                    <button type="button" class="cf-doc-action-btn" @click="cancelBankEdit">Batal</button>
+                  </div>
+                </template>
+                <template v-else>
+                  <p class="ln-bank-text">{{ c.text }}</p>
+                  <div class="ln-bank-item-actions">
+                    <select class="cf-input ln-bank-type" :value="c.type" :disabled="!bankOk[bankTab]" title="Dipakai untuk jenis pesan apa" @change="updateBank(bankTab, c, 'type', $event.target.value)">
+                      <option value="both">Semua jenis</option>
+                      <option value="connect">Connect</option>
+                      <option value="thanks">Terima kasih</option>
+                    </select>
+                    <button type="button" class="cf-doc-action-btn" :disabled="!bankOk[bankTab]" @click="startBankEdit(c)">Edit</button>
+                    <button type="button" class="cf-doc-action-btn del" :disabled="!bankOk[bankTab]" @click="deleteBank(bankTab, c)">Hapus</button>
+                  </div>
+                </template>
+              </div>
+            </div>
           </div>
           <div class="cf-modal-footer">
             <button type="button" class="cf-btn-primary" @click="bankModal = false">Selesai</button>
@@ -24878,16 +24897,27 @@ const MagnetConnectionTracker = {
       bankKeys: { opening: 'career_linkedin_note_openings', closing: 'career_linkedin_note_closings' },
       bankKinds: ['opening', 'closing'],
       bankMeta: {
-        opening: { label: 'Kalimat pembuka', placeholder: 'mis. Terima kasih banyak sudah berkenan terhubung di LinkedIn.' },
-        closing: { label: 'Kalimat penutup', placeholder: 'mis. Terima kasih banyak, {panggilan}. Semoga sehat dan sukses selalu!' },
+        opening: {
+          label: 'Kalimat pembuka',
+          desc: 'Kalimat setelah sapaan dan nama. Tinggal dipilih dari dropdown saat menulis pesan.',
+          placeholder: 'mis. Terima kasih banyak sudah berkenan terhubung di LinkedIn.',
+          examples: ['Terima kasih banyak sudah berkenan terhubung di LinkedIn.', 'Senang bisa terhubung dengan {panggilan} di sini.'],
+        },
+        closing: {
+          label: 'Kalimat penutup',
+          desc: 'Kalimat di akhir pesan. Tinggal dipilih dari dropdown saat menulis pesan.',
+          placeholder: 'mis. Semoga sehat dan sukses selalu, {panggilan}!',
+          examples: ['Semoga sehat dan sukses selalu, {panggilan}!', 'Terima kasih banyak dan salam kenal.'],
+        },
       },
       // bank kalimat: { id, text, type: 'both'|'connect'|'thanks' }
       bankLists: { opening: [], closing: [] },
       bankSel: { opening: { connect: null, thanks: null }, closing: { connect: null, thanks: null } },
-      bankFilter: { opening: 'none', closing: 'none' },   // 'none' | 'thanks' | 'connect'
       bankOk: { opening: false, closing: false },
       bankModal: false,
       bankTab: 'closing',
+      bankEditId: null,
+      bankEditText: '',
       newBank: { text: '', type: 'both' },
       oneOff: false,           // mode pesan sekali pakai (bukan template, tidak disimpan)
       oneOffBody: '',
@@ -24954,27 +24984,43 @@ const MagnetConnectionTracker = {
     labelOf(key) {
       return key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
     },
-    setType(t) { this.type = t; this.selectedId = null; this.syncBankFilter(); },
+    setType(t) { this.type = t; this.selectedId = null; },
     // ---- bank kalimat (kind: 'opening' | 'closing') ----
     selectedBank(kind) { return this.bankLists[kind].find(c => c.id === this.bankSel[kind][this.type]) || null; },
-    filteredBank(kind) { const f = this.bankFilter[kind]; return this.bankLists[kind].filter(c => c.type === 'both' || c.type === f); },
-    // Filter mengikuti kalimat yang sedang terpilih (kalau ada), selain itu "Tanpa"
-    syncBankFilter() {
-      this.bankKinds.forEach(kind => {
-        const c = this.selectedBank(kind);
-        this.bankFilter[kind] = !c ? 'none' : (c.type === 'both' ? this.type : c.type);
-      });
+    // Daftar kalimat bank untuk dropdown: yang cocok dengan jenis pesan di atas, sisanya di grup "jenis lain"
+    bankGroups(kind) {
+      const t = this.type;
+      const fits = c => c.type === 'both' || c.type === t;
+      const groups = [];
+      const fit = this.bankLists[kind].filter(fits);
+      const other = this.bankLists[kind].filter(c => !fits(c));
+      if (fit.length) groups.push({ label: 'Cocok untuk ' + (t === 'connect' ? 'Connect' : 'Terima kasih'), items: fit });
+      if (other.length) groups.push({ label: 'Untuk jenis lain', items: other });
+      return groups;
     },
-    setBankFilter(kind, f) {
-      this.bankFilter[kind] = f;
-      if (f === 'none') this.selectBank(kind, null);
+    // Sisipkan {pembuka} setelah kalimat pertama (otomatis, tanpa perlu buka editor template)
+    insertPembuka(body) {
+      const m = body.match(/[.!?](\s+|$)/);
+      if (!m) return '{pembuka} ' + body;
+      const at = m.index + 1;
+      return body.slice(0, at) + ' {pembuka}' + body.slice(at).replace(/^\s+/, ' ');
     },
-    pickBank(kind, c) {
-      const cur = this.selectedBank(kind);
-      this.selectBank(kind, cur && cur.id === c.id ? null : c.id);   // klik lagi = batal pilih
+    addPembukaToTemplate() {
+      if (this.oneOff) { this.oneOffBody = this.insertPembuka(this.oneOffBody); return; }
+      if (!this.canSave || !this.current) return;
+      const id = this.current.id;
+      const body = this.insertPembuka(this.current.body);
+      this.persist(this.templates.map(t => (t.id === id ? { ...t, body } : t)));
     },
     selectBank(kind, id) { this.bankSel[kind] = { ...this.bankSel[kind], [this.type]: id }; this.savePrefs(); },
-    openBankModal(kind) { this.bankTab = kind; this.bankModal = true; },
+    openBankModal(kind) { this.bankTab = kind; this.bankEditId = null; this.bankModal = true; },
+    startBankEdit(c) { this.bankEditId = c.id; this.bankEditText = c.text; },
+    cancelBankEdit() { this.bankEditId = null; this.bankEditText = ''; },
+    saveBankEdit() {
+      const c = this.bankLists[this.bankTab].find(x => x.id === this.bankEditId);
+      if (c) this.updateBank(this.bankTab, c, 'text', this.bankEditText);
+      this.cancelBankEdit();
+    },
     panggilanText(full) {
       if (this.panggilanKey === 'custom') return this.customPanggilan.trim();
       const o = this.panggilanOptions.find(x => x.key === this.panggilanKey) || this.panggilanOptions[0];
@@ -25220,7 +25266,6 @@ const MagnetConnectionTracker = {
       }
     });
 
-    this.syncBankFilter();
 
     // Data lama: hanya DIBACA.
     try {
