@@ -24574,7 +24574,7 @@ const LINKEDIN_NOTE_LEGACY_DEFAULTS = [
 // untuk panggilan berbeda (Kak, Pak, Bu, Mas, Mbak, atau tulis sendiri).
 //   {panggilan}       → bentuk singkat: Kak, Pak, Bu, Mas, Mbak
 //   {panggilan_penuh} → bentuk penuh  : Kakak, Bapak, Ibu, Mas, Mbak
-const LINKEDIN_NOTE_DEFAULTS = [
+const LINKEDIN_NOTE_V2_DEFAULTS = [
   { id: 'tpl_connect_postingan', type: 'connect', title: 'Dari postingan',
     body: 'Halo {panggilan} {nama}, aku Nad. Aku baca postingan {panggilan_penuh} soal {postingan} dan suka banget sama sudut pandangnya. Boleh connect ya, {panggilan}?' },
   { id: 'tpl_connect_keunikan', type: 'connect', title: 'Dari keunikan',
@@ -24586,8 +24586,21 @@ const LINKEDIN_NOTE_DEFAULTS = [
   { id: 'tpl_thanks_value', type: 'thanks', title: 'Makasih + core value',
     body: 'Halo {panggilan} {nama}, makasih sudah accept ya! Aku senang bisa terhubung, apalagi lihat {panggilan_penuh} pegang value {core_value}. Semoga bisa saling sharing. Sukses terus, {panggilan}!' },
 ];
+// Versi terbaru: sapaan juga jadi isian {sapaan} (Halo, Hai, Selamat pagi/siang/sore/malam, atau tulis sendiri)
+const LINKEDIN_NOTE_DEFAULTS = [
+  { id: 'tpl_connect_postingan', type: 'connect', title: 'Dari postingan',
+    body: '{sapaan} {panggilan} {nama}, aku Nad. Aku baca postingan {panggilan_penuh} soal {postingan} dan suka banget sama sudut pandangnya. Boleh connect ya, {panggilan}?' },
+  { id: 'tpl_connect_keunikan', type: 'connect', title: 'Dari keunikan',
+    body: '{sapaan} {panggilan} {nama}, aku Nad. Aku tertarik sama {keunikan} di profil {panggilan_penuh}. Pengin belajar lebih banyak, boleh connect ya?' },
+  { id: 'tpl_connect_value', type: 'connect', title: 'Dari core value',
+    body: '{sapaan} {panggilan} {nama}, aku Nad. Core value {core_value} yang {panggilan_penuh} pegang relate banget buat aku. Boleh connect ya, {panggilan}?' },
+  { id: 'tpl_thanks_postingan', type: 'thanks', title: 'Makasih + postingan',
+    body: '{sapaan} {panggilan} {nama}, makasih banyak sudah terima connect aku! Postingan {panggilan_penuh} soal {postingan} jadi insight baru buat aku. Ditunggu sharing berikutnya ya, {panggilan}. Sehat selalu!' },
+  { id: 'tpl_thanks_value', type: 'thanks', title: 'Makasih + core value',
+    body: '{sapaan} {panggilan} {nama}, makasih sudah accept ya! Aku senang bisa terhubung, apalagi lihat {panggilan_penuh} pegang value {core_value}. Semoga bisa saling sharing. Sukses terus, {panggilan}!' },
+];
 // Isian khusus: bukan kolom teks, tapi dipilih lewat chip Panggilan
-const LN_SPECIAL = ['panggilan', 'panggilan_penuh'];
+const LN_SPECIAL = ['sapaan', 'panggilan', 'panggilan_penuh'];
 
 const MagnetConnectionTracker = {
   template: `
@@ -24631,6 +24644,14 @@ const MagnetConnectionTracker = {
           <textarea id="ln-oneoff" class="cf-textarea" rows="6" v-model="oneOffBody" placeholder="Tulis pesan langsung di sini..."></textarea>
           <p class="ln-muted">Tidak disimpan sebagai template. Kalau mau ada isian yang bisa diubah, tulis dalam kurung kurawal, mis. {nama}, {panggilan}.</p>
         </div>
+        <div v-if="usesSapaan" class="ln-field-group">
+          <label class="cf-field-label" style="margin:0;">Sapaan</label>
+          <div class="ln-chips">
+            <button v-for="o in sapaanOptions" :key="o.key" type="button" class="cf-filter-pill"
+              :class="{ active: sapaanKey === o.key }" @click="setSapaan(o.key)">{{ o.text || 'Lainnya' }}</button>
+          </div>
+          <input v-if="sapaanKey === 'custom'" class="cf-input" v-model="customSapaan" @change="savePrefs" placeholder="mis. Assalamualaikum, Salam kenal, Permisi..." />
+        </div>
         <div v-if="usesPanggilan" class="ln-field-group">
           <label class="cf-field-label" style="margin:0;">Panggilan</label>
           <div class="ln-chips">
@@ -24639,7 +24660,7 @@ const MagnetConnectionTracker = {
           </div>
           <input v-if="panggilanKey === 'custom'" class="cf-input" v-model="customPanggilan" @change="savePrefs" placeholder="mis. Bu Dosen, Dr., Mas Rizky..." />
         </div>
-        <p v-if="!fields.length && !usesPanggilan && !oneOff" class="ln-muted">Template ini tidak punya isian.</p>
+        <p v-if="!fields.length && !usesPanggilan && !usesSapaan && !oneOff" class="ln-muted">Template ini tidak punya isian.</p>
         <div v-for="f in fields" :key="f">
           <label class="cf-field-label" :for="'ln-' + f">{{ labelOf(f) }}</label>
           <input v-if="f === 'nama'" :id="'ln-' + f" class="cf-input" v-model="values[f]" placeholder="mis. Rina" />
@@ -24772,7 +24793,7 @@ const MagnetConnectionTracker = {
               <div class="cf-type-pills" style="margin-top:8px;">
                 <button v-for="k in quickFields" :key="k" type="button" class="cf-doc-action-btn" @click="insertField(k)">+ {{ labelOf(k) }}</button>
               </div>
-              <p class="ln-muted" style="margin-top:8px;">Bagian yang berubah-ubah ditulis dalam kurung kurawal. Mau isian lain? Ketik saja, mis. {posisi_incaran}. {panggilan} jadi Kak/Pak/Bu/..., {panggilan_penuh} jadi Kakak/Bapak/Ibu/... (dipilih di kolom Isi data).</p>
+              <p class="ln-muted" style="margin-top:8px;">Bagian yang berubah-ubah ditulis dalam kurung kurawal. Mau isian lain? Ketik saja, mis. {posisi_incaran}. {panggilan} jadi Kak/Pak/Bu/..., {panggilan_penuh} jadi Kakak/Bapak/Ibu/..., {sapaan} jadi Halo/Hai/Selamat pagi/... (semuanya dipilih di kolom Isi data).</p>
             </div>
           </div>
           <div class="cf-modal-footer">
@@ -24817,6 +24838,17 @@ const MagnetConnectionTracker = {
         { key: 'mbak', short: 'Mbak', full: 'Mbak' },
         { key: 'custom', short: '', full: '' },
       ],
+      sapaanOptions: [
+        { key: 'halo', text: 'Halo' },
+        { key: 'hai', text: 'Hai' },
+        { key: 'pagi', text: 'Selamat pagi' },
+        { key: 'siang', text: 'Selamat siang' },
+        { key: 'sore', text: 'Selamat sore' },
+        { key: 'malam', text: 'Selamat malam' },
+        { key: 'custom', text: '' },
+      ],
+      sapaanKey: 'halo',
+      customSapaan: '',
       panggilanKey: 'kak',
       customPanggilan: '',
       closings: [],            // bank kalimat penutup: { id, text, type: 'both'|'connect'|'thanks' }
@@ -24828,7 +24860,7 @@ const MagnetConnectionTracker = {
       newClosing: { text: '', type: 'both' },
       prefsOk: false,
       closingsOk: false,
-      quickFields: ['nama', 'panggilan', 'panggilan_penuh', 'postingan', 'keunikan', 'core_value', 'prinsip', 'quote', 'tagline', 'perusahaan', 'posisi'],
+      quickFields: ['nama', 'sapaan', 'panggilan', 'panggilan_penuh', 'postingan', 'keunikan', 'core_value', 'prinsip', 'quote', 'tagline', 'perusahaan', 'posisi'],
     };
   },
 
@@ -24848,6 +24880,10 @@ const MagnetConnectionTracker = {
       // split dengan grup → indeks ganjil = nama isian
       return this.fullBody.split(/\{([^{}\n]+)\}/g).map((s, i) => {
         if (i % 2 === 0) return { text: s, missing: false };
+        if (s === 'sapaan') {
+          const sv = this.sapaanText();
+          return sv ? { text: sv, missing: false } : { text: '{Sapaan}', missing: true };
+        }
         if (s === 'panggilan' || s === 'panggilan_penuh') {
           const pv = this.panggilanText(s === 'panggilan_penuh');
           return pv ? { text: pv, missing: false } : { text: '{Panggilan}', missing: true };
@@ -24857,8 +24893,9 @@ const MagnetConnectionTracker = {
       });
     },
     result() { return this.parts.map(p => p.text).join(''); },
-    missing() { return this.fields.filter(f => !(this.values[f] || '').trim()).concat(this.usesPanggilan && !this.panggilanText(false) ? ['panggilan'] : []); },
+    missing() { return this.fields.filter(f => !(this.values[f] || '').trim()).concat(this.usesPanggilan && !this.panggilanText(false) ? ['panggilan'] : []).concat(this.usesSapaan && !this.sapaanText() ? ['sapaan'] : []); },
     tooLong() { return this.type === 'connect' && this.result.length > this.limit; },
+    usesSapaan() { return this.fullBody.includes('{sapaan}'); },
     usesPanggilan() { return this.fullBody.includes('{panggilan}') || this.fullBody.includes('{panggilan_penuh}'); },
     filterClosings() { return this.closings.filter(c => c.type === 'both' || c.type === this.closingFilter); },
     selectedClosing() { return this.closings.find(c => c.id === this.closingSel[this.type]) || null; },
@@ -24892,6 +24929,12 @@ const MagnetConnectionTracker = {
       return full ? o.full : o.short;
     },
     setPanggilan(key) { this.panggilanKey = key; this.savePrefs(); },
+    sapaanText() {
+      if (this.sapaanKey === 'custom') return this.customSapaan.trim();
+      const o = this.sapaanOptions.find(x => x.key === this.sapaanKey) || this.sapaanOptions[0];
+      return o.text;
+    },
+    setSapaan(key) { this.sapaanKey = key; this.savePrefs(); },
     selectClosing(id) { this.closingSel = { ...this.closingSel, [this.type]: id }; this.savePrefs(); },
     savePrefs() {
       if (!this.canSave || !this.prefsOk) return;
@@ -24899,6 +24942,8 @@ const MagnetConnectionTracker = {
         WorkspaceStorage.setItem(this.KEY_PREFS, JSON.stringify({
           panggilanKey: this.panggilanKey,
           customPanggilan: this.customPanggilan,
+          sapaanKey: this.sapaanKey,
+          customSapaan: this.customSapaan,
           closingSel: this.closingSel,
         }));
       } catch (e) { console.error('[LinkedinNote] gagal menyimpan preferensi', e); }
@@ -25059,12 +25104,12 @@ const MagnetConnectionTracker = {
     // Hanya yang isinya MASIH SAMA PERSIS dengan bawaan lama; template yang sudah kamu edit tidak disentuh.
     if (this.storageOk) {
       const legacy = {};
-      LINKEDIN_NOTE_LEGACY_DEFAULTS.forEach(t => { legacy[t.id] = t.body; });
+      [...LINKEDIN_NOTE_LEGACY_DEFAULTS, ...LINKEDIN_NOTE_V2_DEFAULTS].forEach(t => { (legacy[t.id] = legacy[t.id] || []).push(t.body); });
       const fresh = {};
       LINKEDIN_NOTE_DEFAULTS.forEach(t => { fresh[t.id] = t.body; });
       let changed = false;
       const migrated = this.templates.map(t => {
-        if (legacy[t.id] && t.body === legacy[t.id]) { changed = true; return { ...t, body: fresh[t.id] }; }
+        if (legacy[t.id] && legacy[t.id].includes(t.body)) { changed = true; return { ...t, body: fresh[t.id] }; }
         return t;
       });
       if (changed) this.persist(migrated);
@@ -25077,6 +25122,8 @@ const MagnetConnectionTracker = {
         if (typeof prefs !== 'object' || Array.isArray(prefs)) throw new Error('format preferensi tidak dikenal');
         if (this.panggilanOptions.some(o => o.key === prefs.panggilanKey)) this.panggilanKey = prefs.panggilanKey;
         if (typeof prefs.customPanggilan === 'string') this.customPanggilan = prefs.customPanggilan;
+        if (this.sapaanOptions.some(o => o.key === prefs.sapaanKey)) this.sapaanKey = prefs.sapaanKey;
+        if (typeof prefs.customSapaan === 'string') this.customSapaan = prefs.customSapaan;
         if (prefs.closingSel && typeof prefs.closingSel === 'object') {
           this.closingSel = { connect: prefs.closingSel.connect || null, thanks: prefs.closingSel.thanks || null };
         }
