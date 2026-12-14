@@ -24557,7 +24557,7 @@ const JobApplicationTracker = {
 // Nama variabel MagnetConnectionTracker sengaja dipertahankan supaya
 // pendaftaran komponen & navigasi lama tetap jalan.
 // ============================================================================
-const LINKEDIN_NOTE_DEFAULTS = [
+const LINKEDIN_NOTE_LEGACY_DEFAULTS = [
   { id: 'tpl_connect_postingan', type: 'connect', title: 'Dari postingan',
     body: 'Halo Kak {nama}, aku Nad. Aku baca postingan Kakak soal {postingan} dan suka banget sama sudut pandangnya. Boleh connect ya, Kak?' },
   { id: 'tpl_connect_keunikan', type: 'connect', title: 'Dari keunikan',
@@ -24569,6 +24569,25 @@ const LINKEDIN_NOTE_DEFAULTS = [
   { id: 'tpl_thanks_value', type: 'thanks', title: 'Makasih + core value',
     body: 'Halo Kak {nama}, makasih sudah accept ya! Aku senang bisa terhubung, apalagi lihat Kakak pegang value {core_value}. Semoga bisa saling sharing. Sukses terus, Kak!' },
 ];
+
+// Versi baru: "Kak/Kakak" diganti {panggilan} / {panggilan_penuh} supaya satu template bisa dipakai
+// untuk panggilan berbeda (Kak, Pak, Bu, Mas, Mbak, atau tulis sendiri).
+//   {panggilan}       → bentuk singkat: Kak, Pak, Bu, Mas, Mbak
+//   {panggilan_penuh} → bentuk penuh  : Kakak, Bapak, Ibu, Mas, Mbak
+const LINKEDIN_NOTE_DEFAULTS = [
+  { id: 'tpl_connect_postingan', type: 'connect', title: 'Dari postingan',
+    body: 'Halo {panggilan} {nama}, aku Nad. Aku baca postingan {panggilan_penuh} soal {postingan} dan suka banget sama sudut pandangnya. Boleh connect ya, {panggilan}?' },
+  { id: 'tpl_connect_keunikan', type: 'connect', title: 'Dari keunikan',
+    body: 'Halo {panggilan} {nama}, aku Nad. Aku tertarik sama {keunikan} di profil {panggilan_penuh}. Pengin belajar lebih banyak, boleh connect ya?' },
+  { id: 'tpl_connect_value', type: 'connect', title: 'Dari core value',
+    body: 'Halo {panggilan} {nama}, aku Nad. Core value {core_value} yang {panggilan_penuh} pegang relate banget buat aku. Boleh connect ya, {panggilan}?' },
+  { id: 'tpl_thanks_postingan', type: 'thanks', title: 'Makasih + postingan',
+    body: 'Halo {panggilan} {nama}, makasih banyak sudah terima connect aku! Postingan {panggilan_penuh} soal {postingan} jadi insight baru buat aku. Ditunggu sharing berikutnya ya, {panggilan}. Sehat selalu!' },
+  { id: 'tpl_thanks_value', type: 'thanks', title: 'Makasih + core value',
+    body: 'Halo {panggilan} {nama}, makasih sudah accept ya! Aku senang bisa terhubung, apalagi lihat {panggilan_penuh} pegang value {core_value}. Semoga bisa saling sharing. Sukses terus, {panggilan}!' },
+];
+// Isian khusus: bukan kolom teks, tapi dipilih lewat chip Panggilan
+const LN_SPECIAL = ['panggilan', 'panggilan_penuh'];
 
 const MagnetConnectionTracker = {
   template: `
@@ -24590,7 +24609,8 @@ const MagnetConnectionTracker = {
 
     <div class="ln-templates">
       <button v-for="t in typeTemplates" :key="t.id" type="button" class="cf-filter-pill"
-        :class="{ active: current && current.id === t.id }" @click="selectedId = t.id">{{ t.title }}</button>
+        :class="{ active: !oneOff && current && current.id === t.id }" @click="selectedId = t.id; oneOff = false">{{ t.title }}</button>
+      <button type="button" class="cf-filter-pill" :class="{ active: oneOff }" title="Tulis pesan langsung, tidak disimpan sebagai template" @click="oneOff = true">✎ Sekali pakai</button>
       <button type="button" class="cf-btn-ghost" :disabled="!canSave" @click="openEditor(null)">+ Template baru</button>
     </div>
 
@@ -24604,13 +24624,45 @@ const MagnetConnectionTracker = {
       <div class="ln-card">
         <div class="ln-card-head">
           <span class="cf-field-label" style="margin:0;">Isi data</span>
-          <button type="button" class="cf-doc-action-btn" @click="values = {}">Kosongkan</button>
+          <button type="button" class="cf-doc-action-btn" @click="values = {}; if (oneOff) oneOffBody = ''">Kosongkan</button>
         </div>
-        <p v-if="!fields.length" class="ln-muted">Template ini tidak punya isian.</p>
+        <div v-if="oneOff" class="ln-field-group">
+          <label class="cf-field-label" for="ln-oneoff" style="margin:0;">Pesan sekali pakai</label>
+          <textarea id="ln-oneoff" class="cf-textarea" rows="6" v-model="oneOffBody" placeholder="Tulis pesan langsung di sini..."></textarea>
+          <p class="ln-muted">Tidak disimpan sebagai template. Kalau mau ada isian yang bisa diubah, tulis dalam kurung kurawal, mis. {nama}, {panggilan}.</p>
+        </div>
+        <div v-if="usesPanggilan" class="ln-field-group">
+          <label class="cf-field-label" style="margin:0;">Panggilan</label>
+          <div class="ln-chips">
+            <button v-for="o in panggilanOptions" :key="o.key" type="button" class="cf-filter-pill"
+              :class="{ active: panggilanKey === o.key }" :title="o.full || 'Tulis sendiri'" @click="setPanggilan(o.key)">{{ o.short || 'Lainnya' }}</button>
+          </div>
+          <input v-if="panggilanKey === 'custom'" class="cf-input" v-model="customPanggilan" @change="savePrefs" placeholder="mis. Bu Dosen, Dr., Mas Rizky..." />
+        </div>
+        <p v-if="!fields.length && !usesPanggilan && !oneOff" class="ln-muted">Template ini tidak punya isian.</p>
         <div v-for="f in fields" :key="f">
           <label class="cf-field-label" :for="'ln-' + f">{{ labelOf(f) }}</label>
           <input v-if="f === 'nama'" :id="'ln-' + f" class="cf-input" v-model="values[f]" placeholder="mis. Rina" />
           <textarea v-else :id="'ln-' + f" class="cf-textarea" rows="2" v-model="values[f]" :placeholder="'Isi ' + labelOf(f).toLowerCase() + '...'"></textarea>
+        </div>
+        <div class="ln-field-group">
+          <div class="ln-card-head">
+            <label class="cf-field-label" style="margin:0;">Kalimat penutup</label>
+            <button type="button" class="cf-doc-action-btn" @click="closingModal = true">Kelola bank</button>
+          </div>
+          <div class="ln-chips">
+            <button type="button" class="cf-filter-pill" :class="{ active: closingFilter === 'none' }" @click="setClosingFilter('none')">Tanpa</button>
+            <button type="button" class="cf-filter-pill" :class="{ active: closingFilter === 'thanks' }" @click="setClosingFilter('thanks')">Terima kasih</button>
+            <button type="button" class="cf-filter-pill" :class="{ active: closingFilter === 'connect' }" @click="setClosingFilter('connect')">Connect</button>
+          </div>
+          <div v-if="closingFilter !== 'none'" class="ln-closing-list">
+            <button v-for="c in filterClosings" :key="c.id" type="button" class="ln-closing-opt"
+              :class="{ active: selectedClosing && selectedClosing.id === c.id }" @click="pickClosing(c)">
+              <span class="ln-closing-dot"></span><span class="ln-closing-text">{{ c.text }}</span>
+            </button>
+            <p v-if="!filterClosings.length" class="ln-muted">Belum ada kalimat di kategori ini. Klik "Kelola bank" untuk menambah.</p>
+          </div>
+          <p v-if="selectedClosing" class="ln-muted ln-closing-picked">Terpilih: {{ selectedClosing.text }}</p>
         </div>
       </div>
 
@@ -24618,8 +24670,9 @@ const MagnetConnectionTracker = {
         <div class="ln-card-head">
           <span class="cf-field-label" style="margin:0;">Hasil</span>
           <div style="display:flex; gap:6px;">
-            <button type="button" class="cf-doc-action-btn" :disabled="!canSave" @click="openEditor(current)">Edit template</button>
-            <button type="button" class="cf-doc-action-btn del" :disabled="!canSave" @click="deleteTemplate(current)">Hapus</button>
+            <button v-if="oneOff" type="button" class="cf-doc-action-btn" :disabled="!canSave || !oneOffBody.trim()" @click="openEditor({ id: null, type: type, title: '', body: oneOffBody })">Simpan jadi template</button>
+            <button v-if="!oneOff" type="button" class="cf-doc-action-btn" :disabled="!canSave" @click="openEditor(current)">Edit template</button>
+            <button v-if="!oneOff" type="button" class="cf-doc-action-btn del" :disabled="!canSave" @click="deleteTemplate(current)">Hapus</button>
           </div>
         </div>
         <div class="ln-preview"><template v-for="(p, i) in parts" :key="i"><mark v-if="p.missing" class="ln-missing">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></div>
@@ -24631,7 +24684,7 @@ const MagnetConnectionTracker = {
               <option :value="300">300</option>
             </select>
           </label>
-          <button type="button" class="cf-btn-primary" style="margin-left:auto;" :disabled="missing.length > 0" @click="copyResult">{{ copied ? 'Tersalin ✓' : 'Salin pesan' }}</button>
+          <button type="button" class="cf-btn-primary" style="margin-left:auto;" :disabled="missing.length > 0 || !result.trim()" @click="copyResult">{{ copied ? 'Tersalin ✓' : 'Salin pesan' }}</button>
         </div>
         <p v-if="missing.length" class="ln-muted">Belum diisi: {{ missing.map(labelOf).join(', ') }}</p>
       </div>
@@ -24641,6 +24694,51 @@ const MagnetConnectionTracker = {
       Data tracker lama ({{ oldRows.length }} koneksi) masih tersimpan.
       <button type="button" class="cf-doc-action-btn" @click="exportOld">Unduh CSV</button>
     </p>
+
+    <transition name="cf-fade">
+      <div v-if="closingModal" class="cf-modal-overlay" @click.self="closingModal = false">
+        <div class="cf-modal">
+          <div class="cf-modal-header">
+            <h3 class="cf-modal-title">Bank Kalimat Penutup</h3>
+            <button type="button" class="cf-modal-close" aria-label="Tutup" @click="closingModal = false">✕</button>
+          </div>
+          <div class="cf-modal-body">
+            <p class="ln-muted">Tulis kalimat penutup sendiri, nanti tinggal dipilih dan otomatis ditempel di akhir pesan. Boleh pakai {panggilan}, {panggilan_penuh}, {nama}, dll.</p>
+            <p v-if="loaded && !closingsOk" class="ln-warn">Bank kalimat penutup tidak bisa dibaca atau penyimpanan belum siap, jadi perubahan dikunci supaya data lama tidak tertimpa. Coba refresh halaman.</p>
+            <div class="ln-field-group">
+              <label class="cf-field-label" style="margin:0;">Kalimat baru</label>
+              <textarea class="cf-textarea" rows="3" v-model="newClosing.text" placeholder="mis. Terima kasih banyak, {panggilan}. Semoga sehat dan sukses selalu!"></textarea>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <select class="cf-input" style="width:auto;" v-model="newClosing.type">
+                  <option value="both">Semua jenis</option>
+                  <option value="connect">Chat Connect saja</option>
+                  <option value="thanks">Terima kasih saja</option>
+                </select>
+                <button type="button" class="cf-btn-primary" :disabled="!newClosing.text.trim() || !closingsOk" @click="addClosing">+ Tambah ke bank</button>
+              </div>
+            </div>
+            <div v-if="closings.length" class="ln-field-group">
+              <label class="cf-field-label" style="margin:0;">Tersimpan ({{ closings.length }})</label>
+              <div v-for="c in closings" :key="c.id" class="ln-closing-row">
+                <textarea class="cf-textarea" rows="2" :value="c.text" :disabled="!closingsOk" @change="updateClosing(c, 'text', $event.target.value)"></textarea>
+                <div style="display:flex; gap:8px; align-items:center; justify-content:space-between;">
+                  <select class="cf-input" style="width:auto;" :value="c.type" :disabled="!closingsOk" @change="updateClosing(c, 'type', $event.target.value)">
+                    <option value="both">Semua jenis</option>
+                    <option value="connect">Chat Connect saja</option>
+                    <option value="thanks">Terima kasih saja</option>
+                  </select>
+                  <button type="button" class="cf-doc-action-btn del" :disabled="!closingsOk" @click="deleteClosing(c)">Hapus</button>
+                </div>
+              </div>
+            </div>
+            <p v-else class="ln-muted">Bank masih kosong.</p>
+          </div>
+          <div class="cf-modal-footer">
+            <button type="button" class="cf-btn-primary" @click="closingModal = false">Selesai</button>
+          </div>
+        </div>
+      </div>
+    </transition>
 
     <transition name="cf-fade">
       <div v-if="editor" class="cf-modal-overlay" @click.self="editor = null">
@@ -24674,7 +24772,7 @@ const MagnetConnectionTracker = {
               <div class="cf-type-pills" style="margin-top:8px;">
                 <button v-for="k in quickFields" :key="k" type="button" class="cf-doc-action-btn" @click="insertField(k)">+ {{ labelOf(k) }}</button>
               </div>
-              <p class="ln-muted" style="margin-top:8px;">Bagian yang berubah-ubah ditulis dalam kurung kurawal. Mau isian lain? Ketik saja, mis. {posisi_incaran}.</p>
+              <p class="ln-muted" style="margin-top:8px;">Bagian yang berubah-ubah ditulis dalam kurung kurawal. Mau isian lain? Ketik saja, mis. {posisi_incaran}. {panggilan} jadi Kak/Pak/Bu/..., {panggilan_penuh} jadi Kakak/Bapak/Ibu/... (dipilih di kolom Isi data).</p>
             </div>
           </div>
           <div class="cf-modal-footer">
@@ -24709,7 +24807,28 @@ const MagnetConnectionTracker = {
       oldRows: [],
       oldColumns: [],
       oldNotes: [],
-      quickFields: ['nama', 'postingan', 'keunikan', 'core_value', 'prinsip', 'quote', 'tagline', 'perusahaan', 'posisi'],
+      KEY_PREFS: 'career_linkedin_note_prefs',
+      KEY_CLOSINGS: 'career_linkedin_note_closings',
+      panggilanOptions: [
+        { key: 'kak', short: 'Kak', full: 'Kakak' },
+        { key: 'pak', short: 'Pak', full: 'Bapak' },
+        { key: 'bu', short: 'Bu', full: 'Ibu' },
+        { key: 'mas', short: 'Mas', full: 'Mas' },
+        { key: 'mbak', short: 'Mbak', full: 'Mbak' },
+        { key: 'custom', short: '', full: '' },
+      ],
+      panggilanKey: 'kak',
+      customPanggilan: '',
+      closings: [],            // bank kalimat penutup: { id, text, type: 'both'|'connect'|'thanks' }
+      closingSel: { connect: null, thanks: null },
+      closingModal: false,
+      oneOff: false,           // mode pesan sekali pakai (bukan template, tidak disimpan)
+      oneOffBody: '',
+      closingFilter: 'none',   // 'none' | 'thanks' | 'connect' — filter daftar kalimat penutup
+      newClosing: { text: '', type: 'both' },
+      prefsOk: false,
+      closingsOk: false,
+      quickFields: ['nama', 'panggilan', 'panggilan_penuh', 'postingan', 'keunikan', 'core_value', 'prinsip', 'quote', 'tagline', 'perusahaan', 'posisi'],
     };
   },
 
@@ -24717,31 +24836,104 @@ const MagnetConnectionTracker = {
     canSave() { return this.loaded && this.storageOk; },
     typeTemplates() { return this.templates.filter(t => t.type === this.type); },
     current() {
+      if (this.oneOff) return { id: '__oneoff__', type: this.type, title: 'Sekali pakai', body: this.oneOffBody };
       return this.typeTemplates.find(t => t.id === this.selectedId) || this.typeTemplates[0] || null;
     },
     fields() {
       if (!this.current) return [];
-      return [...new Set([...this.current.body.matchAll(/\{([^{}\n]+)\}/g)].map(m => m[1]))];
+      return [...new Set([...this.fullBody.matchAll(/\{([^{}\n]+)\}/g)].map(m => m[1]))].filter(k => !LN_SPECIAL.includes(k));
     },
     parts() {
       if (!this.current) return [];
       // split dengan grup → indeks ganjil = nama isian
-      return this.current.body.split(/\{([^{}\n]+)\}/g).map((s, i) => {
+      return this.fullBody.split(/\{([^{}\n]+)\}/g).map((s, i) => {
         if (i % 2 === 0) return { text: s, missing: false };
+        if (s === 'panggilan' || s === 'panggilan_penuh') {
+          const pv = this.panggilanText(s === 'panggilan_penuh');
+          return pv ? { text: pv, missing: false } : { text: '{Panggilan}', missing: true };
+        }
         const v = (this.values[s] || '').trim();
         return v ? { text: v, missing: false } : { text: '{' + this.labelOf(s) + '}', missing: true };
       });
     },
     result() { return this.parts.map(p => p.text).join(''); },
-    missing() { return this.fields.filter(f => !(this.values[f] || '').trim()); },
+    missing() { return this.fields.filter(f => !(this.values[f] || '').trim()).concat(this.usesPanggilan && !this.panggilanText(false) ? ['panggilan'] : []); },
     tooLong() { return this.type === 'connect' && this.result.length > this.limit; },
+    usesPanggilan() { return this.fullBody.includes('{panggilan}') || this.fullBody.includes('{panggilan_penuh}'); },
+    filterClosings() { return this.closings.filter(c => c.type === 'both' || c.type === this.closingFilter); },
+    selectedClosing() { return this.closings.find(c => c.id === this.closingSel[this.type]) || null; },
+    // isi template + kalimat penutup terpilih (kalimat penutup juga boleh pakai {panggilan}, {nama}, dll.)
+    fullBody() {
+      if (!this.current) return '';
+      return this.current.body + (this.selectedClosing ? ' ' + this.selectedClosing.text : '');
+    },
   },
 
   methods: {
     labelOf(key) {
       return key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
     },
-    setType(t) { this.type = t; this.selectedId = null; },
+    setType(t) { this.type = t; this.selectedId = null; this.syncClosingFilter(); },
+    // Filter mengikuti kalimat penutup yang sedang terpilih (kalau ada), selain itu "Tanpa"
+    syncClosingFilter() {
+      const c = this.selectedClosing;
+      this.closingFilter = !c ? 'none' : (c.type === 'both' ? this.type : c.type);
+    },
+    setClosingFilter(f) {
+      this.closingFilter = f;
+      if (f === 'none') this.selectClosing(null);
+    },
+    pickClosing(c) {
+      this.selectClosing(this.selectedClosing && this.selectedClosing.id === c.id ? null : c.id);   // klik lagi = batal pilih
+    },
+    panggilanText(full) {
+      if (this.panggilanKey === 'custom') return this.customPanggilan.trim();
+      const o = this.panggilanOptions.find(x => x.key === this.panggilanKey) || this.panggilanOptions[0];
+      return full ? o.full : o.short;
+    },
+    setPanggilan(key) { this.panggilanKey = key; this.savePrefs(); },
+    selectClosing(id) { this.closingSel = { ...this.closingSel, [this.type]: id }; this.savePrefs(); },
+    savePrefs() {
+      if (!this.canSave || !this.prefsOk) return;
+      try {
+        WorkspaceStorage.setItem(this.KEY_PREFS, JSON.stringify({
+          panggilanKey: this.panggilanKey,
+          customPanggilan: this.customPanggilan,
+          closingSel: this.closingSel,
+        }));
+      } catch (e) { console.error('[LinkedinNote] gagal menyimpan preferensi', e); }
+    },
+    persistClosings(list) {
+      if (!this.loaded || !this.closingsOk) return false;
+      try {
+        WorkspaceStorage.setItem(this.KEY_CLOSINGS, JSON.stringify(list));
+        this.closings = list;
+        return true;
+      } catch (e) {
+        console.error('[LinkedinNote] gagal menyimpan kalimat penutup', e);
+        alert('Gagal menyimpan kalimat penutup. Coba lagi.');
+        return false;
+      }
+    },
+    addClosing() {
+      const text = this.newClosing.text.trim();
+      if (!text) return;
+      const item = { id: 'cl_' + Date.now().toString(36), text, type: this.newClosing.type };
+      if (this.persistClosings(this.closings.concat(item))) this.newClosing = { text: '', type: this.newClosing.type };
+    },
+    updateClosing(c, field, value) {
+      const v = field === 'text' ? String(value).trim() : value;
+      if (field === 'text' && !v) { this.closings = this.closings.slice(); return; }   // kosong → kembalikan isi lama
+      this.persistClosings(this.closings.map(x => (x.id === c.id ? { ...x, [field]: v } : x)));
+    },
+    deleteClosing(c) {
+      if (!confirm('Hapus kalimat penutup ini?')) return;
+      if (!this.persistClosings(this.closings.filter(x => x.id !== c.id))) return;
+      const sel = { ...this.closingSel };
+      Object.keys(sel).forEach(k => { if (sel[k] === c.id) sel[k] = null; });
+      this.closingSel = sel;
+      this.savePrefs();
+    },
     parseJson(key) {
       const raw = WorkspaceStorage.getItem(key);
       if (!raw) return null;
@@ -24862,6 +25054,51 @@ const MagnetConnectionTracker = {
     }
     this.limit = Number(WorkspaceStorage.getItem(this.KEY_LIMIT)) === 300 ? 300 : 200;
     this.loaded = true;
+
+    // Template bawaan lama ("Kak" tertulis mati) → versi baru dengan {panggilan}.
+    // Hanya yang isinya MASIH SAMA PERSIS dengan bawaan lama; template yang sudah kamu edit tidak disentuh.
+    if (this.storageOk) {
+      const legacy = {};
+      LINKEDIN_NOTE_LEGACY_DEFAULTS.forEach(t => { legacy[t.id] = t.body; });
+      const fresh = {};
+      LINKEDIN_NOTE_DEFAULTS.forEach(t => { fresh[t.id] = t.body; });
+      let changed = false;
+      const migrated = this.templates.map(t => {
+        if (legacy[t.id] && t.body === legacy[t.id]) { changed = true; return { ...t, body: fresh[t.id] }; }
+        return t;
+      });
+      if (changed) this.persist(migrated);
+    }
+
+    // Preferensi panggilan + kalimat penutup terpilih
+    try {
+      const prefs = this.parseJson(this.KEY_PREFS);
+      if (prefs !== null) {
+        if (typeof prefs !== 'object' || Array.isArray(prefs)) throw new Error('format preferensi tidak dikenal');
+        if (this.panggilanOptions.some(o => o.key === prefs.panggilanKey)) this.panggilanKey = prefs.panggilanKey;
+        if (typeof prefs.customPanggilan === 'string') this.customPanggilan = prefs.customPanggilan;
+        if (prefs.closingSel && typeof prefs.closingSel === 'object') {
+          this.closingSel = { connect: prefs.closingSel.connect || null, thanks: prefs.closingSel.thanks || null };
+        }
+      }
+      this.prefsOk = true;
+    } catch (e) {
+      console.error('[LinkedinNote] preferensi tidak terbaca, penyimpanan preferensi dikunci', e);
+    }
+
+    // Bank kalimat penutup
+    try {
+      const saved = this.parseJson(this.KEY_CLOSINGS);
+      if (saved !== null) {
+        if (!Array.isArray(saved)) throw new Error('format bank kalimat penutup tidak dikenal');
+        this.closings = saved.filter(c => c && typeof c.text === 'string' && c.id);
+      }
+      this.closingsOk = true;
+    } catch (e) {
+      console.error('[LinkedinNote] bank kalimat penutup tidak terbaca, penyimpanan dikunci', e);
+    }
+
+    this.syncClosingFilter();
 
     // Data lama: hanya DIBACA.
     try {

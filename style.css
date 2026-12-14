@@ -15547,6 +15547,18 @@ button.cf-hero-stat:hover {
 .ln-count { font-family: 'Hack', monospace; font-size: 11.5px; color: var(--text-muted, #6E6359); }
 .ln-count.over { color: #DC2626; font-weight: 700; }
 .ln-select { margin-left: 4px; border: 1.5px solid var(--color-sand, #E8DFD8); border-radius: 6px; background: #fff; font: inherit; }
+.ln-field-group { display: flex; flex-direction: column; gap: 8px; }
+.ln-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ln-chips .cf-filter-pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ln-closing-row { display: flex; flex-direction: column; gap: 8px; padding: 10px; background: #fff; border: 1.5px solid var(--color-sand, #E8DFD8); border-radius: 10px; }
+.ln-closing-list { display: flex; flex-direction: column; gap: 4px; }
+.ln-closing-opt { display: flex; align-items: flex-start; gap: 8px; width: 100%; text-align: left; padding: 6px 9px; background: #fff; border: 1.5px solid var(--color-sand, #E8DFD8); border-radius: 8px; cursor: pointer; font: inherit; font-size: 11.5px; line-height: 1.4; color: var(--text-dark, #2C2621); }
+.ln-closing-opt:hover { border-color: #C9BDB2; }
+.ln-closing-opt.active { border-color: #2C2621; background: #F6F1EA; font-weight: 600; }
+.ln-closing-dot { flex: 0 0 auto; width: 9px; height: 9px; margin-top: 4px; border-radius: 50%; border: 1.5px solid #B8ABA0; background: #fff; }
+.ln-closing-opt.active .ln-closing-dot { border-color: #2C2621; background: #2C2621; }
+.ln-closing-text { min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ln-closing-picked { font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ============================================================================
    DAILY N: judul item "Arahkan ke" di BARIS KEDUA, di bawah judul task.
