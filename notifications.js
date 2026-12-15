@@ -2187,7 +2187,7 @@ function _getDzikirCompletedCountToday() {
 
 // ── Helper: apakah ada sesi dzikir TUNTAS yang selesai di dalam jendela 4 jam habit ini? ──
 // Mengembalikan true/false; null kalau data lama belum menyimpan waktu sesi (→ pakai hitungan putaran).
-function _dzikirSessionInWindow(timeVal) {
+function _dzikirSessionInWindow(timeVal, windowMin) {
   try {
     if (typeof timeVal !== 'number' || isNaN(timeVal)) return null;
     const raw = WorkspaceStorage.getItem('dzikir_completed_today');
@@ -2199,7 +2199,7 @@ function _dzikirSessionInWindow(timeVal) {
     if (!Array.isArray(data.times) || !data.times.length) return null;
     const midnight = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
     const sMs = midnight + timeVal * 60000;
-    const eMs = midnight + Math.min(timeVal + 240, 1440) * 60000;
+    const eMs = midnight + Math.min(timeVal + _wsWinMin(windowMin), 1440) * 60000;
     return data.times.some(t => t >= sMs && t < eMs);
   } catch (e) { return null; }
 }
@@ -2211,9 +2211,9 @@ globalThis.wsDzikirSessionInWindow = _dzikirSessionInWindow;
 // "habitIndex" = posisi habit ini di antara semua habit Dzikir Waktu (0-based),
 // diurutkan ascending berdasarkan timeVal.
 if (typeof isDzikirReadyForHabit === 'undefined') {
-  var isDzikirReadyForHabit = function(timeVal, habitIndex) {
+  var isDzikirReadyForHabit = function(timeVal, habitIndex, windowMin) {
     try {
-      const _w = _dzikirSessionInWindow(timeVal);
+      const _w = _dzikirSessionInWindow(timeVal, windowMin);
       if (_w !== null) return _w;
       const completedCount = _getDzikirCompletedCountToday();
       if (completedCount <= 0) return false;
@@ -2229,12 +2229,18 @@ if (typeof isDzikirReadyForHabit === 'undefined') {
 
 // ── GERBANG HABIT: jendela waktu 4 jam + Dzikir Waktu ─────────────────────────
 // Aturan untuk SEMUA habit berjadwal jam (yang masuk ws_habit_notifs), HARI INI saja:
-//   • Jendela checklist = jam jadwal s/d +4 jam (dipotong sampai 23:59, tidak lewat tengah malam).
+//   • Jendela checklist = jam jadwal s/d +N jam (bawaan 4 jam, bisa diatur per habit; dipotong sampai 23:59, tidak lewat tengah malam).
 //   • Sebelum jam jadwal  → belum bisa dicentang ("Belum waktunya").
 //   • Lewat jendela       → terkunci untuk hari itu.
 //   • Habit "Dzikir Waktu" tetap wajib tuntaskan dzikir dulu (buka panel Dzikir).
 // Tanggal lampau tidak dikunci. Un-check selalu bebas (tidak lewat gerbang ini).
-const WS_HABIT_WINDOW_MIN = 240; // ← ubah di sini kalau durasi jendela mau diganti
+const WS_HABIT_WINDOW_MIN = 240; // durasi BAWAAN (4 jam) kalau habit belum punya pengaturan sendiri
+// Durasi jendela per habit (menit). Habit Dzikir Waktu bisa punya batas sendiri lewat field `windowMin`
+// (diatur di form habit). Nilai tidak valid / kosong → pakai bawaan 240 menit.
+function _wsWinMin(m) {
+  const v = Number(m);
+  return (isFinite(v) && v >= 15 && v <= 1440) ? Math.round(v) : WS_HABIT_WINDOW_MIN;
+}
 
 function _wsTodayStr() {
   const n = new Date();
@@ -2281,7 +2287,7 @@ function _wsHabitTimeState(notifId, dateStr) {
     const h = JSON.parse(raw).find(x => x.id === id);
     if (!h || typeof h.timeVal !== 'number' || isNaN(h.timeVal)) return { state: 'na' };
     const start = h.timeVal;
-    const end = Math.min(start + WS_HABIT_WINDOW_MIN, 1440);
+    const end = Math.min(start + _wsWinMin(h.windowMin), 1440);
     const n = new Date();
     const nowMin = n.getHours() * 60 + n.getMinutes();
     const fmt = (m) => {
@@ -2299,7 +2305,7 @@ function _wsHabitGate(notifId, dateStr) {
     const t = _wsHabitTimeState(notifId, dateStr);
     if (t.pastDay) {
       return { blocked: true, reason: 'time', label: 'Terkunci',
-        message: 'Dzikir di hari ini sudah lewat jendela 4 jamnya — habit ini terkunci untuk tanggal tersebut.' };
+        message: 'Dzikir di hari ini sudah lewat batas waktunya — habit ini terkunci untuk tanggal tersebut.' };
     }
     if (t.futureDay) {
       return { blocked: true, reason: 'time', label: 'Belum waktunya',
@@ -3819,7 +3825,7 @@ const NotificationPanel = {
               // Gerbang jendela 4 jam (hanya untuk item yang belum selesai/missed)
               const _tg = status[h.id] ? { blocked: false } : _wsHabitGate(h.id);
               const _timeLocked = !!(_tg.blocked && _tg.reason === 'time');
-              const _dzLocked = isDzikirWaktu ? !isDzikirReadyForHabit(h.timeVal, habitIndex) : false;
+              const _dzLocked = isDzikirWaktu ? !isDzikirReadyForHabit(h.timeVal, habitIndex, h.windowMin) : false;
               base.push({
                 id: h.id,
                 title: h.title,

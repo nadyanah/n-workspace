@@ -9332,6 +9332,22 @@ const HabitTracker = {
                 <span style="font-size: 11px; color: var(--text-muted); margin-top: 4px; display: block;">Jam berapa habit ini biasanya dikerjakan?</span>
               </div>
 
+              <div v-if="form.category === 'Dzikir Waktu' && form.timeSchedule" class="form-group" style="margin-bottom: 24px;">
+                <label>Batas Waktu Centang</label>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px;">
+                  <input type="number" class="form-input" v-model.number="form.windowHours" min="0.25" max="24" step="0.25" style="height: 42px; width: 92px;" />
+                  <span style="font-size: 12px; color: var(--text-muted);">jam setelah jadwal</span>
+                </div>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;">
+                  <button v-for="h in [1, 2, 3, 4, 6, 8, 12]" :key="h" type="button"
+                          @click="form.windowHours = h"
+                          :style="{ padding: '4px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', border: '1.5px solid var(--color-sand)', background: Number(form.windowHours) === h ? 'var(--text-dark)' : '#fff', color: Number(form.windowHours) === h ? '#fff' : 'var(--text-dark)' }">{{ h }} jam</button>
+                </div>
+                <span style="font-size: 11px; color: var(--text-muted); margin-top: 6px; display: block;">
+                  Bisa dicentang dari {{ form.timeSchedule }} sampai {{ formWindowEnd }}. Lewat itu, habit terkunci untuk hari tersebut. Tiap habit dzikir boleh beda-beda.
+                </span>
+              </div>
+
               <button type="submit" class="btn btn-primary" style="width: 100%;">{{ editingHabitId ? 'Simpan Perubahan' : 'Simpan Komitmen' }}</button>
             </form>
 
@@ -9481,7 +9497,7 @@ const HabitTracker = {
                   <span v-if="habit.timeSchedule"
                     style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:var(--color-terracotta);background:rgba(214,123,82,0.10);padding:3px 9px;border-radius:20px;border:1px solid rgba(214,123,82,0.25);">
                     <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                    {{ habit.timeSchedule }}
+                    {{ habit.timeSchedule }}<template v-if="habit.category === 'Dzikir Waktu' && habit.windowMin"> · batas {{ Math.round(habit.windowMin / 6) / 10 }} jam</template>
                   </span>
                   <span v-else
                     style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;color:var(--text-muted);background:var(--bg-cream);padding:3px 9px;border-radius:20px;border:1px dashed var(--color-sand);">
@@ -9816,11 +9832,19 @@ const HabitTracker = {
         color: 'emerald',
         customColor: '#10b981',
         target: 20,
-        timeSchedule: ''
+        timeSchedule: '',
+        windowHours: 4   // batas waktu centang habit Dzikir Waktu (jam setelah jadwal)
       }
     };
   },
   computed: {
+    // Pratinjau jam berakhir jendela centang di form (hanya untuk kategori Dzikir Waktu)
+    formWindowEnd() {
+      const t = (this.form.timeSchedule || '').split(':').map(Number);
+      if (t.length < 2 || isNaN(t[0]) || isNaN(t[1])) return '';
+      const end = Math.min(t[0] * 60 + t[1] + this.formWindowMin(), 1439);
+      return String(Math.floor(end / 60)).padStart(2, '0') + ':' + String(end % 60).padStart(2, '0');
+    },
     filteredHabitCards() {
       let list = this.habits.filter(h => !h.archived);
       if (this.habitSearchQuery.trim()) {
@@ -10054,6 +10078,7 @@ const HabitTracker = {
       this.editingHabitId = null;
       this.showCategoryList = false;
       this.form.category = this.allCategories[0] || 'Kesehatan';
+      this.form.windowHours = 4;
       this.newCategoryInput = '';
     },
     openEditHabit(habit) {
@@ -10064,7 +10089,14 @@ const HabitTracker = {
       this.form.customColor = habit.customColor || '#10b981';
       this.form.target = habit.targetDaysPerMonth;
       this.form.timeSchedule = habit.timeSchedule || '';
+      this.form.windowHours = habit.windowMin ? Math.round(habit.windowMin / 60 * 100) / 100 : 4;
       this.showModal = true;
+    },
+    // Batas waktu centang dalam MENIT dari jam jadwal (bawaan 4 jam; minimal 15 menit, maksimal 24 jam)
+    formWindowMin() {
+      const h = Number(this.form.windowHours);
+      const hours = (isFinite(h) && h > 0) ? h : 4;
+      return Math.min(1440, Math.max(15, Math.round(hours * 60)));
     },
     saveHabitForm() {
       if (!this.form.name.trim()) return;
@@ -10078,7 +10110,8 @@ const HabitTracker = {
             color: this.form.color,
             customColor: this.form.customColor,
             targetDaysPerMonth: this.form.target,
-            timeSchedule: this.form.timeSchedule || ''
+            timeSchedule: this.form.timeSchedule || '',
+            windowMin: this.formWindowMin()
           };
         });
         this.saveToStorage();
@@ -10325,6 +10358,7 @@ const HabitTracker = {
         customColor: this.form.customColor,
         targetDaysPerMonth: this.form.target,
         timeSchedule: this.form.timeSchedule || '',
+        windowMin: this.formWindowMin(),
         history: { [this.currentYearMonth]: [] }
       };
       this.habits.unshift(newHabit);
@@ -10332,6 +10366,7 @@ const HabitTracker = {
       this.form.name = '';
       this.form.target = 20;
       this.form.timeSchedule = '';
+      this.form.windowHours = 4;
       this.showModal = false;
       this.showCategoryList = false;
       this.newCategoryInput = '';
@@ -10467,6 +10502,7 @@ const HabitTracker = {
             page: 'habitTracker',
             category: h.category || '',
             isDzikirWaktu: h.category === 'Dzikir Waktu',
+            windowMin: h.windowMin || 240,   // batas waktu centang per habit (menit), bawaan 4 jam
           };
         });
       WorkspaceStorage.setItem('ws_habit_notifs', JSON.stringify(habitsWithTime));
@@ -10497,7 +10533,7 @@ globalThis.wsIsDzikirLocked = function (habitId) {
     if (idx === -1) return false; // bukan habit Dzikir Waktu (atau tidak berjadwal)
     // Sesi dzikir harus tuntas di dalam jendela 4 jam habit ini (kalau waktu sesi tersedia)
     if (typeof globalThis.wsDzikirSessionInWindow === 'function') {
-      const w = globalThis.wsDzikirSessionInWindow(dz[idx].timeVal);
+      const w = globalThis.wsDzikirSessionInWindow(dz[idx].timeVal, dz[idx].windowMin);
       if (w !== null) return !w;
     }
     const now = new Date();
