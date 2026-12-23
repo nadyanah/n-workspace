@@ -76,6 +76,10 @@ const App = {
         label: 'Career',
         icon: _lc('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>')
       },
+      cpnsPrep: {
+        label: 'CPNS',
+        icon: _lc('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/>')
+      },
       myPortfolio: {
         label: 'My Portfolio',
         icon: _lc('<rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>')
@@ -1332,6 +1336,7 @@ app.component('floating-countdown-timer', FloatingCountdownTimer);
 app.component('financial-tracker', FinancialTracker);
 app.component('career-foundation', CareerFoundation);
 app.component('my-portfolio', MyPortfolio);
+app.component('cpns-prep', CpnsPrep);
 app.component('job-application-tracker', JobApplicationTracker);
 app.component('magnet-connection-tracker', MagnetConnectionTracker);
 app.component('company-database', CompanyDatabase);

@@ -1572,6 +1572,7 @@
         <missed-tasks-page v-if="activePage === 'missedTasksPage'"></missed-tasks-page>
         <career-foundation v-if="activePage === 'careerFoundation'"></career-foundation>
         <my-portfolio v-if="activePage === 'myPortfolio'"></my-portfolio>
+        <cpns-prep v-if="activePage === 'cpnsPrep'"></cpns-prep>
         <job-application-tracker v-if="activePage === 'jobApplicationTracker'"></job-application-tracker>
         <company-database v-if="activePage === 'companyDatabase'"></company-database>
         <magnet-connection-tracker v-if="activePage === 'magnetConnectionTracker'"></magnet-connection-tracker>
@@ -1704,7 +1705,7 @@
       // Dynamically load app scripts setelah storage ready
       const loadScript = (src) => new Promise((resolve) => {
         const s = document.createElement('script');
-        s.src = src + '?v=20261210k'; // cache-busting: naikkan angka v saat file JS diganti
+        s.src = src + '?v=20261223g'; // cache-busting: naikkan angka v saat file JS diganti
         s.onload = resolve;
         document.body.appendChild(s);
       });
@@ -1717,7 +1718,7 @@
       // terpisah di server dan mau dipakai sebagai satu-satunya sumber,
       // hapus balik blok "WORD GLOSSARY" di ekor components.js supaya
       // tidak dobel lagi.
-      loadScript('components.js').then(() => loadScript('notifications.js')).then(() => loadScript('app.js'));
+      loadScript('components.js').then(() => loadScript('cpns.js')).then(() => loadScript('notifications.js')).then(() => loadScript('app.js'));
     });
   </script>
 </body>
