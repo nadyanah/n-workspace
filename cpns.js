@@ -101,6 +101,18 @@ function gugur(d, j) {
 
 // Salin jadwal ke pengingat Daily N (ws_manual_notifs).
 // d.terkirim mencegah pengingat yang sudah kamu hapus di Daily N muncul lagi.
+// Kategori Daily N untuk semua pengingat dari halaman ini. Memakai kategori milikmu kalau sudah ada, kalau belum dibuatkan.
+function kategoriKarier() {
+  try {
+    const list = JSON.parse(WorkspaceStorage.getItem('gcal_custom_reminder_categories') || '[]');
+    const ada = list.find(c => /^career(and)?growth(and|dan)?skills?$/.test(String(c.label).toLowerCase().replace(/[^a-z]/g, '')));
+    if (ada) return ada.key;
+    const baru = { key: 'custom_career_growth_skill', label: 'Career Growth & Skill', color: '#039BE5' };
+    WorkspaceStorage.setItem('gcal_custom_reminder_categories', JSON.stringify([...list, baru]));
+    return baru.key;
+  } catch (_e) { return null; } // daftar kategori tidak terbaca: jangan ditimpa
+}
+
 function syncDailyN(d) {
   let list;
   try { list = JSON.parse(WorkspaceStorage.getItem('ws_manual_notifs') || '[]'); } catch (_e) { return; }
@@ -154,6 +166,11 @@ function syncDailyN(d) {
   const lama = d.terkirim || [];
   mau.forEach((m, id) => {
     if (!lama.includes(id) && !hasil.some(x => x.id === id)) hasil.push(m);
+  });
+  // termasuk pengingat CPNS yang sudah ada sebelumnya
+  const kategori = hasil.some(m => String(m.id).startsWith('manual_cpns_')) && kategoriKarier();
+  if (kategori) hasil.forEach((m, i) => {
+    if (String(m.id).startsWith('manual_cpns_')) hasil[i] = { ...m, category: kategori };
   });
   const ids = [...mau.keys()];
   if (ids.join('|') !== lama.join('|')) d.terkirim = ids;
@@ -1385,3 +1402,13 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .cpx-strip{justify-content:space-between}
 }
 </style>`);
+
+// Sinkron ke Daily N begitu web dibuka (jadwal dan kategori), tanpa harus membuka halaman CPNS dulu
+try {
+  if (WorkspaceStorage.getItem('career_cpns')) {
+    const d = loadCpns();
+    const sebelum = JSON.stringify(d.terkirim || []);
+    syncDailyN(d);
+    if (JSON.stringify(d.terkirim || []) !== sebelum) WorkspaceStorage.setItem('career_cpns', JSON.stringify(d));
+  }
+} catch (e) { console.error('[CPNS] Gagal sinkron ke Daily N:', e); }
