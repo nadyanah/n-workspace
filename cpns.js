@@ -1,6 +1,28 @@
 // Halaman "Persiapan CPNS 2026-2027". Semua data di satu key: career_cpns
 const CPNS_KEY = 'career_cpns';
 
+// Cara lencana terbuka, mengikuti fitur di halaman ini: [kelompok, nama, contoh target, target maksimal]
+// Tanpa contoh target berarti tidak perlu angka.
+const SYARAT_LENCANA = Object.fromEntries([
+  ['jam', 'Belajar', 'Total jam belajar', 10],
+  ['menit', 'Belajar', 'Total menit belajar', 60],
+  ['streak', 'Belajar', 'Hari beruntun', 3],
+  ['sesi', 'Belajar', 'Sesi jadwal selesai', 5],
+  ['tryout', 'Tryout', 'Jumlah TO selesai', 1],
+  ['lolos', 'Tryout', 'Jumlah TO lolos ambang batas', 1],
+  ['skor', 'Tryout', 'Skor total TO tertinggi', 400, 550],
+  ['twk', 'Tryout', 'Nilai TWK tertinggi', 100, 150],
+  ['tiu', 'Tryout', 'Nilai TIU tertinggi', 120, 175],
+  ['tkp', 'Tryout', 'Nilai TKP tertinggi', 180, 225],
+  ['materi', 'Materi & sidequest', 'Persen materi dikuasai', 50, 100],
+  ['kuis', 'Materi & sidequest', 'Jawaban benar sidequest TIU', 8, 10],
+  ['daftar', 'Tahapan CPNS', 'Sudah daftar di SSCASN'],
+  ['adm', 'Tahapan CPNS', 'Lulus administrasi'],
+  ['skd', 'Tahapan CPNS', 'Lulus SKD'],
+  ['skb', 'Tahapan CPNS', 'Lulus SKB'],
+  ['manual', 'Lainnya', 'Centang sendiri'],
+].map(([k, grup, nama, contoh, maks]) => [k, { grup, nama, contoh, maks }]));
+
 // Surat Kepala BKN 7758/2026, pendaftaran disesuaikan lewat surat 9002/2026
 const CPNS_DEFAULT = () => ({
   archived: false, instansi: '', formasi: '',
@@ -20,7 +42,8 @@ const CPNS_DEFAULT = () => ({
     'Tryout awal untuk tahu titik lemah', 'Susun jadwal belajar mingguan', 'Pelajari materi SKB sesuai formasi']
     .map((teks, i) => ({ id: i + 1, teks, done: false })),
   skor: [], belajar: [],
-  log: {}, materi: {}, targetMenit: 60, tglUjian: '', sejak: '', jalur: 'umum', timer: null,
+  log: {}, materi: {}, lencana: [], targetMenit: 60, tglUjian: '', sejak: '', jalur: 'umum', timer: null,
+  hasil: { adm: '', skd: '', skb: '' }, jamSkd: '', tglSkb: '', jamSkb: '',
 });
 
 function loadCpns() {
@@ -52,6 +75,30 @@ function sesiPertama(b, today) {
   return b.akhir && b.hari.length && iso > b.akhir ? null : iso;
 }
 
+// Tiga penentuan lulus dan dua tes yang tanggalnya beda tiap peserta. Dikenali dari nama jadwal.
+const GERBANG = { adm: [/hasil administrasi/i, 'administrasi'], skd: [/hasil SKD/i, 'SKD'], skb: [/hasil akhir/i, 'SKB'] };
+const gerbangDari = (j) => Object.keys(GERBANG).find(k => GERBANG[k][0].test(j.nama));
+const tesDari = (j) => (/^SKD$/i.test(j.nama.trim()) ? 'skd' : /^SKB( CAT)?$/i.test(j.nama.trim()) ? 'skb' : null);
+// Hanya tryout SKD lengkap yang punya nilai TWK, TIU, dan TKP sekaligus
+const tanyaNilai = (b) => (/^Tryout SKD(:|$)/i.test(b.materi) ? { tanya: true } : {});
+// Tahap yang kamu kerjakan sendiri, jadi bisa ditandai sudah
+const bisaDitandai = (j) => !!j.sendiri || !!tesDari(j) || /^pendaftaran|penetapan NIP/i.test(j.nama);
+// Tanggal tesmu, hanya kalau masih di dalam rentang jadwalnya
+function tesKu(d, j) {
+  const k = tesDari(j);
+  const tgl = k === 'skd' ? d.tglUjian : k === 'skb' ? d.tglSkb : '';
+  return tgl && tgl >= j.mulai && tgl <= j.akhir ? { nama: k.toUpperCase(), tgl, jam: (k === 'skd' ? d.jamSkd : d.jamSkb) || '' } : null;
+}
+// Tahap yang tidak kamu ikuti karena belum lulus di tahap sebelumnya (jadwal buatan sendiri tidak ikut)
+function gugur(d, j) {
+  if (j.sendiri) return false;
+  return Object.keys(GERBANG).some(k => {
+    if ((d.hasil || {})[k] !== 'gagal') return false;
+    const umum = d.jadwal.find(x => GERBANG[k][0].test(x.nama));
+    return !!umum && j.mulai > umum.mulai && !(k === 'adm' && /sanggah/i.test(j.nama));
+  });
+}
+
 // Salin jadwal ke pengingat Daily N (ws_manual_notifs).
 // d.terkirim mencegah pengingat yang sudah kamu hapus di Daily N muncul lagi.
 function syncDailyN(d) {
@@ -63,6 +110,15 @@ function syncDailyN(d) {
   const mau = new Map();
   if (!d.archived) {
     d.jadwal.forEach(j => {
+      if (gugur(d, j) || j.beres) return;
+      const tes = tesKu(d, j);
+      if (tes) {
+        if (tes.tgl < today) return;
+        const id = `manual_cpns_tes_${tes.nama}_${tes.tgl}_${tes.jam}`;
+        const extra = tes.jam ? { time: tes.jam, timeVal: menit(tes.jam), allDay: false } : {};
+        mau.set(id, pengingat(id, tes.tgl, `[CPNS] Tes ${tes.nama}-ku`, 'Persiapan CPNS', extra));
+        return;
+      }
       const titik = j.mulai === j.akhir ? [[j.mulai, '']] : [[j.mulai, 'Mulai: '], [j.akhir, 'Hari terakhir: ']];
       titik.forEach(([date, awalan]) => {
         if (!date || date < today) return;
@@ -106,13 +162,29 @@ function syncDailyN(d) {
   globalThis.dispatchEvent(new CustomEvent('ws-manual-notif-updated'));
 }
 
-const SUBTES = ['TWK', 'TIU', 'TKP', 'Lainnya'];
-const subtesDari = (teks) => SUBTES.find(x => new RegExp('\\b' + x + '\\b', 'i').test(teks)) || 'Lainnya';
+const SUBTES = ['TWK', 'TIU', 'TKP', 'Tryout', 'Lainnya'];
+// SKD 2026: 110 soal dalam 100 menit, satu sesi tanpa batas waktu per subtes
+const MENIT_SKD = 100;
+const subtesDari = (teks) => SUBTES.filter(x => x !== 'Tryout').find(x => new RegExp('\\b' + x + '\\b', 'i').test(teks)) || 'Lainnya';
 
 // Kisi-kisi SKD
+// Materi TIU sesuai urutan belajar: topik → yang dilatih
+const FOKUS_TIU = {
+  'Berhitung': 'Memperkuat kemampuan matematika dasar',
+  'Deret angka': 'Mengenali pola angka',
+  'Silogisme': 'Memahami logika deduktif',
+  'Penalaran induktif': 'Mengambil kesimpulan berdasarkan data',
+  'Perbandingan kuantitatif': 'Membandingkan dua atau tiga data',
+  'Soal cerita': 'Menerjemahkan cerita menjadi perhitungan',
+  'Analitis': 'Menyelesaikan masalah dengan berbagai batasan',
+  'Figural serial': 'Membaca pola gambar',
+  'Analogi figural': 'Memahami hubungan antar gambar',
+  'Penalaran matriks': 'Menganalisis pola baris dan kolom',
+};
+
 const KISI = [
   { s: 'TWK', nama: 'Wawasan kebangsaan', soal: 30, topik: ['Nasionalisme', 'Integritas', 'Bela negara', 'Pancasila, UUD 1945, Bhinneka, NKRI', 'Bahasa Indonesia'] },
-  { s: 'TIU', nama: 'Intelegensia umum', soal: 35, topik: ['Analogi verbal', 'Silogisme', 'Analitis', 'Berhitung', 'Deret angka', 'Perbandingan kuantitatif', 'Soal cerita', 'Figural: analogi', 'Figural: ketidaksamaan', 'Figural: serial'] },
+  { s: 'TIU', nama: 'Intelegensia umum', soal: 35, topik: Object.keys(FOKUS_TIU) },
   { s: 'TKP', nama: 'Karakteristik pribadi', soal: 45, topik: ['Pelayanan publik', 'Jejaring kerja', 'Sosial budaya', 'Teknologi informasi', 'Profesionalisme', 'Anti radikalisme'] },
 ];
 const STATUS = ['Belum', 'Dipelajari', 'Paham'];
@@ -172,25 +244,57 @@ const CpnsPrep = {
     <p v-if="!d">Memuat data… kalau tidak muncul, refresh halaman.</p>
     <template v-else>
       <header class="cf-hero cf-hero--compact">
-        <div class="cf-hero-badge"><span class="cf-hero-badge-dot"></span> Persiapan CPNS</div>
-        <h2 class="cf-hero-title">{{ sisaHari > 0 ? sisaHari + ' hari lagi SKD' : sisaHari === 0 ? 'Hari ini SKD, kamu siap' : 'Tanggal SKD sudah lewat' }}</h2>
-        <p class="cf-hero-sub">{{ [d.instansi, d.formasi].filter(Boolean).join(', ') || 'CPNS 2026–2027' }}, SKD {{ tgl(tglUjian) }}. {{ kata }}</p>
-        <div class="cf-hero-stats">
-          <div class="cf-hero-stat"><span class="cf-hero-stat-num">{{ streak }}</span><span>hari beruntun</span></div>
-          <div class="cf-hero-stat"><span class="cf-hero-stat-num">{{ jam(totalMenit) }}</span><span>total belajar</span></div>
-          <div class="cf-hero-stat"><span class="cf-hero-stat-num">{{ persenMateri }}%</span><span>materi dikuasai</span></div>
-          <button type="button" class="cf-btn-ghost" :disabled="d.archived" @click="buka('target')"><span v-html="ikon.ubah"></span> Atur target</button>
+        <div class="cpx-kepala">
+          <div>
+            <div class="cf-hero-badge"><span class="cf-hero-badge-dot"></span> Persiapan CPNS 2026</div>
+            <h2 class="cf-hero-title">{{ d.instansi || 'CPNS 2026–2027' }}</h2>
+            <p class="cf-hero-sub" v-if="d.formasi">{{ d.formasi }}</p>
+          </div>
+          <button type="button" class="cpx-pil" :disabled="d.archived" @click="buka('target')">Ubah formasi</button>
         </div>
-        <div class="cpx-ljk" v-if="bulatan.length">
-          <i v-for="b in bulatan" :key="b.iso" :class="b.kelas" :title="tgl(b.iso) + (b.m ? ', ' + b.m + ' menit' : '')"></i>
-        </div>
-        <small v-if="bulatan.length">Satu bulatan satu hari sampai SKD. Belajar untuk mengisinya.</small>
+        <ul class="cpx-info">
+          <li v-for="k in kartuInfo" :key="k.label" :class="{ utama: k.utama }">
+            <span class="cpx-info-ikon" v-html="ikon[k.ikon]" aria-hidden="true"></span>
+            <small>{{ k.label }}</small><b>{{ k.nilai }}</b><small>{{ k.ket }}</small>
+          </li>
+        </ul>
       </header>
 
       <p v-if="d.archived" class="cpx-kartu">Halaman ini diarsipkan (hanya bisa dibaca). <button type="button" class="cf-btn-primary" @click="d.archived = false">Aktifkan lagi</button></p>
 
       <fieldset :disabled="d.archived">
         <div class="cpx-grid">
+          <section class="cpx-kartu cpx-lebar">
+            <h3><span v-html="ikon.seleksi"></span>Jadwal CPNS <button type="button" class="cf-btn-primary cpx-aksi" @click="buka('kelolaJadwal')"><span v-html="ikon.ubah"></span> Kelola</button><button type="button" class="cf-btn-primary cpx-aksi" style="margin-left:8px" @click="bukaJadwal">+ Tambah</button></h3>
+            <p v-if="!urut.length">Belum ada jadwal.</p>
+            <ol class="cpx-alur" ref="alur">
+              <li v-for="(j, i) in urut" :key="kunci(j)" :class="[tahap(j), { pilih: dipilih && kunci(j) === kunci(dipilih) }]" :aria-current="j === next ? 'step' : null">
+                <button type="button" class="cpx-titik" @click="pilihTahap = kunci(j)" :title="j.nama" :aria-pressed="!!dipilih && kunci(j) === kunci(dipilih)">
+                  <i>{{ tandaBulat(j, i) }}</i>
+                  <b>{{ namaPendek(j) }}</b>
+                  <small>{{ tesKu(d, j) ? 'Tesku ' + tglPendek(tesKu(d, j).tgl) : rentangPendek(j) }}</small>
+                  <em v-if="j === next">{{ tandaTahap(j) }}</em>
+                </button>
+              </li>
+            </ol>
+            <div class="cpx-detail" v-if="dipilih">
+              <span>
+                <b>{{ dipilih.nama }}</b>
+                <small>{{ rentang(dipilih.mulai, dipilih.akhir) }} · {{ ketTahap(dipilih) }}</small>
+              </span>
+              <span class="cpx-aksi-tahap" v-if="!gugur(d, dipilih)">
+                <button type="button" class="cpx-pil" v-if="bisaDitandai(dipilih) && (dipilih.beres || hari(dipilih.mulai) <= 0)" :aria-pressed="!!dipilih.beres" @click="dipilih.beres = !dipilih.beres">{{ dipilih.beres ? '✓ Sudah' : 'Tandai sudah' }}</button>
+                <button type="button" class="cpx-pil" v-if="tesDari(dipilih)" @click="aturTes(dipilih)">{{ tesKu(d, dipilih) ? 'Ubah tanggal tes' : 'Isi tanggal tesku' }}</button>
+                <span class="cpx-lulus" v-if="gerbangDari(dipilih) && (hari(dipilih.mulai) <= 0 || d.hasil[gerbangDari(dipilih)])" role="group" :aria-label="'Hasil ' + dipilih.nama">
+                  <button type="button" class="cpx-pil" :aria-pressed="d.hasil[gerbangDari(dipilih)] === 'lulus'" @click="isiHasil(dipilih, 'lulus')">Lulus</button>
+                  <button type="button" class="cpx-pil" :aria-pressed="d.hasil[gerbangDari(dipilih)] === 'gagal'" @click="isiHasil(dipilih, 'gagal')">Belum lulus</button>
+                </span>
+              </span>
+            </div>
+            <p class="cpx-kata" v-if="infoSanggah">{{ infoSanggah }}</p>
+            <small>Klik tahap untuk detailnya. Jadwal resmi per 22 Des 2026, cek lagi di sscasn.bkn.go.id.</small>
+          </section>
+
           <div class="cpx-agenda cpx-lebar" @click.stop>
             <div class="cpx-strip">
               <button type="button" class="cpx-strip-judul" @click="agendaOpen = !agendaOpen" :aria-expanded="agendaOpen">
@@ -230,75 +334,41 @@ const CpnsPrep = {
             </div>
           </div>
 
-          <section class="cpx-kartu cpx-fokus">
-            <h3><span v-html="ikon.timer"></span>Timer fokus</h3>
-            <div class="cpx-chip">
-              <button type="button" v-for="x in subtesList" :key="x" :aria-pressed="(d.timer ? d.timer.s : subtes) === x" :disabled="!!d.timer" @click="subtes = x">{{ x }}</button>
-            </div>
-            <div class="cpx-jam">{{ tampilTimer }}</div>
-            <div class="cpx-chip" v-if="!d.timer">
-              <button type="button" v-for="m in [15, 25, 45, 100]" :key="m" :aria-pressed="durasi === m" @click="durasi = m">{{ m }} mnt</button>
-            </div>
-            <button type="button" class="cf-btn-primary cpx-besar" v-if="!d.timer" @click="mulaiTimer">Mulai fokus</button>
+        </div>
+      </fieldset>
+      <nav class="cpx-tab" role="tablist" aria-label="Bagian halaman">
+        <button type="button" role="tab" v-for="[k, nama] in daftarTab" :key="k" :aria-selected="tab === k" @click="tab = k">{{ nama }}</button>
+      </nav>
+      <fieldset :disabled="d.archived">
+        <div class="cpx-grid">
+          <section class="cpx-kartu cpx-lebar" v-show="tab === 'tryout'">
+            <h3><span v-html="ikon.tryout"></span>Tryout SKD <button type="button" class="cf-btn-primary cpx-aksi" @click="jadwalkanTO">+ Jadwalkan TO</button></h3>
+            <p class="cpx-ambang">Ambang batas {{ syarat.label.toLowerCase() }} (SKD 2026): <span v-for="x in ['twk', 'tiu', 'tkp', 'total']" :key="x" v-show="syarat[x]"><b>{{ x === 'total' ? 'Total' : x.toUpperCase() }} {{ syarat[x] }}</b></span></p>
+            <p v-if="!terakhir">Jadwalkan tryout, lalu centang di Agenda belajar atau Daily N setelah selesai. Kamu akan diminta mengisi nilainya.</p>
             <template v-else>
-              <button type="button" class="cf-btn-primary" @click="jedaTimer">{{ d.timer.akhir ? 'Jeda' : 'Lanjutkan' }}</button>
-              <button type="button" class="cf-btn-ghost" @click="selesaiTimer">Selesai & simpan</button>
-              <button type="button" class="cf-btn-ghost" @click="d.timer = null">Batal</button>
-            </template>
-          </section>
-
-          <section class="cpx-kartu">
-            <h3><span v-html="ikon.target"></span>Target hari ini</h3>
-            <p class="cpx-besarangka"><b>{{ menitHari(hariIni) }}</b> / {{ d.targetMenit }} menit</p>
-            <progress :value="menitHari(hariIni)" :max="d.targetMenit || 60"></progress>
-            <p class="cpx-kata" v-if="menitHari(hariIni) >= d.targetMenit">Target hari ini tercapai. Mantap!</p>
-            <div class="cpx-minggu">
-              <div v-for="h in minggu" :key="h.iso">
-                <span class="cpx-batang"><i v-for="p in h.isi" :key="p.s" :data-s="p.s" :style="{ height: p.t + '%' }" :title="p.s + ' ' + p.m + ' menit'"></i></span>
-                <small>{{ h.nama }}</small>
-              </div>
-            </div>
-          </section>
-
-          <section class="cpx-kartu">
-            <h3><span v-html="ikon.cek"></span>Sesi hari ini</h3>
-            <p v-if="!sesiHariIni.length">Belum ada sesi hari ini.</p>
-            <label v-for="b in sesiHariIni" :key="b.id" class="cpx-sesi" :data-s="subtesDari(b.materi)">
-              <input type="checkbox" :checked="sudah(b)" @change="centang(b)">
-              <span><b :class="{ coret: sudah(b) }">{{ b.materi }}</b><small>{{ b.jam || 'Seharian' }}{{ b.jamAkhir ? '–' + b.jamAkhir : '' }}</small><small class="cpx-catatan" v-if="b.ket">{{ b.ket }}</small></span>
-            </label>
-            <button type="button" class="cf-btn-ghost" @click="buka('kuis')"><span v-html="ikon.kuis"></span> Hitung cepat TIU</button>
-          </section>
-
-          <section class="cpx-kartu">
-            <h3><span v-html="ikon.tryout"></span>Tryout SKD <button type="button" class="cf-btn-primary cpx-aksi" @click="buka('skor')">+ Catat skor</button></h3>
-            <p v-if="!terakhir">Catat tryout pertamamu untuk melihat posisimu terhadap passing grade.</p>
-            <template v-else>
+              <p class="cpx-to"><b>TO ke-{{ terakhir.ke }}</b> {{ tgl(terakhir.tgl) }}<small>{{ terakhir.nama || 'Tryout SKD' }}</small></p>
               <p class="cpx-soal">{{ total(terakhir) }} <small>dari 550, {{ syarat.label.toLowerCase() }}</small></p>
+              <p class="cpx-status" :class="{ ya: lolos(terakhir) }">{{ lolos(terakhir) ? '✓ Lolos ambang batas' : '✕ Belum lolos ambang batas' }}</p>
               <div v-for="x in ['twk', 'tiu', 'tkp']" :key="x" class="cpx-ukur" :data-s="x.toUpperCase()">
                 <span>{{ x.toUpperCase() }} <b>{{ terakhir[x] }}</b><small v-if="syarat[x]">minimal {{ syarat[x] }}</small></span>
                 <div><i :style="{ width: Math.min(100, terakhir[x] / maks[x] * 100) + '%' }"></i><em v-if="syarat[x]" :style="{ left: syarat[x] / maks[x] * 100 + '%' }"></em></div>
               </div>
               <p class="cpx-kata">{{ saran }}</p>
+              <h4 class="cpx-judul-to">Perkembangan</h4>
+              <p v-if="daftarTO.length < 2">Selesaikan TO ke-2 untuk melihat perkembanganmu.</p>
+              <template v-else>
+                <p>{{ perkembangan }}</p>
+                <div v-for="x in daftarTO.slice(0, 5)" :key="x.id" class="cpx-baris">
+                  <span><b>TO ke-{{ x.ke }}: {{ total(x) }}</b><small>{{ tgl(x.tgl) }}, {{ x.nama || 'Tryout SKD' }}</small><small>TWK {{ x.twk }}, TIU {{ x.tiu }}, TKP {{ x.tkp }}</small></span>
+                  <span v-if="x.beda" class="cpx-beda" :class="{ naik: x.beda.total > 0, turun: x.beda.total < 0 }">{{ x.beda.total > 0 ? '▲ ' : x.beda.total < 0 ? '▼ ' : '' }}{{ plus(x.beda.total) }}</span>
+                </div>
+              </template>
               <button type="button" class="cpx-link" @click="buka('riwayat')">Riwayat skor ({{ d.skor.length }})</button>
             </template>
           </section>
 
-          <section class="cpx-kartu cpx-lebar">
-            <h3><span v-html="ikon.materi"></span>Materi SKD <small>klik topik untuk ganti status</small></h3>
-            <div class="cpx-grid cpx-tiga">
-              <div v-for="k in kisi" :key="k.s" class="cpx-materi" :data-s="k.s">
-                <h4>{{ k.s }} <small>{{ k.soal }} soal</small></h4>
-                <progress :value="nilaiMateri(k)" :max="k.topik.length * 2"></progress>
-                <button type="button" v-for="t in k.topik" :key="t" :class="'st' + status(k.s, t)" @click="putar(k.s, t)">
-                  <span>{{ t }}</span><em>{{ statusNama[status(k.s, t)] }}</em>
-                </button>
-              </div>
-            </div>
-          </section>
-
-          <section class="cpx-kartu">
-            <h3><span v-html="ikon.jadwal"></span>Jadwal belajar <button type="button" class="cf-btn-primary cpx-aksi" @click="bukaBelajar">+ Tambah</button></h3>
+          <section class="cpx-kartu cpx-lebar" v-show="tab === 'belajar'">
+            <h3><span v-html="ikon.jadwal"></span>Jadwal belajar <button type="button" class="cf-btn-primary cpx-aksi" @click="buka('timer')"><span v-html="ikon.timer"></span> {{ d.timer ? tampilTimer : 'Timer fokus' }}</button><button type="button" class="cf-btn-primary cpx-aksi" style="margin-left:8px" @click="bukaBelajar">+ Tambah</button></h3>
             <p v-if="!d.belajar.length">Belum ada jadwal belajar.</p>
             <div class="cpx-gulung">
               <div v-for="b in d.belajar" :key="b.id" class="cpx-baris">
@@ -308,24 +378,28 @@ const CpnsPrep = {
             </div>
           </section>
 
-          <section class="cpx-kartu">
-            <h3><span v-html="ikon.seleksi"></span>Jadwal CPNS <button type="button" class="cf-btn-primary cpx-aksi" @click="bukaJadwal">+ Tambah</button></h3>
-            <ol class="cpx-gulung">
-              <li v-for="j in urut" :key="j.nama + j.mulai + j.akhir" :class="{ lewat: hari(j.akhir) < 0, kini: j === next }">
-                <div class="cpx-baris">
-                  <span><b>{{ j.nama }}</b><small>{{ rentang(j.mulai, j.akhir) }}<template v-if="j === next">, {{ sisa(j) }}</template></small></span>
-                  <span><button type="button" class="cpx-ikon" @click="ubahJadwal(j)" :aria-label="'Ubah ' + j.nama" v-html="ikon.ubah"></button><button type="button" class="cpx-ikon" @click="hapusJadwal(j)" :aria-label="'Hapus ' + j.nama" v-html="ikon.hapus"></button></span>
-                </div>
-              </li>
-            </ol>
-            <button type="button" class="cpx-link" @click="resetResmi">Kembalikan jadwal resmi</button>
-            <small>Resmi per 22 Des 2026, cek lagi di sscasn.bkn.go.id.</small>
+          <section class="cpx-kartu cpx-lebar" v-show="tab === 'materi'">
+            <h3><span v-html="ikon.materi"></span>Materi SKD <small>klik topik untuk ganti status</small></h3>
+            <div class="cpx-grid cpx-tiga">
+              <div v-for="k in kisi" :key="k.s" class="cpx-materi" :data-s="k.s">
+                <h4>{{ k.s }} <small>{{ k.soal }} soal</small></h4>
+                <progress :value="nilaiMateri(k)" :max="k.topik.length * 2"></progress>
+                <button type="button" v-for="t in k.topik" :key="t" :class="'st' + status(k.s, t)" @click="putar(k.s, t)">
+                  <span>{{ t }}<small v-if="k.s === 'TIU'">{{ fokusTiu[t] }}</small></span><em>{{ statusNama[status(k.s, t)] }}</em>
+                </button>
+              </div>
+            </div>
           </section>
 
-          <section class="cpx-kartu cpx-lebar">
-            <h3><span v-html="ikon.lencana"></span>Lencana <small>{{ lencana.filter(l => l.dapat).length }} dari {{ lencana.length }}</small></h3>
+          <section class="cpx-kartu cpx-lebar" v-show="tab === 'lencana'">
+            <h3><span v-html="ikon.lencana"></span>Lencana <small>{{ lencana.filter(l => l.dapat).length }} dari {{ lencana.length }}</small> <button type="button" class="cf-btn-primary cpx-aksi" @click="buka('kelola')"><span v-html="ikon.ubah"></span> Kelola</button><button type="button" class="cf-btn-primary cpx-aksi" style="margin-left:8px" @click="bukaLencana()">+ Tambah</button></h3>
+            <p v-if="!lencana.length">Belum ada lencana. Klik + Tambah untuk membuat targetmu sendiri.</p>
             <ul class="cpx-lencana">
-              <li v-for="l in lencana" :key="l.nama" :class="{ dapat: l.dapat }"><i>{{ l.dapat ? '✓' : '' }}</i><b>{{ l.nama }}</b><small>{{ l.syarat }}</small></li>
+              <li v-for="l in lencana" :key="l.id" :class="{ dapat: l.dapat }">
+                <button type="button" v-if="l.jenis === 'manual'" class="cpx-tanda" :aria-pressed="l.dapat" :aria-label="'Tandai tercapai: ' + l.nama" @click="centangLencana(l.id)">{{ l.dapat ? '✓' : '' }}</button>
+                <i v-else>{{ l.dapat ? '✓' : '' }}</i>
+                <b>{{ l.nama }}</b><small>{{ l.syarat }}</small>
+              </li>
             </ul>
           </section>
         </div>
@@ -334,10 +408,14 @@ const CpnsPrep = {
 
       <teleport to="body">
         <div class="cpx cpx-lapis">
+          <button type="button" class="cpx-quest" v-if="!d.archived && !modal" @click="buka('kuis')" aria-label="Sidequest: hitung cepat TIU">
+            <span class="cpx-quest-teks"><b>Sidequest!</b><small>Hitung cepat TIU</small></span>
+            <span class="cpx-quest-bola"><span v-html="ikon.kuis"></span><em>!</em></span>
+          </button>
           <p v-if="pesan" class="cpx-pesan" role="status">{{ pesan }} <button type="button" class="cpx-ikon" @click="pesan = ''" aria-label="Tutup pesan">✕</button></p>
           <div v-if="modal" class="cpx-latar" @mousedown.self="tutup">
-            <div class="cpx-popup" role="dialog" aria-modal="true" :aria-label="judulModal">
-              <h3>{{ judulModal }} <button type="button" class="cpx-ikon cpx-aksi" @click="tutup" aria-label="Tutup">✕</button></h3>
+            <div class="cpx-popup" :class="{ 'cpx-popup-quest': modal === 'kuis' }" role="dialog" aria-modal="true" :aria-label="judulModal">
+              <h3>{{ judulModal }} <button type="button" class="cpx-ikon cpx-aksi" v-if="!tagihan" @click="tutup" aria-label="Tutup">✕</button></h3>
 
               <form v-if="modal === 'belajar'" @submit.prevent="simpanBelajar">
                 <div class="cpx-pilih" role="group" aria-label="Jenis kegiatan">
@@ -370,6 +448,23 @@ const CpnsPrep = {
                 <button class="cf-btn-primary cpx-besar" type="submit">{{ fb.id ? 'Simpan perubahan' : 'Tambah jadwal' }}</button>
               </form>
 
+              <template v-else-if="modal === 'kelolaJadwal'">
+                <p v-if="!urut.length">Belum ada jadwal.</p>
+                <div v-for="j in urut" :key="j.nama + j.mulai + j.akhir" class="cpx-baris">
+                  <span><b>{{ j.nama }}</b><small>{{ rentang(j.mulai, j.akhir) }}</small></span>
+                  <span><button type="button" class="cpx-ikon" @click="ubahJadwal(j)" :aria-label="'Ubah ' + j.nama" v-html="ikon.ubah"></button><button type="button" class="cpx-ikon" @click="hapusJadwal(j)" :aria-label="'Hapus ' + j.nama" v-html="ikon.hapus"></button></span>
+                </div>
+                <button type="button" class="cpx-link" @click="resetResmi">Kembalikan jadwal resmi</button>
+              </template>
+
+              <form v-else-if="modal === 'tes'" @submit.prevent="simpanTes">
+                <p>Rentang {{ ftes.nama }}: {{ rentang(ftes.mulai, ftes.akhir) }}</p>
+                <div class="cpx-duo"><label>Tanggal tesku<input class="form-input" type="date" v-model="ftes.tgl" :min="ftes.mulai" :max="ftes.akhir"></label><label>Jam (boleh kosong)<input class="form-input" type="time" v-model="ftes.jam"></label></div>
+                <small>Kosongkan tanggal untuk kembali ke jadwal umum.</small>
+                <p class="cpx-err" v-if="errT">{{ errT }}</p>
+                <button class="cf-btn-primary cpx-besar" type="submit">Simpan tanggal</button>
+              </form>
+
               <form v-else-if="modal === 'cpns'" @submit.prevent="simpanJadwal">
                 <label class="cpx-label">Nama jadwal<input class="form-input" v-model="fj.nama" placeholder="Mis. Tryout akbar"></label>
                 <div class="cpx-duo"><label>Mulai<input class="form-input" type="date" v-model="fj.mulai"></label><label>Sampai<input class="form-input" type="date" v-model="fj.akhir" :min="fj.mulai"></label></div>
@@ -377,20 +472,60 @@ const CpnsPrep = {
                 <button class="cf-btn-primary cpx-besar" type="submit">{{ editJ ? 'Simpan perubahan' : 'Tambah jadwal' }}</button>
               </form>
 
-              <form v-else-if="modal === 'skor'" @submit.prevent="tambahSkor">
-                <div class="cpx-duo cpx-trio">
-                  <label v-for="x in ['twk', 'tiu', 'tkp']" :key="x">{{ x.toUpperCase() }}<input class="form-input" type="number" min="0" :max="maks[x]" v-model.number="f[x]" :placeholder="'0–' + maks[x]"></label>
+              <div v-else-if="modal === 'timer'" class="cpx-fokus">
+            <div class="cpx-chip">
+              <button type="button" v-for="x in subtesList" :key="x" :aria-pressed="(d.timer ? d.timer.s : subtes) === x" :disabled="!!d.timer" @click="pilihSubtes(x)">{{ x }}</button>
+            </div>
+            <div class="cpx-jam">{{ tampilTimer }}</div>
+            <div class="cpx-chip" v-if="!d.timer">
+              <button type="button" v-for="m in pilihanMenit" :key="m" :aria-pressed="durasi === m" @click="durasi = m">{{ m }} mnt</button>
+            </div>
+            <small v-if="(d.timer ? d.timer.s : subtes) === 'Tryout'">Simulasi SKD 2026: 110 soal (TWK 30, TIU 35, TKP 45) dalam 100 menit.</small>
+            <button type="button" class="cf-btn-primary cpx-besar" v-if="!d.timer" @click="mulaiTimer">Mulai fokus</button>
+            <template v-else>
+              <button type="button" class="cf-btn-primary" @click="jedaTimer">{{ d.timer.akhir ? 'Jeda' : 'Lanjutkan' }}</button>
+              <button type="button" class="cf-btn-ghost" @click="selesaiTimer">Selesai & simpan</button>
+              <button type="button" class="cf-btn-ghost" @click="d.timer = null">Batal</button>
+            </template>
+              </div>
+
+              <template v-else-if="modal === 'kelola'">
+                <p v-if="!lencana.length">Belum ada lencana.</p>
+                <div v-for="l in lencana" :key="l.id" class="cpx-baris">
+                  <span><b>{{ l.nama }}</b><small>{{ l.syarat }}</small></span>
+                  <span><button type="button" class="cpx-ikon" @click="bukaLencana(l)" :aria-label="'Ubah ' + l.nama" v-html="ikon.ubah"></button><button type="button" class="cpx-ikon" @click="hapusLencana(l)" :aria-label="'Hapus ' + l.nama" v-html="ikon.hapus"></button></span>
                 </div>
+              </template>
+
+              <form v-else-if="modal === 'lencana'" @submit.prevent="simpanLencana">
+                <label class="cpx-label">Nama lencana<input class="form-input" v-model="fl.nama" maxlength="40" placeholder="Mis. Jago TIU"></label>
+                <label class="cpx-label">Cara terbuka<select class="form-input" v-model="fl.jenis" @change="fl.target = jenisLencana[fl.jenis].contoh">
+                  <optgroup v-for="g in grupLencana" :key="g.grup" :label="g.grup"><option v-for="[k, x] in g.isi" :key="k" :value="k">{{ x.nama }}</option></optgroup>
+                </select></label>
+                <label class="cpx-label" v-if="jenisLencana[fl.jenis] && jenisLencana[fl.jenis].contoh">Target angka<input class="form-input" type="number" min="1" step="1" :max="jenisLencana[fl.jenis].maks" v-model.number="fl.target"></label>
+                <label class="cpx-label">Keterangan<input class="form-input" v-model="fl.syarat" maxlength="60" placeholder="Boleh dikosongkan"></label>
+                <p class="cpx-err" v-if="errL">{{ errL }}</p>
+                <button class="cf-btn-primary cpx-besar" type="submit">{{ fl.id ? 'Simpan perubahan' : 'Tambah lencana' }}</button>
+              </form>
+
+              <form v-else-if="modal === 'skor'" @submit.prevent="tambahSkor">
+                <p class="cpx-to"><b>{{ editS ? 'Ubah nilai' : 'Tryout selesai' }}</b> {{ f.tgl ? tgl(f.tgl) : '' }}<small>{{ f.nama || 'Tryout SKD' }}</small></p>
+                <div class="cpx-duo cpx-trio">
+                  <label v-for="x in ['twk', 'tiu', 'tkp']" :key="x">{{ x.toUpperCase() }}<input class="form-input" type="number" min="0" :step="x === 'tkp' ? 1 : 5" :max="maks[x]" v-model.number="f[x]" :placeholder="'0–' + maks[x]"></label>
+                </div>
+                <p class="cpx-soal">Total {{ totalIsian }} <small>dari 550</small></p>
+                <p class="cpx-status" v-if="isianLengkap" :class="{ ya: lolos(f) }">{{ lolos(f) ? '✓ Lolos ambang batas' : '✕ Belum lolos ambang batas' }}</p>
                 <p class="cpx-err" v-if="errS">{{ errS }}</p>
-                <button class="cf-btn-primary cpx-besar" type="submit">Catat skor</button>
+                <button class="cf-btn-primary cpx-besar" type="submit">Simpan nilai</button>
+                <button type="button" class="cpx-link" v-if="tagihan" @click="batalCentang">Ternyata belum selesai, batalkan centang</button>
               </form>
 
               <template v-else-if="modal === 'riwayat'">
                 <svg v-if="d.skor.length > 1" viewBox="0 0 300 90" class="cpx-grafik" role="img" aria-label="Grafik total skor tryout"><polyline :points="garis"/></svg>
                 <p v-if="!d.skor.length">Belum ada skor.</p>
-                <div v-for="x in d.skor" :key="x.id" class="cpx-baris">
-                  <span><b>{{ total(x) }}</b><small>{{ tgl(x.tgl) }}: TWK {{ x.twk }}, TIU {{ x.tiu }}, TKP {{ x.tkp }}</small></span>
-                  <button type="button" class="cpx-ikon" @click="hapus('skor', x.id)" aria-label="Hapus skor" v-html="ikon.hapus"></button>
+                <div v-for="x in daftarTO" :key="x.id" class="cpx-baris">
+                  <span><b>TO ke-{{ x.ke }}: {{ total(x) }}</b><small>{{ x.nama || 'Tryout SKD' }}</small><small>{{ tgl(x.tgl) }}: TWK {{ x.twk }}, TIU {{ x.tiu }}, TKP {{ x.tkp }}</small></span>
+                  <span><button type="button" class="cpx-ikon" @click="ubahSkor(x)" aria-label="Ubah nilai" v-html="ikon.ubah"></button><button type="button" class="cpx-ikon" @click="hapusSkor(x)" aria-label="Hapus skor" v-html="ikon.hapus"></button></span>
                 </div>
                 <small>Lolos ambang batas belum menjamin ikut SKB, karena tetap diperingkat.</small>
               </template>
@@ -400,23 +535,23 @@ const CpnsPrep = {
                 <label class="cpx-label">Formasi / jabatan<input class="form-input" v-model="ft.formasi"></label>
                 <label class="cpx-label">Jenis formasi<select class="form-input" v-model="ft.jalur"><option v-for="(a, k) in ambang" :key="k" :value="k">{{ a.label }}</option></select></label>
                 <div class="cpx-duo">
-                  <label>Tanggal SKD-mu<input class="form-input" type="date" v-model="ft.tglUjian"></label>
-                  <label>Target menit per hari<input class="form-input" type="number" min="10" step="5" v-model.number="ft.targetMenit"></label>
                 </div>
-                <button class="cf-btn-primary cpx-besar" type="submit">Simpan target</button>
+                <button class="cf-btn-primary cpx-besar" type="submit">Simpan</button>
               </form>
 
               <template v-else-if="modal === 'kuis' && kuis">
                 <template v-if="kuis.no <= 10">
                   <small>Soal {{ kuis.no }} dari 10, benar {{ kuis.benar }}</small>
-                  <p class="cpx-soal">{{ kuis.soal.q }}</p>
+                  <div class="cpx-langkah" aria-hidden="true"><i v-for="n in 10" :key="n" :class="{ isi: n < kuis.no || (n === kuis.no && kuis.pilih !== null), kini: n === kuis.no }"></i></div>
+                  <p class="cpx-soal" :key="kuis.no">{{ kuis.soal.q }}</p>
                   <div class="cpx-opsi">
                     <button type="button" v-for="o in kuis.soal.opsi" :key="o" :disabled="kuis.pilih !== null" :class="kuis.pilih === null ? '' : o === kuis.soal.benar ? 'ya' : o === kuis.pilih ? 'salah' : ''" @click="jawab(o)">{{ o }}</button>
                   </div>
                   <button type="button" class="cf-btn-primary cpx-besar" v-if="kuis.pilih !== null" @click="lanjutKuis">{{ kuis.no === 10 ? 'Lihat hasil' : 'Soal berikutnya' }}</button>
                 </template>
                 <template v-else>
-                  <p class="cpx-soal">{{ kuis.benar }}/10 benar dalam {{ kuis.detik }} detik</p>
+                  <div class="cpx-piala" aria-hidden="true">🏆</div>
+                  <p class="cpx-soal">Quest selesai! {{ kuis.benar }}/10 benar dalam {{ kuis.detik }} detik</p>
                   <button type="button" class="cf-btn-primary cpx-besar" @click="mulaiKuis">Main lagi</button>
                 </template>
               </template>
@@ -429,8 +564,9 @@ const CpnsPrep = {
   </div>`,
   data() {
     return {
-      d: null, bukaTopik: false, aktif: -1, modal: null, errS: '', ft: {}, namaHari: NAMA_HARI, ikon: IKON, kisi: KISI, agendaOpen: false, rentangHari: 7, tick: 0, statusNama: STATUS, ambang: AMBANG, maks: MAKS,
-      subtesList: SUBTES, subtes: 'TIU', durasi: 25, sekarang: Date.now(), pesan: '', kuis: null,
+      d: null, bukaTopik: false, aktif: -1, modal: null, errS: '', ft: {}, namaHari: NAMA_HARI, ikon: IKON, kisi: KISI, tab: 'belajar', pilihTahap: '', agendaOpen: false, rentangHari: 7, tick: 0, statusNama: STATUS, ambang: AMBANG, maks: MAKS,
+      ftes: {}, errT: '', jenisLencana: SYARAT_LENCANA, fl: {}, errL: '', tagihan: null, editS: null,
+      fokusTiu: FOKUS_TIU, subtesList: SUBTES, subtes: 'TIU', durasi: 25, sekarang: Date.now(), pesan: '', kuis: null,
       f: { twk: '', tiu: '', tkp: '' },
       fj: { nama: '', mulai: '', akhir: '' }, editJ: null, errJ: '',
       fb: { id: null, jenis: 'Mandiri', ujian: 'SKD', subtes: 'TIU', topik: '', ket: '', materi: '', hari: [], jam: '19:00', jamAkhir: '20:00', mulai: isoLokal(new Date()), akhir: '' }, errB: '',
@@ -439,8 +575,63 @@ const CpnsPrep = {
   computed: {
     hariIni() { return isoLokal(new Date(this.sekarang)); },
     urut() { return [...this.d.jadwal].sort((a, b) => a.mulai.localeCompare(b.mulai)); },
-    next() { return this.d.jadwal.filter(j => this.hari(j.akhir) >= 0).sort((a, b) => a.akhir.localeCompare(b.akhir))[0]; },
+    next() { return this.d.jadwal.filter(j => this.hari(j.akhir) >= 0 && !j.beres && !gugur(this.d, j)).sort((a, b) => a.akhir.localeCompare(b.akhir))[0]; },
     tglUjian() { return this.d.tglUjian || (this.d.jadwal.find(j => j.nama === 'SKD') || {}).mulai || '2027-02-02'; },
+    belumLolos() { const k = Object.keys(GERBANG).find(x => this.d.hasil[x] === 'gagal'); return k ? GERBANG[k][1] : ''; },
+    judulHero() {
+      if (this.belumLolos) return `Belum lolos ${this.belumLolos} kali ini`;
+      if (this.d.hasil.skb === 'lulus') return 'Selamat, kamu lulus CPNS!';
+      if (this.d.hasil.skd === 'lulus') {
+        const n = this.d.tglSkb ? selisih(this.hariIni, this.d.tglSkb) : -1;
+        return n > 0 ? n + ' hari lagi SKB' : n === 0 ? 'Hari ini SKB, kamu siap' : 'Lolos SKD, lanjut SKB';
+      }
+      const n = this.sisaHari;
+      return n > 0 ? n + ' hari lagi SKD' : n === 0 ? 'Hari ini SKD, kamu siap' : 'Tanggal SKD sudah lewat';
+    },
+    infoSanggah() {
+      const j = this.d.jadwal.find(x => /sanggah/i.test(x.nama));
+      if (this.d.hasil.adm !== 'gagal' || !j || this.hari(j.akhir) < 0) return '';
+      return `Kamu masih bisa mengajukan sanggah: ${this.rentang(j.mulai, j.akhir)}. Kalau sanggahmu diterima, ganti jadi Lulus.`;
+    },
+    grupLencana() {
+      const isi = Object.entries(SYARAT_LENCANA);
+      return [...new Set(isi.map(([, x]) => x.grup))].map(grup => ({ grup, isi: isi.filter(([, x]) => x.grup === grup) }));
+    },
+    dipilih() { return this.urut.find(j => this.kunci(j) === this.pilihTahap) || this.next || this.urut[this.urut.length - 1]; },
+    kartuInfo() {
+      const j = this.next, lulus = this.d.hasil.skb === 'lulus';
+      const tahap = this.belumLolos ? { nilai: 'Belum lolos ' + this.belumLolos, ket: 'Catatan belajarmu tetap tersimpan' }
+        : lulus ? { nilai: 'Lulus CPNS', ket: 'Selamat!' }
+        : j ? { nilai: this.namaPendek(j), ket: this.sisa(j) + ', sampai ' + this.tglPendek(j.akhir) }
+        : { nilai: 'Selesai', ket: 'Tidak ada jadwal berikutnya' };
+      const kode = this.d.hasil.skd === 'lulus' ? 'skb' : 'skd', nama = kode.toUpperCase();
+      const jadwal = this.d.jadwal.find(x => tesDari(x) === kode), tes = jadwal && tesKu(this.d, jadwal);
+      let ujian = { nilai: 'Belum ada', ket: 'Jadwalnya belum ada' };
+      if (jadwal) {
+        const n = this.hari(tes ? tes.tgl : jadwal.mulai);
+        ujian = {
+          nilai: n > 0 ? n + ' hari lagi' : n === 0 ? 'Hari ini' : this.hari(jadwal.akhir) >= 0 && !tes ? 'Berlangsung' : 'Sudah lewat',
+          ket: tes ? 'Tesmu ' + this.tgl(tes.tgl) : `Mulai ${this.tglPendek(jadwal.mulai)}, tanggalmu belum diisi`,
+        };
+      }
+      const t = this.terakhir;
+      return [
+        { label: 'Tahap sekarang', ikon: 'seleksi', utama: true, ...tahap },
+        ...(this.belumLolos || lulus ? [] : [{ label: nama + (tes ? ' kamu' : ' dimulai'), ikon: 'jadwal', ...ujian }]),
+        { label: 'Total belajar', ikon: 'timer', nilai: this.jam(this.totalMenit), ket: this.streak + ' hari beruntun' },
+        { label: 'Materi dikuasai', ikon: 'materi', nilai: this.persenMateri + '%', ket: 'dari kisi-kisi SKD' },
+        { label: 'Tryout terakhir', ikon: 'tryout', nilai: t ? String(this.total(t)) : 'Belum ada', ket: t ? `TO ke-${t.ke}` + (t.beda ? `, ${this.plus(t.beda.total)} poin` : '') : 'Jadwalkan TO pertamamu' },
+      ];
+    },
+    daftarTab() {
+      return [['belajar', 'Belajar'], ['tryout', 'Tryout' + (this.d.skor.length ? ` (${this.d.skor.length})` : '')], ['materi', `Materi ${this.persenMateri}%`],
+        ['lencana', `Lencana ${this.lencana.filter(l => l.dapat).length}/${this.lencana.length}`]];
+    },
+    tampilBulatan() { return this.bulatan.length > 0 && !this.belumLolos && this.d.hasil.skd !== 'lulus'; },
+    infoSkd() {
+      const j = this.d.jadwal.find(x => tesDari(x) === 'skd');
+      return (j && tesKu(this.d, j) ? 'Tes SKD-mu ' : 'SKD mulai ') + this.tgl(this.tglUjian);
+    },
     sisaHari() { return selisih(this.hariIni, this.tglUjian); },
     bulatan() {
       const awal = this.d.sejak || this.hariIni;
@@ -456,25 +647,37 @@ const CpnsPrep = {
       while (this.menitHari(iso)) { n++; iso = geser(iso, -1); }
       return n;
     },
-    minggu() {
-      const hari = Array.from({ length: 7 }, (_, i) => geser(this.hariIni, i - 6));
-      const puncak = Math.max(this.d.targetMenit || 60, ...hari.map(h => this.menitHari(h)));
-      return hari.map(iso => ({
-        iso, nama: NAMA_HARI.find(([n]) => n === new Date(iso + 'T12:00').getDay())[1],
-        isi: SUBTES.map(s => ({ s, m: this.menitSubtes(iso, s) })).filter(p => p.m).map(p => ({ ...p, t: p.m / puncak * 100 })),
-      }));
-    },
-    sesiHariIni() {
-      const hari = new Date(this.hariIni + 'T12:00').getDay();
-      return this.d.belajar.filter(b => b.hari.length
-        ? b.hari.includes(hari) && b.mulai <= this.hariIni && (!b.akhir || b.akhir >= this.hariIni)
-        : b.mulai === this.hariIni).sort((a, b) => a.jam.localeCompare(b.jam));
-    },
     persenMateri() {
       const maks = KISI.reduce((n, k) => n + k.topik.length * 2, 0);
       return Math.round(KISI.reduce((n, k) => n + this.nilaiMateri(k), 0) / maks * 100);
     },
-    terakhir() { return this.d.skor[0]; },
+    // urut dari TO pertama, lengkap dengan selisih ke TO sebelumnya
+    urutTO() {
+      const urut = [...this.d.skor].sort((a, b) => a.tgl.localeCompare(b.tgl) || a.id - b.id);
+      return urut.map((x, i) => {
+        const p = urut[i - 1];
+        return { ...x, ke: i + 1, beda: p ? { twk: x.twk - p.twk, tiu: x.tiu - p.tiu, tkp: x.tkp - p.tkp, total: this.total(x) - this.total(p) } : null };
+      });
+    },
+    daftarTO() { return [...this.urutTO].reverse(); },
+    terakhir() { return this.daftarTO[0]; },
+    perkembangan() {
+      const x = this.terakhir, b = x.beda, arah = (n) => (n > 0 ? `naik ${n} poin` : n < 0 ? `turun ${-n} poin` : 'sama');
+      let teks = `TO ke-${x.ke} ${arah(b.total)} dari TO ke-${x.ke - 1} (TWK ${this.plus(b.twk)}, TIU ${this.plus(b.tiu)}, TKP ${this.plus(b.tkp)}).`;
+      if (x.ke > 2) teks += ` Dibanding TO ke-1: ${arah(this.total(x) - this.total(this.urutTO[0]))}.`;
+      return teks;
+    },
+    totalIsian() { return ['twk', 'tiu', 'tkp'].reduce((n, x) => n + (Number(this.f[x]) || 0), 0); },
+    isianLengkap() { return ['twk', 'tiu', 'tkp'].every(x => typeof this.f[x] === 'number'); },
+    // Tryout SKD (semua subtes) yang sudah dicentang tapi nilainya belum ditanyakan
+    antreSkor() {
+      if (!this.d || this.d.archived || this.modal) return '';
+      for (const [date, l] of Object.entries(this.d.log)) {
+        const id = Object.keys(l.sesi).find(k => l.sesi[k].tanya);
+        if (id) return date + '|' + id;
+      }
+      return '';
+    },
     syarat() { return AMBANG[this.d.jalur] || AMBANG.umum; },
     saran() {
       const s = this.terakhir, a = this.syarat;
@@ -523,25 +726,29 @@ const CpnsPrep = {
     },
     judulModal() {
       return { belajar: this.fb.id ? 'Ubah jadwal' : 'Tambah jadwal', cpns: this.editJ ? 'Ubah jadwal CPNS' : 'Tambah jadwal CPNS',
-        skor: 'Catat skor tryout', riwayat: 'Riwayat skor', target: 'Atur target', kuis: 'Hitung cepat TIU' }[this.modal] || '';
+        lencana: this.fl.id ? 'Ubah lencana' : 'Tambah lencana', timer: 'Timer fokus', kelola: 'Kelola lencana', kelolaJadwal: 'Kelola jadwal CPNS', tes: 'Tanggal tes ' + (this.ftes.nama || '') + '-ku', skor: this.editS ? 'Ubah nilai tryout' : 'Isi nilai tryout', riwayat: 'Riwayat skor', target: 'Ubah formasi', kuis: 'Sidequest: Hitung cepat TIU' }[this.modal] || '';
     },
     garis() {
-      const t = [...this.d.skor].reverse().slice(-12).map(this.total);
+      const t = this.urutTO.slice(-12).map(this.total);
       return t.map((v, i) => `${5 + i * 290 / (t.length - 1)},${85 - v / 550 * 80}`).join(' ');
     },
     lencana() {
-      const m = this.totalMenit, l = (nama, syarat, dapat) => ({ nama, syarat, dapat });
-      return [
-        l('Langkah pertama', 'Belajar 1 sesi', m > 0),
-        l('Mulai rutin', '3 hari beruntun', this.streak >= 3),
-        l('Seminggu penuh', '7 hari beruntun', this.streak >= 7),
-        l('10 jam', 'Total belajar', m >= 600),
-        l('Berani diuji', 'Catat 1 tryout', this.d.skor.length > 0),
-        l('Tembus ambang', 'Tryout lolos passing grade', this.d.skor.some(s => ['twk', 'tiu', 'tkp'].every(x => s[x] >= this.syarat[x]) && this.total(s) >= this.syarat.total)),
-        l('Khatam kisi-kisi', 'Semua topik paham', this.persenMateri === 100),
-      ];
+      const skor = this.d.skor, tertinggi = (f) => Math.max(0, ...skor.map(f));
+      const nilai = {
+        menit: this.totalMenit, jam: this.totalMenit / 60, streak: this.streak,
+        sesi: Object.values(this.d.log).reduce((n, l) => n + Object.keys(l.sesi).length, 0),
+        tryout: skor.length, lolos: skor.filter(this.lolos).length, skor: tertinggi(this.total),
+        twk: tertinggi(x => x.twk), tiu: tertinggi(x => x.tiu), tkp: tertinggi(x => x.tkp),
+        materi: this.persenMateri, kuis: this.d.kuisTerbaik || 0,
+      };
+      const tahap = {
+        daftar: this.d.jadwal.some(j => /^pendaftaran/i.test(j.nama) && j.beres),
+        adm: this.d.hasil.adm === 'lulus', skd: this.d.hasil.skd === 'lulus', skb: this.d.hasil.skb === 'lulus',
+      };
+      return this.d.lencana.map(l => ({ ...l, dapat: l.jenis === 'manual' ? !!l.selesai : l.jenis in tahap ? tahap[l.jenis] : nilai[l.jenis] >= l.target }));
     },
     kata() { return SEMANGAT[Math.abs(selisih('2026-01-01', this.hariIni)) % SEMANGAT.length]; },
+    pilihanMenit() { return this.subtes === 'Tryout' ? [MENIT_SKD] : [15, 25, 45]; },
     tampilTimer() {
       const t = this.d.timer;
       const det = !t ? this.durasi * 60 : t.akhir ? Math.max(0, Math.ceil((t.akhir - this.sekarang) / 1000)) : t.sisa;
@@ -549,15 +756,35 @@ const CpnsPrep = {
     },
   },
   watch: {
+    antreSkor(v) {
+      if (!v) return;
+      const [date, id] = v.split('|');
+      this.buka('skor');
+      this.tagihan = { date, id };
+      const b = this.d.belajar.find(x => String(x.id) === id);
+      Object.assign(this.f, { tgl: date, nama: b ? [b.topik || b.materi, b.ket].filter(Boolean).join(', ') : '' });
+    },
     d: { deep: true, handler(v) { if (!v) return; syncDailyN(v); WorkspaceStorage.setItem(CPNS_KEY, JSON.stringify(v)); } },
   },
   async mounted() {
     await globalThis._workspaceStorageReady;
     const d = loadCpns();
+    // lencana disetel ulang dari kosong, cukup sekali
+    if (d && !d.lencanaKosong) Object.assign(d, { lencana: [], lencanaKosong: true });
+    // nama topik figural berubah: status yang sudah ditandai ikut dipindah
+    if (d) [['Figural: serial', 'Figural serial'], ['Figural: analogi', 'Analogi figural']].forEach(([lama, baru]) => {
+      if (!d.materi['TIU:' + lama]) return;
+      d.materi['TIU:' + baru] = d.materi['TIU:' + lama];
+      delete d.materi['TIU:' + lama];
+    });
     if (d && !d.sejak) d.sejak = isoLokal(new Date());
     this.d = d;
     this.detak = setInterval(() => this.cekTimer(), 500);
-    this.segarkan = () => { this.tick++; this.cocokkanStatus(); };
+    this.segarkan = () => {
+      this.tick++; this.cocokkanStatus();
+      const t = this.tagihan;
+      if (t && !(this.d.log[t.date] && this.d.log[t.date].sesi[t.id])) this.lepasTagihan();
+    };
     this.tutupAgenda = () => { this.agendaOpen = false; };
     this.tombolEsc = (e) => { if (e.key === 'Escape') this.tutup(); };
     document.addEventListener('keydown', this.tombolEsc);
@@ -565,6 +792,11 @@ const CpnsPrep = {
     addEventListener('ws-manual-notif-updated', this.segarkan);
     document.addEventListener('click', this.tutupAgenda);
     this.$nextTick(this.segarkan);
+    // geser garis alur ke tahap sekarang (berguna di layar sempit)
+    this.$nextTick(() => {
+      const alur = this.$refs.alur, kini = alur && alur.querySelector('.kini');
+      if (kini) alur.scrollLeft = kini.offsetLeft - (alur.clientWidth - kini.clientWidth) / 2;
+    });
   },
   beforeUnmount() {
     clearInterval(this.detak);
@@ -574,7 +806,59 @@ const CpnsPrep = {
     document.removeEventListener('keydown', this.tombolEsc);
   },
   methods: {
-    subtesDari,
+    subtesDari, bisaDitandai, gerbangDari, tesDari, tesKu, gugur,
+    isiHasil(j, nilai) {
+      const k = gerbangDari(j);
+      this.d.hasil = { ...this.d.hasil, [k]: this.d.hasil[k] === nilai ? '' : nilai };
+    },
+    aturTes(j) {
+      const t = tesKu(this.d, j), nama = tesDari(j).toUpperCase();
+      this.errT = '';
+      this.ftes = { nama, mulai: j.mulai, akhir: j.akhir, tgl: t ? t.tgl : '', jam: t ? t.jam : '' };
+      this.buka('tes');
+    },
+    simpanTes() {
+      const f = this.ftes;
+      if (f.tgl && (f.tgl < f.mulai || f.tgl > f.akhir)) { this.errT = 'Tanggalnya di luar rentang jadwal.'; return; }
+      const jam = f.tgl ? f.jam : '';
+      Object.assign(this.d, f.nama === 'SKD' ? { tglUjian: f.tgl, jamSkd: jam } : { tglSkb: f.tgl, jamSkb: jam });
+      this.tutup();
+    },
+    tahap(j) {
+      const lewat = this.hari(j.akhir) < 0;
+      const batal = gugur(this.d, j);
+      const beres = !batal && !!j.beres;
+      return { batal, lewat: (lewat && !batal) || beres, jalan: !batal && !beres && !lewat && this.hari(j.mulai) <= 0, kini: j === this.next };
+    },
+    kunci(j) { return j.nama + j.mulai + j.akhir; },
+    namaPendek(j) {
+      return j.sendiri ? j.nama : j.nama.replace(/ di SSCASN$/i, '').replace(/^Pengumuman jadwal & lokasi /i, 'Jadwal ').replace(/^Pengumuman hasil /i, 'Hasil ').replace(/ penetapan /i, ' ');
+    },
+    tglPendek(t) { return this.tgl(t).replace(/ \d{4}$/, ''); },
+    rentangPendek(j) {
+      const a = this.tglPendek(j.mulai), b = this.tglPendek(j.akhir);
+      if (j.mulai === j.akhir) return a;
+      return (j.mulai.slice(0, 7) === j.akhir.slice(0, 7) ? a.split(' ')[0] : a) + '–' + b;
+    },
+    tandaBulat(j, i) {
+      const k = gerbangDari(j), hasil = k && this.d.hasil[k];
+      return hasil === 'gagal' ? '✕' : hasil === 'lulus' || this.tahap(j).lewat ? '✓' : i + 1;
+    },
+    ketTahap(j) {
+      const t = this.tahap(j), k = gerbangDari(j), tes = tesKu(this.d, j);
+      if (t.batal) return 'tidak diikuti';
+      if (tes) return `tesmu ${this.tgl(tes.tgl)} ${tes.jam}`.trim();
+      if (k && this.hari(j.mulai) > 0 && !this.d.hasil[k]) return `hasil bisa diisi mulai ${this.tglPendek(j.mulai)}`;
+      if (j.beres) return 'sudah kamu lakukan';
+      if (t.lewat) return 'sudah lewat';
+      return this.sisa(j);
+    },
+    tandaTahap(j) {
+      const t = this.tahap(j);
+      if (t.kini) return t.jalan ? 'Kamu di sini' : 'Berikutnya';
+      if (t.batal) return 'Tidak diikuti';
+      return t.jalan ? 'Berjalan' : '';
+    },
     hari(iso) { return selisih(isoLokal(new Date()), iso); },
     sisa(j) {
       if (this.hari(j.mulai) > 0) return 'mulai ' + this.hari(j.mulai) + ' hari lagi';
@@ -590,24 +874,36 @@ const CpnsPrep = {
     },
     menitHari(iso) { return SUBTES.reduce((n, s) => n + this.menitSubtes(iso, s), 0); },
     catatan(iso) { if (!this.d.log[iso]) this.d.log[iso] = { fokus: {}, sesi: {} }; return this.d.log[iso]; },
-    sudah(b) { return !!(this.d.log[this.hariIni] && this.d.log[this.hariIni].sesi[b.id]); },
-    centang(b) {
-      const l = this.catatan(this.hariIni);
-      if (l.sesi[b.id]) { delete l.sesi[b.id]; this.tulisStatus(this.hariIni, this.idPengingat(b.id, this.hariIni), false); return; }
-      this.tulisStatus(this.hariIni, this.idPengingat(b.id, this.hariIni), true);
-      const m = b.jam && b.jamAkhir ? menit(b.jamAkhir) - menit(b.jam) : 30;
-      l.sesi[b.id] = { m, s: subtesDari(b.materi), dn: true };
-      this.pesan = `Sesi ${b.materi} selesai, +${m} menit.`;
-    },
     buka(nama) {
-      if (nama === 'skor') { this.errS = ''; this.f = { twk: '', tiu: '', tkp: '' }; }
+      if (nama === 'skor') { this.errS = ''; this.f = { twk: '', tiu: '', tkp: '', nama: '', tgl: isoLokal(new Date()) }; }
       if (nama === 'target') this.ft = { instansi: this.d.instansi, formasi: this.d.formasi, jalur: this.d.jalur, tglUjian: this.tglUjian, targetMenit: this.d.targetMenit };
       if (nama === 'kuis') this.mulaiKuis();
       this.agendaOpen = false;
       this.modal = nama;
       this.$nextTick(() => { const el = document.querySelector('.cpx-popup input:not([type=checkbox]), .cpx-popup select'); if (el) el.focus(); });
     },
-    tutup() { this.modal = null; this.editJ = null; },
+    // popup nilai dari jadwal wajib diisi: tidak bisa ditutup lewat Esc atau klik di luar
+    tutup() {
+      if (this.tagihan) return;
+      this.modal = null; this.editJ = null; this.editS = null;
+    },
+    lepasTagihan() { this.tagihan = null; this.tutup(); },
+    batalCentang() {
+      const { date, id } = this.tagihan, idNotif = this.idPengingat(id, date);
+      if (this.d.log[date]) delete this.d.log[date].sesi[id];
+      this.lepasTagihan();
+      this.tulisStatus(date, idNotif, false);
+    },
+    jadwalkanTO() { this.bukaBelajar(); this.pilihJenis('Tryout'); },
+    ubahSkor(x) {
+      this.errS = '';
+      this.editS = x.id;
+      this.f = { twk: x.twk, tiu: x.tiu, tkp: x.tkp, tgl: x.tgl, nama: x.nama || '' };
+      this.modal = 'skor';
+    },
+    hapusSkor(x) {
+      if (confirm(`Hapus nilai TO ke-${x.ke}? Nilai yang dihapus tidak bisa diisi ulang, gunakan Ubah kalau hanya salah ketik.`)) this.hapus('skor', x.id);
+    },
     bukaBelajar() { this.batalBelajar(); this.buka('belajar'); },
     bukaJadwal() { this.batalJadwal(); this.buka('cpns'); },
     simpanTarget() {
@@ -636,14 +932,26 @@ const CpnsPrep = {
     // Centang dari Daily N ikut tercatat sebagai menit belajar (dn = asalnya dari Daily N)
     cocokkanStatus() {
       if (!this.d || this.d.archived) return;
+      this.cocokkanTryoutLewat();
       const date = isoLokal(new Date()), st = this.statusNotif()[date] || {};
       this.d.belajar.forEach(b => {
         const id = this.idPengingat(b.id, date);
         if (!id) return;
         const ada = this.d.log[date] && this.d.log[date].sesi[b.id];
-        if (st[id] === true && !ada) this.catatan(date).sesi[b.id] = { m: this.durasiSesi(b), s: subtesDari(b.materi), dn: true };
+        if (st[id] === true && !ada) this.catatan(date).sesi[b.id] = { m: this.durasiSesi(b), s: subtesDari(b.materi), dn: true, ...tanyaNilai(b) };
         else if (st[id] !== true && ada && ada.dn) delete this.d.log[date].sesi[b.id];
       });
+    },
+    // tryout yang dicentang di Daily N pada hari sebelumnya tetap ditagih
+    cocokkanTryoutLewat() {
+      const semua = this.statusNotif(), today = isoLokal(new Date());
+      for (let i = 1; i <= 14; i++) {
+        const date = geser(today, -i), st = semua[date] || {};
+        this.d.belajar.filter(b => tanyaNilai(b).tanya).forEach(b => {
+          const id = this.idPengingat(b.id, date);
+          if (id && st[id] === true && !(this.d.log[date] && this.d.log[date].sesi[b.id])) this.catatan(date).sesi[b.id] = { m: this.durasiSesi(b), s: subtesDari(b.materi), dn: true, tanya: true };
+        });
+      }
     },
     durasiSesi(b) { return b.jam && b.jamAkhir ? menit(b.jamAkhir) - menit(b.jam) : 30; },
     toggleAgenda(e) {
@@ -652,7 +960,10 @@ const CpnsPrep = {
       this.tulisStatus(e.date, e.id, done);
       const b = this.d.belajar.find(x => String(x.id) === e.id.split('_')[3]);
       if (!b) return;
-      if (done) this.catatan(e.date).sesi[b.id] = { m: this.durasiSesi(b), s: subtesDari(b.materi), dn: true };
+      if (done) {
+        this.catatan(e.date).sesi[b.id] = { m: this.durasiSesi(b), s: subtesDari(b.materi), dn: true, ...tanyaNilai(b) };
+        this.pesan = `Sesi ${b.materi} selesai, +${this.durasiSesi(b)} menit.`;
+      }
       else if (this.d.log[e.date]) delete this.d.log[e.date].sesi[b.id];
     },
     ubahDariAgenda(e) {
@@ -660,6 +971,10 @@ const CpnsPrep = {
       if (b) { this.ubahBelajar(b); this.agendaOpen = false; }
     },
     bukaDailyN() { globalThis.dispatchEvent(new CustomEvent('navigate-to-page', { detail: 'googleCalendar' })); },
+    pilihSubtes(x) {
+      this.subtes = x;
+      if (!this.pilihanMenit.includes(this.durasi)) this.durasi = x === 'Tryout' ? MENIT_SKD : 25;
+    },
     mulaiTimer() { this.sekarang = Date.now(); this.d.timer = { s: this.subtes, menit: this.durasi, akhir: this.sekarang + this.durasi * 6e4, sisa: 0 }; },
     jedaTimer() {
       const t = this.d.timer;
@@ -687,7 +1002,10 @@ const CpnsPrep = {
     lanjutKuis() {
       const k = this.kuis;
       k.no++;
-      if (k.no > 10) k.detik = Math.round((Date.now() - k.awal) / 1000);
+      if (k.no > 10) {
+        k.detik = Math.round((Date.now() - k.awal) / 1000);
+        this.d.kuisTerbaik = Math.max(this.d.kuisTerbaik || 0, k.benar);
+      }
       else Object.assign(k, { pilih: null, soal: soalTiu() });
     },
     status(s, t) { return this.d.materi[s + ':' + t] || 0; },
@@ -704,7 +1022,9 @@ const CpnsPrep = {
       if (akhir < mulai) { this.errJ = 'Tanggal sampai tidak boleh sebelum mulai.'; return; }
       if (this.editJ) Object.assign(this.editJ, { nama, mulai, akhir });
       else this.d.jadwal.push({ nama, mulai, akhir, sendiri: true });
+      const ubah = !!this.editJ;
       this.batalJadwal();
+      if (ubah) this.modal = 'kelolaJadwal';
     },
     hapusJadwal(j) {
       if (!confirm(`Hapus jadwal "${j.nama}"?`)) return;
@@ -713,7 +1033,8 @@ const CpnsPrep = {
     resetResmi() {
       if (!confirm('Kembalikan tanggal jadwal resmi? Perubahan di jadwal resmi hilang, jadwal buatanmu tetap ada.')) return;
       this.batalJadwal();
-      this.d.jadwal = [...CPNS_DEFAULT().jadwal, ...this.d.jadwal.filter(j => j.sendiri)];
+      const sudah = new Set(this.d.jadwal.filter(j => j.beres && !j.sendiri).map(j => j.nama));
+      this.d.jadwal = [...CPNS_DEFAULT().jadwal.map(j => (sudah.has(j.nama) ? { ...j, beres: true } : j)), ...this.d.jadwal.filter(j => j.sendiri)];
     },
     ringkas(b) {
       const jam = b.jam ? b.jam + (b.jamAkhir ? '–' + b.jamAkhir : '') : 'seharian';
@@ -768,6 +1089,7 @@ const CpnsPrep = {
       const i = this.d.belajar.findIndex(x => x.id === b.id);
       if (i >= 0) this.d.belajar.splice(i, 1, b);
       else this.d.belajar.push({ ...b, id: Date.now() });
+      this.pesan = 'Jadwal tersimpan dan masuk ke Daily N.';
       this.batalBelajar();
     },
     hapusBelajar(id) {
@@ -778,12 +1100,45 @@ const CpnsPrep = {
     tambahSkor() {
       const { twk, tiu, tkp } = this.f;
       if (['twk', 'tiu', 'tkp'].some(x => typeof this.f[x] !== 'number' || this.f[x] < 0 || this.f[x] > MAKS[x])) { this.errS = 'Isi ketiga skor sesuai batas maksimalnya.'; return; }
-      const n = new Date();
-      const hariIni = new Date(n - n.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-      this.d.skor.unshift({ id: Date.now(), tgl: hariIni, twk, tiu, tkp });
-      this.f = { twk: '', tiu: '', tkp: '' };
-      this.modal = null;
+      // TWK & TIU: benar 5, salah/kosong 0, jadi nilainya selalu kelipatan 5
+      if (twk % 5 || tiu % 5 || !Number.isInteger(tkp)) { this.errS = 'TWK dan TIU harus kelipatan 5, TKP harus angka bulat.'; return; }
+      if (this.editS) {
+        Object.assign(this.d.skor.find(x => x.id === this.editS), { twk, tiu, tkp });
+        this.tutup();
+      } else if (this.tagihan) {
+        const { date, id } = this.tagihan, sesi = this.d.log[date] && this.d.log[date].sesi[id];
+        this.d.skor.unshift({ id: Date.now(), tgl: date, nama: this.f.nama, twk, tiu, tkp });
+        if (sesi) delete sesi.tanya;
+        this.pesan = `Nilai tryout tersimpan, total ${twk + tiu + tkp}.`;
+        this.lepasTagihan();
+      }
     },
+    bukaLencana(l) {
+      this.errL = '';
+      this.fl = l ? { id: l.id, nama: l.nama, syarat: l.syarat, jenis: l.jenis, target: l.target } : { id: null, nama: '', syarat: '', jenis: 'jam', target: SYARAT_LENCANA.jam.contoh };
+      this.buka('lencana');
+    },
+    simpanLencana() {
+      const f = this.fl, nama = f.nama.trim(), j = SYARAT_LENCANA[f.jenis], angka = !!j.contoh;
+      if (!nama) { this.errL = 'Isi nama lencana.'; return; }
+      if (angka && !(f.target > 0)) { this.errL = 'Target harus angka lebih dari 0.'; return; }
+      if (angka && j.maks && f.target > j.maks) { this.errL = `Target maksimal ${j.maks}.`; return; }
+      const lama = this.d.lencana.find(x => x.id === f.id);
+      const baru = {
+        id: f.id || Date.now(), nama, jenis: f.jenis, target: angka ? f.target : 1, selesai: !!(lama && lama.selesai),
+        syarat: f.syarat.trim() || (angka ? `${j.nama}: ${f.target}` : j.nama),
+      };
+      if (lama) this.d.lencana.splice(this.d.lencana.indexOf(lama), 1, baru);
+      else this.d.lencana.push(baru);
+      if (lama) this.modal = 'kelola'; else this.tutup();
+    },
+    centangLencana(id) { const l = this.d.lencana.find(x => x.id === id); l.selesai = !l.selesai; },
+    hapusLencana(l) {
+      if (!confirm(`Hapus lencana "${l.nama}"?`)) return;
+      this.d.lencana = this.d.lencana.filter(x => x.id !== l.id);
+    },
+    lolos(s) { return ['twk', 'tiu', 'tkp'].every(x => s[x] >= this.syarat[x]) && this.total(s) >= this.syarat.total; },
+    plus(n) { return n > 0 ? '+' + n : String(n); },
     total(s) { return s.twk + s.tiu + s.tkp; },
     hapus(list, id) { this.d[list] = this.d[list].filter(x => x.id !== id); },
   },
@@ -796,7 +1151,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .cpx fieldset{border:0;padding:0;margin:0;min-width:0}
 .cpx h3{margin:0 0 14px;font-family:'Hack',monospace;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .cpx h3 small{margin-left:auto;font-family:'Outfit',sans-serif}
-.cpx h3 .cpx-svg{width:16px;height:16px;color:var(--a)}
+.cpx h3>span>.cpx-svg{width:16px;height:16px;color:var(--a)}
 .cpx-svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
 .cpx small{display:block;font-size:12px;font-weight:400;color:var(--text-muted)}
 .cpx button{font-family:inherit;cursor:pointer}
@@ -831,21 +1186,11 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .cpx-fokus .cpx-chip{justify-content:center}
 .cpx-jam{font-size:64px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.3}
 .cpx .cpx-besar{width:100%}
-.cpx-besarangka{margin:0 0 8px;color:var(--text-muted)}
-.cpx-besarangka b{font-size:38px;font-weight:700;color:var(--a)}
-.cpx-besarangka input{width:64px;font:inherit;border:0;border-bottom:1.5px dashed var(--garis);background:none;color:var(--text-dark);text-align:center}
 .cpx progress{width:100%;height:8px;appearance:none;border:0;border-radius:9px;overflow:hidden;background:var(--garis)}
 .cpx progress::-webkit-progress-bar{background:var(--garis)}
 .cpx progress::-webkit-progress-value{background:var(--c,var(--a))}
 .cpx progress::-moz-progress-bar{background:var(--c,var(--a))}
 .cpx-kata{font-weight:600;margin:10px 0}
-.cpx-minggu{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;text-align:center;margin-top:12px}
-.cpx-batang{display:flex;flex-direction:column-reverse;height:64px;background:var(--bg-cream);border:1px solid var(--garis);border-radius:8px;overflow:hidden}
-.cpx-batang i{background:var(--c);display:block}
-.cpx-sesi{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1.5px solid var(--garis);border-left:4px solid var(--c);border-radius:10px;margin-bottom:8px;cursor:pointer}
-.cpx input[type=checkbox]{accent-color:var(--a)}
-.cpx-sesi input{width:18px;height:18px}
-.cpx .coret{text-decoration:line-through;opacity:.55}
 .cpx-soal{font-family:'Hack',monospace;font-size:22px;font-weight:700;margin:10px 0}
 .cpx-soal small{display:inline}
 .cpx-opsi{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -857,6 +1202,9 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .cpx-lencana li.dapat{border:1.5px solid rgba(var(--argb),.35);background:rgba(var(--argb),.07);color:var(--text-dark)}
 .cpx-lencana i{display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0 auto 6px;border-radius:50%;background:var(--garis);font-style:normal;font-weight:800;color:#fff}
 .cpx-lencana li.dapat i{background:var(--a)}
+.cpx .cpx-tanda:not(#_):not(#__){display:flex;align-items:center;justify-content:center;width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;margin:0 auto 6px;padding:0!important;border-radius:50%!important;border:2px dashed var(--a);background:var(--bg-cream);color:#fff;font-weight:800}
+.cpx .cpx-tanda[aria-pressed=true]:not(#_):not(#__){border-style:solid;background:var(--a)}
+.cpx-lencana li{display:flex;flex-direction:column;align-items:center;overflow-wrap:anywhere}
 .cpx-agenda{position:relative;z-index:30}
 .cpx-strip{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 12px;border-radius:14px;background:linear-gradient(135deg,rgba(var(--argb),.12),rgba(255,255,255,.6));border:1px solid rgba(var(--argb),.18);box-shadow:0 6px 22px rgba(140,100,70,.1)}
 .cpx .cpx-strip-judul{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:0;color:var(--text-dark);font-size:13px;flex-shrink:0}
@@ -907,10 +1255,97 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .cpx-ukur em{position:absolute;top:-4px;width:2px;height:18px;background:var(--text-dark)}
 .cpx-grafik{width:100%;margin:10px 0}
 .cpx-grafik polyline{fill:none;stroke:var(--a);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
-.cpx ol{list-style:none;margin:0 0 12px;padding:0}
-.cpx ol li{border-left:2px solid var(--garis);padding-left:14px}
-.cpx ol li.kini{border-left-color:var(--a);background:rgba(var(--argb),.07)}
-.cpx li.lewat .cpx-baris{opacity:.5}
+.cpx ol.cpx-alur{position:relative;display:flex;list-style:none;margin:0 0 8px;padding:4px 0 8px;overflow-x:auto}
+.cpx-alur li{position:relative;flex:1 0 92px;display:flex;justify-content:center}
+.cpx-alur li::before{content:'';position:absolute;top:13px;right:50%;width:100%;height:3px;background:var(--garis)}
+.cpx-alur li:first-child::before{display:none}
+.cpx .cpx-titik{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;border:0;background:none;padding:0 3px 4px;color:var(--text-dark);text-align:center;cursor:pointer}
+.cpx-alur li.pilih small{color:var(--a);font-weight:700}
+.cpx-lulus{display:flex;gap:6px}
+.cpx-detail{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:10px 12px;border:1.5px solid var(--garis);border-radius:12px;background:var(--bg-cream)}
+.cpx-detail>span:first-child b{display:block;font-size:13px}
+.cpx-aksi-tahap{display:flex;flex-wrap:wrap;gap:6px}
+.cpx .cpx-pil{border:1.5px solid var(--a);border-radius:99px;background:var(--bg-card);color:var(--a);padding:5px 14px;font-size:12px;font-weight:700}
+.cpx .cpx-pil[aria-pressed=true]{background:var(--a);color:#fff}
+.cpx-alur li.lewat::before,.cpx-alur li.jalan::before{background:var(--a)}
+.cpx-alur i{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:28px;height:28px;margin-bottom:3px;border-radius:50%;border:2px solid var(--garis);background:var(--bg-card);color:var(--text-muted);font-style:normal;font-size:12px;font-weight:800}
+.cpx-alur li.lewat i,.cpx-alur li.jalan i{border-color:var(--a);color:var(--a)}
+.cpx-alur li.lewat i,.cpx-alur li.kini.jalan i{background:var(--a);color:#fff}
+.cpx-alur li.kini i{box-shadow:0 0 0 4px rgba(var(--argb),.25)}
+.cpx-alur em{font-style:normal;font-size:9.5px;font-weight:800;color:var(--a);border:1px solid var(--a);border-radius:99px;padding:1px 7px;white-space:nowrap}
+.cpx-alur li.kini em{background:var(--a);color:#fff}
+.cpx-alur b{font-size:12px;line-height:1.3}
+.cpx-alur small{font-size:10.5px;line-height:1.3}
+.cpx-alur li.lewat b{color:var(--text-muted)}
+.cpx-alur li.batal{opacity:.45}
+.cpx .cpx-quest{position:fixed;right:22px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:80;display:flex;align-items:center;gap:8px;border:0;background:none;padding:0;animation:cpx-masuk .6s cubic-bezier(.2,1.6,.4,1) both}
+.cpx-quest-bola{position:relative;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;background:var(--a);color:#fff;box-shadow:var(--shadow-lg);animation:cpx-lompat 2.4s ease-in-out infinite}
+.cpx-quest-bola .cpx-svg{width:24px;height:24px}
+.cpx-quest-bola::before{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid var(--a);animation:cpx-denyut 1.8s ease-out infinite}
+.cpx-quest-bola em{position:absolute;top:-3px;right:-3px;width:19px;height:19px;border-radius:50%;background:#DC2626;border:2px solid #fff;font-style:normal;font-size:11px;font-weight:800;line-height:15px;text-align:center}
+.cpx-quest-teks{background:var(--bg-card);border:1.5px solid var(--a);border-radius:12px 12px 2px 12px;padding:6px 11px;text-align:right;color:var(--text-dark);box-shadow:var(--shadow-sm);line-height:1.25}
+.cpx-quest-teks b{font-family:'Hack',monospace;font-size:12px;color:var(--a)}
+.cpx-quest:hover .cpx-quest-bola{animation-play-state:paused;transform:scale(1.1)}
+.cpx-popup-quest{animation:cpx-masuk .45s cubic-bezier(.2,1.5,.4,1) both}
+.cpx-popup-quest .cpx-soal{animation:cpx-geser .3s ease-out}
+.cpx-langkah{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:8px}
+.cpx-langkah i{height:7px;border-radius:9px;background:var(--garis);transition:background .3s}
+.cpx-langkah i.isi{background:var(--a)}
+.cpx-langkah i.kini{box-shadow:0 0 0 2px rgba(var(--argb),.35)}
+.cpx-opsi button.ya{animation:cpx-benar .4s ease}
+.cpx-opsi button.salah{animation:cpx-getar .4s ease}
+.cpx-piala{font-size:58px;text-align:center;animation:cpx-piala .8s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes cpx-masuk{from{opacity:0;transform:scale(.5) translateY(30px)}to{opacity:1;transform:none}}
+@keyframes cpx-lompat{0%,60%,100%{transform:translateY(0) rotate(0)}70%{transform:translateY(-10px) rotate(-10deg)}80%{transform:translateY(0) rotate(8deg)}90%{transform:translateY(-4px) rotate(-4deg)}}
+@keyframes cpx-denyut{from{transform:scale(1);opacity:.8}to{transform:scale(1.7);opacity:0}}
+@keyframes cpx-geser{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+@keyframes cpx-benar{50%{transform:scale(1.08)}}
+@keyframes cpx-getar{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@keyframes cpx-piala{from{transform:scale(0) rotate(-40deg)}to{transform:none}}
+.cpx-quest-teks{opacity:0;transform:translateX(8px);pointer-events:none;transition:.2s}
+.cpx-quest:hover .cpx-quest-teks,.cpx-quest:focus-visible .cpx-quest-teks{opacity:1;transform:none}
+@media (max-width:760px){.cpx-quest-teks{display:none}}
+@media (prefers-reduced-motion:reduce){.cpx-lapis *,.cpx-lapis *::before{animation:none!important}.cpx-quest-bola::before{display:none}}
+.cpx-ambang{margin:0 0 10px;font-size:12px;color:var(--text-muted)}
+.cpx-ambang span{display:inline-block;margin:4px 4px 0 0;border:1.5px solid var(--garis);border-radius:99px;padding:2px 10px;color:var(--text-dark)}
+.cpx-status{display:inline-block;margin:0;border-radius:99px;padding:3px 12px;font-weight:700;background:#fbe9e7;color:#a12d2d}
+.cpx-status.ya{background:#e8f3e6;color:#2f5f2d}
+.cpx-to{margin:10px 0 0}
+.cpx-to b{display:inline-block;background:var(--a);color:#fff;border-radius:99px;padding:2px 10px;margin-right:6px;font-size:12px}
+.cpx h4.cpx-judul-to{--c:var(--garis);margin-top:14px}
+.cpx-beda{font-weight:800;color:var(--text-muted)}
+.cpx-beda.naik{color:#2f5f2d}.cpx-beda.turun{color:#a12d2d}
+.cpx .cpx-ubah{padding:0;margin-left:8px}
+.cpx-sekarang{margin:0 0 12px;position:relative}
+.cpx-sekarang b{display:inline-block;background:var(--a);color:#fff;border-radius:99px;padding:2px 10px;margin-right:6px;font-size:11.5px}
+.cpx .cf-hero{padding:14px 18px;margin-bottom:12px}
+.cpx .cf-hero .cf-hero-title{font-size:22px;margin:6px 0 2px}
+.cpx .cf-hero .cf-hero-sub{margin:0 0 6px}
+.cpx .cf-hero .cpx-sekarang{margin:0 0 8px}
+.cpx .cf-hero .cf-hero-stats{margin:0;gap:8px}
+.cpx .cf-hero .cf-hero-stat{padding:5px 10px}
+.cpx .cf-hero .cpx-kata{margin:8px 0 0;font-weight:500;color:var(--text-muted)}
+.cpx .cpx-ljk{gap:3px;margin:8px 0 0}
+.cpx .cpx-ljk i{width:8px;height:8px}
+.cpx .cpx-grid{gap:12px}
+.cpx .cpx-kartu{padding:14px 16px}
+.cpx .cpx-kartu h3{margin-bottom:10px}
+.cpx .cpx-jam{font-size:46px;line-height:1.2}
+.cpx-tab{display:flex;gap:4px;margin:12px 0;padding:4px;overflow-x:auto;background:var(--bg-card);border:1.5px solid var(--garis);border-radius:12px;position:sticky;top:env(safe-area-inset-top,0px);z-index:20}
+.cpx .cpx-tab button{flex:1 0 auto;border:0;border-radius:9px;background:none;color:var(--text-muted);padding:8px 14px;font-size:13px;font-weight:700}
+.cpx .cpx-tab button[aria-selected=true]{background:var(--a);color:#fff}
+.cpx-kepala{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;position:relative;z-index:1}
+.cpx-info{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;list-style:none;margin:10px 0 0;padding:0;position:relative;z-index:1}
+.cpx-info li{display:flex;flex-direction:column;gap:2px;padding:12px 14px;background:var(--bg-card);border:1.5px solid var(--garis);border-radius:14px;box-shadow:var(--shadow-sm)}
+.cpx-info li b{font-size:19px;line-height:1.25;color:var(--text-dark)}
+.cpx-info li small{font-size:11.5px;color:var(--text-muted)}
+.cpx-info-ikon{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;background:rgba(var(--argb),.14);color:var(--a);margin-bottom:4px}
+.cpx-info-ikon .cpx-svg{width:16px;height:16px}
+.cpx-info li.utama{background:var(--a);border-color:var(--a)}
+.cpx-info li.utama b,.cpx-info li.utama small{color:#fff}
+.cpx-info li.utama .cpx-info-ikon{background:rgba(255,255,255,.2);color:#fff}
+@media (max-width:600px){.cpx-info{grid-template-columns:1fr 1fr}.cpx-info li.utama{grid-column:1/-1}}
+.cpx-materi button span small{display:block;font-size:10.5px;font-weight:400;line-height:1.35;opacity:.75}
 .cpx-lapis .cpx-pesan{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:10001;width:min(440px,calc(100% - 32px));margin:0;background:var(--bg-card);border:1.5px solid var(--a);border-radius:10px;padding:8px 12px;box-shadow:var(--shadow-lg);font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .cpx-latar{position:fixed;inset:0;z-index:10000;background:rgba(44,38,33,.38);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px}
 .cpx-popup{width:min(440px,100%);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;background:var(--bg-card);border:1.5px solid var(--garis);border-top:3px solid var(--a);border-radius:16px;padding:18px 20px;box-shadow:var(--shadow-lg)}
