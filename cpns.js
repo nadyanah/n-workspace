@@ -325,7 +325,7 @@ const CpnsPrep = {
                 <div v-for="e in g.isi" :key="e.key" class="cpx-entri" :class="{ selesai: e.done, kini: g.kelas === 'kini' }">
                   <i></i>
                   <time>{{ e.lewat ? e.date : e.time ? e.time + (e.endTime ? '–' + e.endTime : '') : 'Seharian' }}</time>
-                  <button type="button" class="cpx-judul" @click="ubahDariAgenda(e)" title="Ubah jadwal">{{ e.title }}<small v-if="e.ket">{{ e.ket }}</small></button>
+                  <span class="cpx-isi"><button type="button" class="cpx-judul" @click="ubahDariAgenda(e)" title="Ubah jadwal">{{ e.title }}<small v-if="e.ket">{{ e.ket }}</small></button><template v-if="sumberDari(e)"><a v-if="tautan(sumberDari(e))" class="cpx-sumber" :href="tautan(sumberDari(e))" target="_blank" rel="noopener noreferrer">🔗 Buka sumber</a><small v-else class="cpx-sumber">Sumber: {{ sumberDari(e) }}</small></template></span>
                   <em v-if="e.ulang">🔁</em>
                   <button type="button" class="cpx-centang" @click="toggleAgenda(e)" :aria-pressed="e.done" :aria-label="'Tandai selesai: ' + e.title">✓</button>
                 </div>
@@ -372,7 +372,7 @@ const CpnsPrep = {
             <p v-if="!d.belajar.length">Belum ada jadwal belajar.</p>
             <div class="cpx-gulung">
               <div v-for="b in d.belajar" :key="b.id" class="cpx-baris">
-                <span><b>{{ b.materi }}</b><small>{{ ringkas(b) }}</small><small class="cpx-catatan" v-if="b.ket">{{ b.ket }}</small></span>
+                <span><b>{{ b.materi }}</b><small>{{ ringkas(b) }}</small><small class="cpx-catatan" v-if="b.ket">{{ b.ket }}</small><template v-if="b.sumber"><a v-if="tautan(b.sumber)" class="cpx-sumber" :href="tautan(b.sumber)" target="_blank" rel="noopener noreferrer">🔗 Buka sumber</a><small v-else class="cpx-sumber">Sumber: {{ b.sumber }}</small></template></span>
                 <span><button type="button" class="cpx-ikon" @click="ubahBelajar(b)" :aria-label="'Ubah ' + b.materi" v-html="ikon.ubah"></button><button type="button" class="cpx-ikon" @click="hapusBelajar(b.id)" :aria-label="'Hapus ' + b.materi" v-html="ikon.hapus"></button></span>
               </div>
             </div>
@@ -443,6 +443,7 @@ const CpnsPrep = {
                   <label>Jam selesai<input class="form-input" type="time" v-model="fb.jamAkhir"></label>
                 </div>
                 <label class="cpx-label cpx-ket">Keterangan<textarea class="form-input" rows="2" v-model="fb.ket" placeholder="Mis. buku hal. 20–35, ulangi soal yang salah"></textarea></label>
+                <label class="cpx-label">Sumber / link<input class="form-input" v-model="fb.sumber" maxlength="500" placeholder="Mis. https://youtube.com/… atau nama buku"></label>
                 <small v-if="fb.hari.length">Jadwal ini berulang tiap minggu. Pengulangannya tetap.</small>
                 <p class="cpx-err" v-if="errB">{{ errB }}</p>
                 <button class="cf-btn-primary cpx-besar" type="submit">{{ fb.id ? 'Simpan perubahan' : 'Tambah jadwal' }}</button>
@@ -569,7 +570,7 @@ const CpnsPrep = {
       fokusTiu: FOKUS_TIU, subtesList: SUBTES, subtes: 'TIU', durasi: 25, sekarang: Date.now(), pesan: '', kuis: null,
       f: { twk: '', tiu: '', tkp: '' },
       fj: { nama: '', mulai: '', akhir: '' }, editJ: null, errJ: '',
-      fb: { id: null, jenis: 'Mandiri', ujian: 'SKD', subtes: 'TIU', topik: '', ket: '', materi: '', hari: [], jam: '19:00', jamAkhir: '20:00', mulai: isoLokal(new Date()), akhir: '' }, errB: '',
+      fb: { id: null, jenis: 'Mandiri', ujian: 'SKD', subtes: 'TIU', topik: '', ket: '', sumber: '', materi: '', hari: [], jam: '19:00', jamAkhir: '20:00', mulai: isoLokal(new Date()), akhir: '' }, errB: '',
     };
   },
   computed: {
@@ -1047,10 +1048,16 @@ const CpnsPrep = {
       this.errB = '';
       this.fb = {
         jenis: /tryout/i.test(b.materi) ? 'Tryout' : 'Mandiri', ujian: /SKB/i.test(b.materi) ? 'SKB' : 'SKD',
-        subtes: sub === 'Lainnya' ? '' : sub, topik: b.materi.includes(':') ? b.materi.slice(b.materi.indexOf(':') + 1).trim() : '', ket: '', ...b, hari: [...b.hari],
+        subtes: sub === 'Lainnya' ? '' : sub, topik: b.materi.includes(':') ? b.materi.slice(b.materi.indexOf(':') + 1).trim() : '', ket: '', sumber: '', ...b, hari: [...b.hari],
       };
       if (this.fb.jenis === 'Mandiri' && !this.fb.subtes) this.fb.subtes = 'TIU';
       this.buka('belajar');
+    },
+    // hanya alamat web yang dijadikan tautan
+    tautan(t) { return /^(https?:\/\/|www\.)\S+$/i.test(t) ? (/^www\./i.test(t) ? 'https://' + t : t) : ''; },
+    sumberDari(e) {
+      const b = this.d.belajar.find(x => String(x.id) === String(e.id).split('_')[3]);
+      return b ? b.sumber || '' : '';
     },
     pilihTopik(t) { this.fb.topik = t; this.bukaTopik = false; },
     geserTopik(n) {
@@ -1073,13 +1080,14 @@ const CpnsPrep = {
     batalBelajar() {
       this.modal = null;
       this.errB = '';
-      this.fb = { ...this.fb, id: null, jenis: 'Mandiri', ujian: 'SKD', subtes: 'TIU', topik: '', ket: '', materi: '', hari: [], mulai: isoLokal(new Date()), akhir: '' };
+      this.fb = { ...this.fb, id: null, jenis: 'Mandiri', ujian: 'SKD', subtes: 'TIU', topik: '', ket: '', sumber: '', materi: '', hari: [], mulai: isoLokal(new Date()), akhir: '' };
     },
     simpanBelajar() {
       const b = { ...this.fb, hari: [...this.fb.hari].sort() };
       b.materi = [b.jenis === 'Tryout' ? 'Tryout' : '', b.ujian, b.ujian === 'SKD' ? b.subtes : ''].filter(Boolean).join(' ');
       b.topik = (b.topik || '').trim();
       b.ket = (b.ket || '').trim();
+      b.sumber = (b.sumber || '').trim();
       if (b.topik) b.materi += ': ' + b.topik;
       if (!b.hari.length) b.akhir = '';
       if (!b.mulai) { this.errB = 'Isi tanggalnya.'; return; }
@@ -1346,6 +1354,9 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .cpx-info li.utama .cpx-info-ikon{background:rgba(255,255,255,.2);color:#fff}
 @media (max-width:600px){.cpx-info{grid-template-columns:1fr 1fr}.cpx-info li.utama{grid-column:1/-1}}
 .cpx-materi button span small{display:block;font-size:10.5px;font-weight:400;line-height:1.35;opacity:.75}
+.cpx-isi{display:flex;flex-direction:column;align-items:flex-start;flex:1;min-width:0}
+.cpx .cpx-isi .cpx-judul{flex:none;max-width:100%}
+.cpx-sumber{display:block;font-size:11.5px;color:var(--a);font-weight:700;overflow-wrap:anywhere}
 .cpx-lapis .cpx-pesan{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:10001;width:min(440px,calc(100% - 32px));margin:0;background:var(--bg-card);border:1.5px solid var(--a);border-radius:10px;padding:8px 12px;box-shadow:var(--shadow-lg);font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .cpx-latar{position:fixed;inset:0;z-index:10000;background:rgba(44,38,33,.38);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px}
 .cpx-popup{width:min(440px,100%);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;background:var(--bg-card);border:1.5px solid var(--garis);border-top:3px solid var(--a);border-radius:16px;padding:18px 20px;box-shadow:var(--shadow-lg)}
