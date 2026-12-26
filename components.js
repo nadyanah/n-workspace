@@ -11886,7 +11886,7 @@ const GoogleCalendar = {
               v-for="cell in localMonthCells"
               :key="cell.key"
               :class="['gcal-cell', cell.isToday && 'gcal-cell-today', !cell.inMonth && 'gcal-cell-dim', localSelectedDate===cell.dateStr && 'gcal-cell-selected']"
-              @click="localSelectedDate=cell.dateStr; localView='agenda'"
+              @click="monthOpenDay(cell.dateStr)"
               @mouseenter="monthHoverDate=cell.dateStr"
               @mouseleave="monthHoverDate=null"
               style="position:relative;"
@@ -12098,6 +12098,151 @@ const GoogleCalendar = {
           </template>
         </div>
 
+
+        <!-- ========== POPUP ISI HARI (dari tampilan Bulan) ========== -->
+        <transition name="agenda-detail-pop">
+          <div v-if="monthDayPopup && localView==='month'" class="agenda-detail-overlay" style="z-index:9000;" @mousedown.self="monthDayPopup=false">
+            <div ref="monthPop" class="agenda-detail-card" role="dialog" aria-modal="true" style="display:flex; flex-direction:column; width:560px; max-width:calc(100vw - 24px); height:85vh; overflow:hidden;">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 16px 10px;">
+                <div style="font-size:15px; font-weight:700; color:var(--text-dark);">{{ localFmtDateLabel(localSelectedDate) }}</div>
+                <button type="button" class="agenda-detail-icon-btn" title="Tutup" @click="monthDayPopup=false">&#215;</button>
+              </div>
+              <div class="gcal-agenda-wrap" style="flex:1; min-height:0; height:auto; border:none; border-radius:0;">
+<template v-for="group in localAgendaItems" :key="group.dateStr">
+            <!-- Date header -->
+            <div class="gcal-agenda-day-header">
+              <span class="gcal-agenda-day-hdr-dow">{{ group.dow }}</span>
+              <span :class="['gcal-agenda-day-hdr-num', group.isToday && 'gcal-agenda-day-hdr-num-today']">{{ group.day }}</span>
+              <span v-if="localGroupProgress(group).total > 0" class="gcal-agenda-progress" :class="{ 'gcal-agenda-progress-complete': localGroupProgress(group).done === localGroupProgress(group).total }" :title="localGroupProgress(group).done + ' dari ' + localGroupProgress(group).total + ' selesai'">
+                <span class="gcal-agenda-progress-bar"><span class="gcal-agenda-progress-fill" :style="{ width: (localGroupProgress(group).done / localGroupProgress(group).total * 100) + '%' }"></span></span>
+                <span class="gcal-agenda-progress-text">{{ localGroupProgress(group).done === localGroupProgress(group).total ? '✓ Semua selesai' : localGroupProgress(group).done + '/' + localGroupProgress(group).total + ' selesai' }}</span>
+              </span>
+            </div>
+
+            <!-- All-day / no-time items -->
+            <div v-if="group.allDayItems.length > 0" class="gcal-agenda-allday">
+              <div v-for="item in group.allDayItems" :key="item.id"
+                class="gcal-agenda-allday-item"
+                :class="{ 'gcal-agenda-item-done': item.done, 'gcal-agenda-item-missed': item.missed }"
+                :style="{ '--blk': item.color, '--blk-bg': localTintColor(item.color, 0.14), '--blk-bd': localTintColor(item.color, 0.4), '--blk-tx': localBlockTextColor(item.color), cursor: 'pointer' }"
+                @click.stop="localShowAgendaDetail(item)"
+                title="Lihat detail">
+                <span v-if="item.done || item.missed" class="gcal-agenda-check-icon" style="pointer-events:none; flex-shrink:0;">
+                  <svg v-if="item.missed" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                  <svg v-else viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="8 12 11 15 16 9"/></svg>
+                </span>
+                <span class="gcal-agenda-allday-item-title" :style="item.missed ? 'text-decoration:line-through; text-decoration-color:#EF4444; text-decoration-thickness:2px; opacity:0.8;' : (item.done ? 'text-decoration:line-through; opacity:0.55;' : '')">{{ item.title }}</span>
+                <!-- Tombol panah bawah: buka/tutup Keterangan. Hanya muncul kalau item punya keterangan. -->
+                <button v-if="localAlldayNote(item)" type="button" class="gcal-allday-note-toggle"
+                  :class="{ 'is-open': allDayNoteOpen[group.dateStr + '|' + item.id] }"
+                  :aria-expanded="!!allDayNoteOpen[group.dateStr + '|' + item.id]"
+                  :title="allDayNoteOpen[group.dateStr + '|' + item.id] ? 'Tutup keterangan' : 'Lihat keterangan'"
+                  @click.stop="localToggleAlldayNote(group.dateStr, item)">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div v-if="localAlldayNote(item) && allDayNoteOpen[group.dateStr + '|' + item.id]" class="gcal-allday-note" @click.stop>{{ localAlldayNote(item) }}</div>
+              </div>
+            </div>
+
+            <!-- Hour grid timeline -->
+            <div class="gcal-agenda-scroll">
+            <div class="gcal-agenda-timeline-wrap">
+              <div class="gcal-agenda-timeline-time-col">
+                <div v-for="h in localHours" :key="h" class="gcal-agenda-hour-label">{{ h }}</div>
+              </div>
+              <!-- Daily Block: strip tipis di SEBELAH KIRI label jam, warna = warna tema (My Mood Colour). Hover/tap: muncul label kecil, tap juga buka detail/edit -->
+              <div
+                v-for="band in group.dailyStrips"
+                :key="band.id"
+                class="gcal-daily-strip"
+                :style="{
+                  top: band.top + 'px',
+                  height: band.height + 'px',
+                  left: (2 + band.lane * 7) + 'px'
+                }"
+                :title="band.startLabel + ' – ' + band.endLabel + ' · ' + band.title"
+                @click.stop="localShowAgendaDetail(band)"
+              >
+                <span class="gcal-daily-strip-label"><b class="gcal-daily-strip-time">{{ band.startLabel }}–{{ band.endLabel }}</b> · {{ band.title }}</span>
+              </div>
+              <div class="gcal-agenda-timeline-col"
+                   @mousemove="localOnDragMouseMove($event)"
+                   @mouseup="localEndBlockDrag($event)"
+                   @mouseleave="agendaDrag.blockId ? null : null">
+                <div v-for="h in localHours" :key="h" class="gcal-agenda-hour-cell"></div>
+                <div v-if="group.nowLineTop !== null" class="gcal-agenda-now-line" :style="{top: (group.nowLineTop*1) + 'px'}"></div>
+                <div
+                  v-for="block in group.timedBlocks"
+                  :key="block.id"
+                  class="gcal-agenda-block"
+                  :class="[
+                    'gcal-agenda-block-' + block.type,
+                    block.done && 'gcal-agenda-item-done',
+                    block.missed && 'gcal-agenda-item-missed',
+                    (block.type === 'manual' || block.type === 'task' || (block.type === 'habit' && block.actionable)) && 'gcal-agenda-block-draggable',
+                    agendaDrag.blockId === block.id && 'gcal-agenda-block-dragging',
+                    block.height >= 44 ? 'gcal-agenda-block-tall' : (block.height >= 30 ? 'gcal-agenda-block-compact' : 'gcal-agenda-block-tiny'),
+                    localIsBlockLive(group, block) && 'gcal-agenda-block-live',
+                    block.totalCols > 1 && 'gcal-agenda-block-narrow'
+                  ]"
+                  :style="{
+                    top: (agendaDrag.blockId === block.id ? agendaDrag.currentTop : block.top) + 'px',
+                    height: block.height + 'px',
+                    '--blk-lines': Math.max(1, Math.floor((block.height - 22) / 14.5)),
+                    '--blk': block.color,
+                    '--blk-bg': localTintColor(block.color, 0.14),
+                    '--blk-bd': (agendaDrag.blockId === block.id ? block.color : localTintColor(block.color, 0.4)),
+                    '--blk-tx': localBlockTextColor(block.color),
+                    left: 'calc(' + (block.col * (100/block.totalCols)) + '% + 2px)',
+                    width: 'calc(' + (100/block.totalCols) + '% - 4px)',
+                    cursor: (block.type === 'manual' || block.type === 'task' || (block.type === 'habit' && block.actionable)) ? (agendaDrag.blockId === block.id ? 'grabbing' : 'grab') : 'pointer',
+                    userSelect: 'none',
+                    zIndex: agendaDrag.blockId === block.id ? 10 : 2,
+                    transition: agendaDrag.blockId === block.id ? 'none' : 'top 0.08s ease'
+                  }"
+                  :title="(block.type === 'manual' || block.type === 'task' || (block.type === 'habit' && block.actionable)) ? 'Tap untuk detail · Tahan ⠿ untuk geser jam' : 'Lihat detail'"
+                  @mousedown.stop="(block.type === 'manual' || block.type === 'task' || (block.type === 'habit' && block.actionable)) ? localStartBlockDrag($event, block) : null"
+                  @click.stop="agendaDrag.didDrag ? null : localShowAgendaDetail(block)"
+                >
+                  <span
+                    v-if="block.type === 'manual' || block.type === 'task' || (block.type === 'habit' && block.actionable)"
+                    class="gcal-agenda-block-drag-handle"
+                    @touchstart.stop.prevent="localHandleDragHandleTouchStart($event, block)"
+                    title="Tahan untuk geser jam"
+                  >
+                    <svg viewBox="0 0 8 14" width="10" height="16" fill="currentColor">
+                      <circle cx="2" cy="2" r="1.3"/><circle cx="6" cy="2" r="1.3"/>
+                      <circle cx="2" cy="7" r="1.3"/><circle cx="6" cy="7" r="1.3"/>
+                      <circle cx="2" cy="12" r="1.3"/><circle cx="6" cy="12" r="1.3"/>
+                    </svg>
+                  </span>
+                  <span v-if="block.done || block.missed" class="gcal-agenda-check-icon gcal-blk-mark" style="pointer-events:none;">
+                    <svg v-if="block.missed" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                    <svg v-else viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="8 12 11 15 16 9"/></svg>
+                  </span>
+                  <span class="gcal-blk-body">
+                    <span class="gcal-blk-head">
+                      <span class="gcal-agenda-block-title" :style="block.missed ? 'text-decoration:line-through; text-decoration-color:#EF4444; text-decoration-thickness:2px; opacity:0.8;' : (block.done ? 'text-decoration:line-through; opacity:0.55;' : '')">{{ block.title }}</span>
+                      <span v-if="block.link && block.link.item && !localTitleHasItem(block.title, block.link.item)" class="gcal-blk-link" :title="block.link.item">{{ block.link.item }}</span>
+                    </span>
+                    <span class="gcal-agenda-block-time">
+                      {{ agendaDrag.blockId === block.id ? agendaDrag.previewLabel : (block.endLabel ? block.startLabel + ' – ' + block.endLabel : block.startLabel) }}
+                    </span>
+                  </span>
+                  <span v-if="localIsBlockLive(group, block)" class="gcal-blk-live"><i></i>Sekarang</span>
+                </div>
+              </div>
+            </div>
+            </div>
+          </template>
+              </div>
+              <div style="display:flex; justify-content:space-between; gap:8px; padding:10px 16px 14px;">
+                <button type="button" class="agenda-detail-btn-nav" @click="monthDayPopup=false; localView='agenda'">Buka agenda</button>
+                <button type="button" class="agenda-detail-btn-done" @click="monthAddForDay">+ Tambah</button>
+              </div>
+            </div>
+          </div>
+        </transition>
 
         <!-- ========== AGENDA DETAIL POPUP (mirip Google Calendar) ========== -->
         <transition name="agenda-detail-pop">
@@ -13221,6 +13366,7 @@ const GoogleCalendar = {
       ],
       localHours: ['00:00','01:00','02:00','03:00','04:00','05:00','06:00','07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00','21:00','22:00','23:00'],
       monthHoverDate: null,
+      monthDayPopup: false,
       allDayNoteOpen: {},   // { 'YYYY-MM-DD|itemId': true } — keterangan item tanpa jam yang sedang dibuka
       // ── Drag-to-reschedule state (agenda view) ──
       agendaDrag: {
@@ -14807,6 +14953,7 @@ const GoogleCalendar = {
     },
 
     localShowAgendaDetail(block) {
+      if (Date.now() - (this._lastDragEnd || 0) < 250) return;
       // Gabungkan data block dengan dateStr halaman yang sedang tampil
       const ds = this.localSelectedDate || this.localFmtDate(new Date());
       this.agendaDetailItem = { ...block, dateStr: ds };
@@ -15004,7 +15151,7 @@ const GoogleCalendar = {
       // Dzikir Waktu masih terkunci → tutup popup detail & buka panel Dzikir
       // (jendela waktu habis/belum waktunya → popup tetap terbuka, cukup toast)
       const _gate = this._localDzikirGate(block);
-      if (_gate) { if (_gate === 'dzikir') this.agendaDetailItem = null; return; }
+      if (_gate) { if (_gate === 'dzikir') { this.agendaDetailItem = null; this.monthDayPopup = false; } return; }
       this.localHandleAgendaAction(block);
       // Update the popup state to reflect new done status
       const ds = block.dateStr || this.localSelectedDate || this.localFmtDate(new Date());
@@ -15039,6 +15186,21 @@ const GoogleCalendar = {
       this.localNewReminder = { title:'', subtitle:'', date: defaultDate, endDate: '', time:'', endTime:'', allDay: false, page:'', section:'', targetItem:'', category: 'manual', recurrence: 'none' };
     },
     // ── Reset form pengingat sepenuhnya (hapus sisa flag split/exclude dari sesi edit sebelumnya) lalu buka modal ──
+    monthOpenDay(dateStr) {
+      this.localSelectedDate = dateStr;
+      this.monthDayPopup = true;
+      this.monthHoverDate = null;
+      this.$nextTick(() => {
+        const box = this.$refs.monthPop && this.$refs.monthPop.querySelector('.gcal-agenda-scroll');
+        if (!box) return;
+        const first = this.localAgendaItems[0].timedBlocks.reduce((m, b) => Math.min(m, b.top), 1440);
+        box.scrollTop = Math.max(0, (first < 1440 ? first : 420) - 30);
+      });
+    },
+    monthAddForDay() {
+      this.localResetReminderFormAndOpen();
+      this.localNewReminder.date = this.localSelectedDate;
+    },
     localResetReminderFormAndOpen() {
       const defaultDate = (this.localView === 'agenda' && this.localSelectedDate) ? this.localSelectedDate : this.localFmtDate(new Date());
       this.localNewReminder = { title:'', subtitle:'', date: defaultDate, endDate: '', time:'', endTime:'', allDay: false, page:'', section:'', targetItem:'', category: 'manual', recurrence: 'none' };
@@ -15669,7 +15831,7 @@ const GoogleCalendar = {
       this.localShowRecurrenceDropdown = false;
       this.customRecurrenceSaved = null;
       this.localSelectedDate = this.localNewReminder.date;
-      this.localView = 'agenda';
+      if (!this.monthDayPopup) this.localView = 'agenda';
       this.localNewReminder = { title:'', subtitle:'', date: this.localFmtDate(new Date()), endDate: '', time:'', endTime:'', allDay: false, page:'', section:'', targetItem:'', category: 'manual', recurrence: 'none' };
       setTimeout(() => { this.localSuccess = null; }, 3000);
     },
@@ -15975,6 +16137,7 @@ const GoogleCalendar = {
       const { block, didDrag, currentTop, origDuration } = this.agendaDrag;
       this.agendaDrag = { blockId: null, block: null, startY:0, startTop:0, currentTop:0, previewLabel:'', didDrag:false, origDuration:0 };
 
+      if (didDrag) this._lastDragEnd = Date.now();
       if (!didDrag || !block || !block.raw) return; // klik biasa, biarkan @click handle
 
       // Hitung waktu baru (snap 5 menit)
