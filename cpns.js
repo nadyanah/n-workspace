@@ -1,28 +1,6 @@
 // Halaman "Persiapan CPNS 2026-2027". Semua data di satu key: career_cpns
 const CPNS_KEY = 'career_cpns';
 
-// Cara lencana terbuka, mengikuti fitur di halaman ini: [kelompok, nama, contoh target, target maksimal]
-// Tanpa contoh target berarti tidak perlu angka.
-const SYARAT_LENCANA = Object.fromEntries([
-  ['jam', 'Belajar', 'Total jam belajar', 10],
-  ['menit', 'Belajar', 'Total menit belajar', 60],
-  ['streak', 'Belajar', 'Hari beruntun', 3],
-  ['sesi', 'Belajar', 'Sesi jadwal selesai', 5],
-  ['tryout', 'Tryout', 'Jumlah TO selesai', 1],
-  ['lolos', 'Tryout', 'Jumlah TO lolos ambang batas', 1],
-  ['skor', 'Tryout', 'Skor total TO tertinggi', 400, 550],
-  ['twk', 'Tryout', 'Nilai TWK tertinggi', 100, 150],
-  ['tiu', 'Tryout', 'Nilai TIU tertinggi', 120, 175],
-  ['tkp', 'Tryout', 'Nilai TKP tertinggi', 180, 225],
-  ['materi', 'Materi & sidequest', 'Persen materi dikuasai', 50, 100],
-  ['kuis', 'Materi & sidequest', 'Jawaban benar sidequest TIU', 8, 10],
-  ['daftar', 'Tahapan CPNS', 'Sudah daftar di SSCASN'],
-  ['adm', 'Tahapan CPNS', 'Lulus administrasi'],
-  ['skd', 'Tahapan CPNS', 'Lulus SKD'],
-  ['skb', 'Tahapan CPNS', 'Lulus SKB'],
-  ['manual', 'Lainnya', 'Centang sendiri'],
-].map(([k, grup, nama, contoh, maks]) => [k, { grup, nama, contoh, maks }]));
-
 // Surat Kepala BKN 7758/2026, pendaftaran disesuaikan lewat surat 9002/2026
 const CPNS_DEFAULT = () => ({
   archived: false, instansi: '', formasi: '',
@@ -41,9 +19,9 @@ const CPNS_DEFAULT = () => ({
   tugas: ['Submit pendaftaran di SSCASN & simpan kartunya', 'Baca kisi-kisi SKD (TWK, TIU, TKP)',
     'Tryout awal untuk tahu titik lemah', 'Susun jadwal belajar mingguan', 'Pelajari materi SKB sesuai formasi']
     .map((teks, i) => ({ id: i + 1, teks, done: false })),
-  skor: [], belajar: [],
+  skor: [], latihan: [], belajar: [],
   log: {}, materi: {}, lencana: [], targetMenit: 60, tglUjian: '', sejak: '', jalur: 'umum', timer: null,
-  hasil: { adm: '', skd: '', skb: '' }, jamSkd: '', tglSkb: '', jamSkb: '',
+  hasil: { adm: '', skd: '', skb: '' }, lokasiSkd: '', pakaianSkd: '', bawaan: {}, daftarBawaan: null, jamSkd: '', tglSkb: '', jamSkb: '',
 });
 
 function loadCpns() {
@@ -78,9 +56,33 @@ function sesiPertama(b, today) {
 // Tiga penentuan lulus dan dua tes yang tanggalnya beda tiap peserta. Dikenali dari nama jadwal.
 const GERBANG = { adm: [/hasil administrasi/i, 'administrasi'], skd: [/hasil SKD/i, 'SKD'], skb: [/hasil akhir/i, 'SKB'] };
 const gerbangDari = (j) => Object.keys(GERBANG).find(k => GERBANG[k][0].test(j.nama));
-const tesDari = (j) => (/^SKD$/i.test(j.nama.trim()) ? 'skd' : /^SKB( CAT)?$/i.test(j.nama.trim()) ? 'skb' : null);
+const tesDari = (j) => (/^(pelaksanaan |tes )?SKD$/i.test(j.nama.trim()) ? 'skd' : /^SKB( CAT)?$/i.test(j.nama.trim()) ? 'skb' : null);
 // Hanya tryout SKD lengkap yang punya nilai TWK, TIU, dan TKP sekaligus
-const tanyaNilai = (b) => (/^Tryout SKD(:|$)/i.test(b.materi) ? { tanya: true } : {});
+const tanyaNilai = (b) => (/^(Tryout SKD(:|$)|(Tryout )?SKD (TWK|TIU|TKP)(:|$))/i.test(b.materi) ? { tanya: true } : {});
+// Daftar awal: ketentuan umum CAT BKN. Peserta bisa mengubahnya mengikuti pengumuman instansi.
+const BAWAAN = [
+  ['kartu', 'Kartu peserta ujian dari SSCASN (sudah dicetak)'],
+  ['ktp', 'KTP asli atau dokumen kependudukan sah lain yang diterima'],
+  ['baju', 'Pakaian rapi sesuai instansi (bukan kaos, jeans, atau sandal)'],
+  ['pensil', 'Pensil kayu'],
+  ['tiba', 'Rencana tiba paling lambat 60 menit sebelum sesi'],
+  ['rute', 'Rute dan waktu tempuh ke lokasi sudah dicek'],
+  ['aturan', 'Pengumuman instansi tentang tata tertib sudah dibaca'],
+].map(([id, teks]) => ({ id, teks }));
+// [pola nama tersimpan, nama tampilan, yang perlu dilakukan peserta]. Urutan penting: yang lebih spesifik dulu
+const INFO_TAHAP = [
+  [/^pendaftaran/i, 'Pendaftaran', 'Kirim pendaftaran di SSCASN sebelum batas waktu, lalu simpan kartu pendaftaranmu.'],
+  [/hasil administrasi/i, 'Pengumuman Administrasi', 'Cek status kelulusan administrasi di akun SSCASN.'],
+  [/^seleksi administrasi/i, 'Seleksi Administrasi', 'Berkasmu diverifikasi instansi. Sambil menunggu, mulai latihan SKD.'],
+  [/sanggah/i, 'Masa Sanggah', 'Jika tidak lulus dan punya dasar yang kuat, ajukan sanggahan lewat SSCASN.'],
+  [/jadwal.*SKD/i, 'Jadwal & Lokasi SKD', 'Catat tanggal, sesi, dan lokasi tesmu, lalu cetak kartu ujian.'],
+  [/hasil SKD/i, 'Pengumuman SKD', 'Cek apakah namamu masuk daftar peserta SKB.'],
+  [/^(pelaksanaan |tes )?SKD$/i, 'Tes SKD', 'Siapkan KTP dan kartu ujian, dan datang sesuai waktu yang ditentukan.'],
+  [/^SKB( CAT)?$/i, 'Tes SKB', 'Pelajari materi sesuai formasi dan cek ketentuan tes dari instansimu.'],
+  [/hasil akhir/i, 'Pengumuman Akhir', 'Cek hasil akhir seleksi di akun SSCASN.'],
+  [/penetapan NIP/i, 'Penetapan NIP', 'Lengkapi Daftar Riwayat Hidup dan dokumen pemberkasan.'],
+];
+const infoTahap = (j) => (!j.sendiri && INFO_TAHAP.find(x => x[0].test(j.nama.trim()))) || null;
 // Tahap yang kamu kerjakan sendiri, jadi bisa ditandai sudah
 const bisaDitandai = (j) => !!j.sendiri || !!tesDari(j) || /^pendaftaran|penetapan NIP/i.test(j.nama);
 // Tanggal tesmu, hanya kalau masih di dalam rentang jadwalnya
@@ -187,22 +189,37 @@ const subtesDari = (teks) => SUBTES.filter(x => x !== 'Tryout').find(x => new Re
 // Kisi-kisi SKD
 // Materi TIU sesuai urutan belajar: topik → yang dilatih
 const FOKUS_TIU = {
-  'Berhitung': 'Memperkuat kemampuan matematika dasar',
-  'Deret angka': 'Mengenali pola angka',
-  'Silogisme': 'Memahami logika deduktif',
-  'Penalaran induktif': 'Mengambil kesimpulan berdasarkan data',
-  'Perbandingan kuantitatif': 'Membandingkan dua atau tiga data',
-  'Soal cerita': 'Menerjemahkan cerita menjadi perhitungan',
-  'Analitis': 'Menyelesaikan masalah dengan berbagai batasan',
-  'Figural serial': 'Membaca pola gambar',
-  'Analogi figural': 'Memahami hubungan antar gambar',
-  'Penalaran matriks': 'Menganalisis pola baris dan kolom',
+  'Silogisme': 'Verbal: menarik kesimpulan dari premis',
+  'Penalaran induktif': 'Verbal: menemukan pola atau generalisasi dari informasi',
+  'Analitis': 'Verbal: memutuskan berdasarkan hubungan dan sejumlah syarat',
+  'Berhitung': 'Numerik: operasi hitung sederhana',
+  'Deret angka': 'Numerik: menemukan pola urutan angka',
+  'Perbandingan kuantitatif': 'Numerik: membandingkan dua atau tiga data',
+  'Soal cerita': 'Numerik: menyelesaikan masalah berbasis angka',
+  'Figural serial': 'Figural: menemukan pola gambar',
+  'Analogi figural': 'Figural: memahami hubungan dua gambar',
+  'Penalaran matriks': 'Figural: melengkapi pola matriks gambar',
 };
+const CAKUPAN = {
+  'Nasionalisme': 'Cinta tanah air, persatuan, identitas nasional, keberagaman, cita-cita bangsa',
+  'Integritas': 'Kejujuran, tanggung jawab, konsistensi, keteguhan moral, kepentingan bangsa',
+  'Bela negara': 'Nilai dasar bela negara, Pancasila, kesadaran berbangsa, pengorbanan',
+  'Empat konsensus kebangsaan': 'Pancasila, UUD 1945, NKRI, Bhinneka Tunggal Ika',
+  'Bahasa Indonesia': 'Kebahasaan dan penggunaan bahasa yang baik dan benar',
+  'Pelayanan publik': 'Melayani dengan ramah, cepat, dan berkualitas',
+  'Jejaring kerja': 'Kolaborasi dan membangun hubungan kerja',
+  'Sosial budaya': 'Menghargai keberagaman dan menjaga hubungan harmonis',
+  'Adaptasi terhadap perkembangan TIK': 'Mengikuti perubahan teknologi dan memakainya dengan bijak',
+  'Profesionalisme': 'Keahlian, tanggung jawab, integritas, komitmen kerja',
+  'Anti radikalisme': 'Menolak kekerasan dan pemaksaan keyakinan, menghargai perbedaan',
+};
+// nama lama -> nama resmi, supaya status, jadwal, dan nilai lama ikut pindah
+const GANTI_TOPIK = [['TWK', 'Pancasila, UUD 1945, Bhinneka, NKRI', 'Empat konsensus kebangsaan'], ['TKP', 'Teknologi informasi', 'Adaptasi terhadap perkembangan TIK']];
 
 const KISI = [
-  { s: 'TWK', nama: 'Wawasan kebangsaan', soal: 30, topik: ['Nasionalisme', 'Integritas', 'Bela negara', 'Pancasila, UUD 1945, Bhinneka, NKRI', 'Bahasa Indonesia'] },
+  { s: 'TWK', nama: 'Wawasan kebangsaan', soal: 30, topik: ['Nasionalisme', 'Integritas', 'Bela negara', 'Empat konsensus kebangsaan', 'Bahasa Indonesia'] },
   { s: 'TIU', nama: 'Intelegensia umum', soal: 35, topik: Object.keys(FOKUS_TIU) },
-  { s: 'TKP', nama: 'Karakteristik pribadi', soal: 45, topik: ['Pelayanan publik', 'Jejaring kerja', 'Sosial budaya', 'Teknologi informasi', 'Profesionalisme', 'Anti radikalisme'] },
+  { s: 'TKP', nama: 'Karakteristik pribadi', soal: 45, topik: ['Pelayanan publik', 'Jejaring kerja', 'Sosial budaya', 'Adaptasi terhadap perkembangan TIK', 'Profesionalisme', 'Anti radikalisme'] },
 ];
 const STATUS = ['Belum', 'Dipelajari', 'Paham'];
 const MAKS = { twk: 150, tiu: 175, tkp: 225 };
@@ -279,10 +296,16 @@ const CpnsPrep = {
 
       <p v-if="d.archived" class="cpx-kartu">Halaman ini diarsipkan (hanya bisa dibaca). <button type="button" class="cf-btn-primary" @click="d.archived = false">Aktifkan lagi</button></p>
 
+      <nav class="cpx-tab" role="tablist" aria-label="Bagian halaman">
+        <button type="button" role="tab" v-for="[k, nama] in daftarTab" :key="k" :aria-selected="tab === k" @click="tab = k">{{ nama }}</button>
+      </nav>
+
       <fieldset :disabled="d.archived">
         <div class="cpx-grid">
-          <section class="cpx-kartu cpx-lebar">
-            <h3><span v-html="ikon.seleksi"></span>Jadwal CPNS <button type="button" class="cf-btn-primary cpx-aksi" @click="buka('kelolaJadwal')"><span v-html="ikon.ubah"></span> Kelola</button><button type="button" class="cf-btn-primary cpx-aksi" style="margin-left:8px" @click="bukaJadwal">+ Tambah</button></h3>
+
+          <section class="cpx-kartu cpx-lebar" v-show="tab === 'jadwal'">
+            <h3><span v-html="ikon.seleksi"></span>Jadwal CPNS <button type="button" class="cf-btn-ghost cpx-aksi" @click="buka('kelolaJadwal')"><span v-html="ikon.ubah"></span> Kelola</button><button type="button" class="cf-btn-primary cpx-aksi" style="margin-left:8px" @click="bukaJadwal">+ Tambah</button></h3>
+            <small class="cpx-sumber-jadwal cpx-acuan">Acuan: Surat Kepala BKN No. 9002/2026 (21 Desember 2026). Jadwal dapat berubah, pantau pengumuman resmi di <a href="https://sscasn.bkn.go.id" target="_blank" rel="noopener noreferrer">sscasn.bkn.go.id</a>.</small>
             <p v-if="!urut.length">Belum ada jadwal.</p>
             <ol class="cpx-alur" ref="alur">
               <li v-for="(j, i) in urut" :key="kunci(j)" :class="[tahap(j), { pilih: dipilih && kunci(j) === kunci(dipilih) }]" :aria-current="j === next ? 'step' : null">
@@ -296,8 +319,9 @@ const CpnsPrep = {
             </ol>
             <div class="cpx-detail" v-if="dipilih">
               <span>
-                <b>{{ dipilih.nama }}</b>
+                <b>{{ namaPendek(dipilih) }}</b>
                 <small>{{ rentang(dipilih.mulai, dipilih.akhir) }} · {{ ketTahap(dipilih) }}</small>
+                <small class="cpx-panduan" v-if="panduan(dipilih) && !gugur(d, dipilih)">{{ panduan(dipilih) }}</small>
               </span>
               <span class="cpx-aksi-tahap" v-if="!gugur(d, dipilih)">
                 <button type="button" class="cpx-pil" v-if="bisaDitandai(dipilih) && (dipilih.beres || hari(dipilih.mulai) <= 0)" :aria-pressed="!!dipilih.beres" @click="dipilih.beres = !dipilih.beres">{{ dipilih.beres ? '✓ Sudah' : 'Tandai sudah' }}</button>
@@ -309,10 +333,10 @@ const CpnsPrep = {
               </span>
             </div>
             <p class="cpx-kata" v-if="infoSanggah">{{ infoSanggah }}</p>
-            <small>Klik tahap untuk detailnya. Jadwal resmi per 22 Des 2026, cek lagi di sscasn.bkn.go.id.</small>
           </section>
 
-          <div class="cpx-agenda cpx-lebar" @click.stop>
+
+          <div class="cpx-agenda cpx-lebar" v-show="tab === 'belajar'" @click.stop>
             <div class="cpx-strip">
               <button type="button" class="cpx-strip-judul" @click="agendaOpen = !agendaOpen" :aria-expanded="agendaOpen">
                 <span>📢</span> <b>Agenda belajar</b>
@@ -353,34 +377,57 @@ const CpnsPrep = {
 
         </div>
       </fieldset>
-      <nav class="cpx-tab" role="tablist" aria-label="Bagian halaman">
-        <button type="button" role="tab" v-for="[k, nama] in daftarTab" :key="k" :aria-selected="tab === k" @click="tab = k">{{ nama }}</button>
-      </nav>
       <fieldset :disabled="d.archived">
         <div class="cpx-grid">
           <section class="cpx-kartu cpx-lebar" v-show="tab === 'tryout'">
-            <h3><span v-html="ikon.tryout"></span>Tryout SKD <button type="button" class="cf-btn-primary cpx-aksi" @click="jadwalkanTO">+ Jadwalkan TO</button></h3>
-            <p class="cpx-ambang">Ambang batas {{ syarat.label.toLowerCase() }} (SKD 2026): <span v-for="x in ['twk', 'tiu', 'tkp', 'total']" :key="x" v-show="syarat[x]"><b>{{ x === 'total' ? 'Total' : x.toUpperCase() }} {{ syarat[x] }}</b></span></p>
-            <p v-if="!terakhir">Jadwalkan tryout, lalu centang di Agenda belajar atau Daily N setelah selesai. Kamu akan diminta mengisi nilainya.</p>
-            <template v-else>
-              <p class="cpx-to"><b>TO ke-{{ terakhir.ke }}</b> {{ tgl(terakhir.tgl) }}<small>{{ terakhir.nama || 'Tryout SKD' }}</small></p>
-              <p class="cpx-soal">{{ total(terakhir) }} <small>dari 550, {{ syarat.label.toLowerCase() }}</small></p>
-              <p class="cpx-status" :class="{ ya: lolos(terakhir) }">{{ lolos(terakhir) ? '✓ Lolos ambang batas' : '✕ Belum lolos ambang batas' }}</p>
-              <div v-for="x in ['twk', 'tiu', 'tkp']" :key="x" class="cpx-ukur" :data-s="x.toUpperCase()">
-                <span>{{ x.toUpperCase() }} <b>{{ terakhir[x] }}</b><small v-if="syarat[x]">minimal {{ syarat[x] }}</small></span>
-                <div><i :style="{ width: Math.min(100, terakhir[x] / maks[x] * 100) + '%' }"></i><em v-if="syarat[x]" :style="{ left: syarat[x] / maks[x] * 100 + '%' }"></em></div>
-              </div>
-              <p class="cpx-kata">{{ saran }}</p>
-              <h4 class="cpx-judul-to">Perkembangan</h4>
-              <p v-if="daftarTO.length < 2">Selesaikan TO ke-2 untuk melihat perkembanganmu.</p>
+            <h3><span v-html="ikon.tryout"></span>Tryout & latihan <button type="button" class="cf-btn-ghost cpx-aksi" @click="jadwalkanTO">Jadwalkan TO</button></h3>
+            <p class="cpx-catatan">Jadwalkan TO atau latihan di tab Belajar. Setelah dicentang selesai, kamu akan diminta mengisi nilainya.</p>
+            <div class="cpx-pilih" role="group" aria-label="Jenis nilai">
+              <button type="button" v-for="[k, n] in [['to', 'TO lengkap'], ['subtes', 'Latihan per subtes'], ['materi', 'Latihan per materi']]" :key="k" :aria-pressed="jenisNilai === k" @click="jenisNilai = k">{{ n }}</button>
+            </div>
+
+            <template v-if="jenisNilai === 'to'">
+              <p class="cpx-ambang">Ambang batas {{ syarat.label.toLowerCase() }}: <span v-for="x in ['twk', 'tiu', 'tkp', 'total']" :key="x" v-show="syarat[x]"><b>{{ x === 'total' ? 'Total' : x.toUpperCase() }} {{ syarat[x] }}</b></span></p>
+              <p v-if="!terakhir">Belum ada nilai TO.</p>
               <template v-else>
-                <p>{{ perkembangan }}</p>
-                <div v-for="x in daftarTO.slice(0, 5)" :key="x.id" class="cpx-baris">
-                  <span><b>TO ke-{{ x.ke }}: {{ total(x) }}</b><small>{{ tgl(x.tgl) }}, {{ x.nama || 'Tryout SKD' }}</small><small>TWK {{ x.twk }}, TIU {{ x.tiu }}, TKP {{ x.tkp }}</small></span>
-                  <span v-if="x.beda" class="cpx-beda" :class="{ naik: x.beda.total > 0, turun: x.beda.total < 0 }">{{ x.beda.total > 0 ? '▲ ' : x.beda.total < 0 ? '▼ ' : '' }}{{ plus(x.beda.total) }}</span>
+                <p class="cpx-to"><b>Terakhir: {{ total(terakhir) }}</b> <small>TO ke-{{ terakhir.ke }}, {{ tgl(terakhir.tgl) }}</small></p>
+                <div v-for="x in ['twk', 'tiu', 'tkp']" :key="x" class="cpx-ukur" :data-s="x.toUpperCase()">
+                  <span>{{ x.toUpperCase() }} <b>{{ terakhir[x] }}</b><small v-if="syarat[x]">minimal {{ syarat[x] }}</small><small v-if="syarat[x] && terakhir[x] >= syarat[x]" class="cpx-tembus">✓ tembus!</small></span>
+                  <div><i :style="{ width: Math.min(100, terakhir[x] / maks[x] * 100) + '%' }"></i><em v-if="syarat[x]" :style="{ left: syarat[x] / maks[x] * 100 + '%' }"></em></div>
+                </div>
+                <p class="cpx-kata">{{ saran }}</p>
+                <button type="button" class="cpx-pil" v-if="pencapaianTerakhir()" @click="rayakan = pencapaianTerakhir()">🎉 Lihat perayaan</button>
+                <svg v-if="daftarTO.length > 1" viewBox="0 0 300 90" class="cpx-grafik" role="img" aria-label="Grafik total skor tryout"><polyline :points="garis"/></svg>
+                <div class="cpx-pilih" role="group" aria-label="Urutkan">
+                  <button type="button" :aria-pressed="urutNilai" @click="urutNilai = true">Peringkat</button>
+                  <button type="button" :aria-pressed="!urutNilai" @click="urutNilai = false">Terbaru</button>
+                </div>
+                <div v-for="x in tabelTO.slice(0, semua ? 999 : 10)" :key="x.id" class="cpx-rank" :class="{ juara: x.rank === 1 }">
+                  <i>{{ x.rank }}</i>
+                  <span><b>{{ x.nama || 'TO ke-' + x.ke }}</b><small>{{ tgl(x.tgl) }}</small><small>TWK {{ x.twk }}, TIU {{ x.tiu }}, TKP {{ x.tkp }}</small></span>
+                  <span class="cpx-skor"><b>{{ total(x) }}</b><small :class="lolos(x) ? 'ya' : 'tidak'">{{ lolos(x) ? 'Lolos' : 'Belum' }}</small></span>
+                  <span><button type="button" class="cpx-ikon" @click="ubahSkor(x)" aria-label="Ubah nilai" v-html="ikon.ubah"></button><button type="button" class="cpx-ikon" @click="hapusSkor(x)" aria-label="Hapus nilai" v-html="ikon.hapus"></button></span>
+                </div>
+                <button type="button" class="cpx-link" v-if="tabelTO.length > 10" @click="semua = !semua">{{ semua ? 'Ringkas' : 'Tampilkan semua (' + tabelTO.length + ')' }}</button>
+              </template>
+            </template>
+
+            <template v-else>
+              <p v-if="!daftarLatihan.length">Belum ada nilai latihan di bagian ini.</p>
+              <template v-if="jenisNilai === 'materi' && rekapMateri.length">
+                <h4>Materi yang perlu dikejar lebih dulu</h4>
+                <div v-for="m in rekapMateri" :key="m.kunci" class="cpx-rank">
+                  <span><b>{{ m.topik }}</b><small>{{ m.subtes }}, {{ m.n }} kali latihan</small></span>
+                  <span class="cpx-skor"><b>{{ m.rata }}%</b><small>rata-rata, terbaik {{ m.top }}%</small></span>
                 </div>
               </template>
-              <button type="button" class="cpx-link" @click="buka('riwayat')">Riwayat skor ({{ d.skor.length }})</button>
+              <h4 v-if="daftarLatihan.length">Peringkat latihan</h4>
+              <div v-for="(x, i) in daftarLatihan" :key="x.id" class="cpx-rank" :class="{ juara: i === 0 }">
+                <i>{{ i + 1 }}</i>
+                <span><b>{{ x.nama || x.topik || 'Latihan ' + x.subtes }}</b><small>{{ x.subtes }}{{ x.topik ? ', ' + x.topik : '' }}</small><small>{{ tgl(x.tgl) }}</small></span>
+                <span class="cpx-skor"><b>{{ x.persen }}%</b><small>{{ x.nilai }} dari {{ x.maks }}</small></span>
+                <span><button type="button" class="cpx-ikon" @click="ubahLatihan(x)" aria-label="Ubah latihan" v-html="ikon.ubah"></button><button type="button" class="cpx-ikon" @click="hapusLatihan(x.id)" aria-label="Hapus latihan" v-html="ikon.hapus"></button></span>
+              </div>
             </template>
           </section>
 
@@ -395,29 +442,40 @@ const CpnsPrep = {
             </div>
           </section>
 
+          <section class="cpx-kartu cpx-lebar" v-show="tab === 'hari'">
+            <h3><span v-html="ikon.jadwal"></span>Persiapan hari tes SKD <small>{{ siapBawaan }} dari {{ bawaan.length }} siap</small></h3>
+            <div class="cpx-baris">
+              <span><b>{{ d.tglUjian ? tgl(d.tglUjian) + (d.jamSkd ? ', pukul ' + d.jamSkd : '') : 'Tanggal dan sesi belum diisi' }}</b><small>{{ d.tglUjian ? (hari(d.tglUjian) > 0 ? hari(d.tglUjian) + ' hari lagi' : hari(d.tglUjian) === 0 ? 'Hari ini. Semoga lancar!' : 'Sudah lewat') : 'Isi setelah jadwal dari instansimu keluar.' }}</small></span>
+              <button type="button" class="cpx-pil" v-if="jadwalSkd" @click="aturTes(jadwalSkd)">{{ d.tglUjian ? 'Ubah' : 'Isi tanggal' }}</button>
+            </div>
+            <p class="cpx-kata" v-if="jamTiba">Tiba paling lambat pukul {{ jamTiba }} <small>60 menit sebelum sesi, kecuali instansimu menentukan lain.</small></p>
+            <label class="cpx-label">Lokasi tes<input class="form-input" v-model.trim="d.lokasiSkd" maxlength="120" placeholder="Nama gedung dan kota"></label>
+            <a v-if="d.lokasiSkd" class="cpx-sumber" :href="'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(d.lokasiSkd)" target="_blank" rel="noopener noreferrer">Buka di Google Maps</a>
+            <label class="cpx-label">Ketentuan pakaian dari instansimu<input class="form-input" v-model.trim="d.pakaianSkd" maxlength="160" placeholder="Contoh: kemeja putih polos, bawahan hitam, sepatu hitam tertutup"></label>
+            <template v-if="!editBawaan">
+              <label v-for="x in bawaan" :key="x.id" class="cpx-cek"><input type="checkbox" v-model="d.bawaan[x.id]"> <span>{{ x.teks }}</span></label>
+              <button type="button" class="cpx-pil" @click="ubahDaftar">Ubah daftar</button>
+            </template>
+            <template v-else>
+              <div v-for="x in d.daftarBawaan" :key="x.id" class="cpx-isian"><input class="form-input" v-model="x.teks" maxlength="100" aria-label="Isi daftar"><button type="button" class="cpx-ikon" @click="hapusBawaan(x.id)" :aria-label="'Hapus ' + x.teks" v-html="ikon.hapus"></button></div>
+              <div class="cpx-isian"><input class="form-input" v-model="baruBawaan" maxlength="100" placeholder="Tambah persiapan lain" @keyup.enter="tambahBawaan"><button type="button" class="cpx-pil" @click="tambahBawaan">Tambah</button></div>
+              <button type="button" class="cpx-pil" @click="selesaiUbah">Selesai</button>
+              <button type="button" class="cpx-link" @click="resetBawaan">Kembalikan daftar awal</button>
+            </template>
+            <small class="cpx-sumber-jadwal">Daftar awal mengacu pada ketentuan umum CAT BKN. Aturan instansi bisa berbeda, jadi ikuti pengumuman SKD instansimu.</small>
+          </section>
+
           <section class="cpx-kartu cpx-lebar" v-show="tab === 'materi'">
             <h3><span v-html="ikon.materi"></span>Materi SKD <small>klik topik untuk ganti status</small></h3>
             <div class="cpx-grid cpx-tiga">
               <div v-for="k in kisi" :key="k.s" class="cpx-materi" :data-s="k.s">
-                <h4>{{ k.s }} <small>{{ k.soal }} soal</small></h4>
+                <h4>{{ k.s }} <small>{{ k.soal }} soal, skor maksimal {{ maks[k.s.toLowerCase()] }}{{ syarat[k.s.toLowerCase()] ? ', ambang ' + syarat[k.s.toLowerCase()] : '' }}</small></h4>
                 <progress :value="nilaiMateri(k)" :max="k.topik.length * 2"></progress>
                 <button type="button" v-for="t in k.topik" :key="t" :class="'st' + status(k.s, t)" @click="putar(k.s, t)">
-                  <span>{{ t }}<small v-if="k.s === 'TIU'">{{ fokusTiu[t] }}</small></span><em>{{ statusNama[status(k.s, t)] }}</em>
+                  <span>{{ t }}<small>{{ fokusTiu[t] || cakupan[t] }}</small></span><em>{{ statusNama[status(k.s, t)] }}</em>
                 </button>
               </div>
             </div>
-          </section>
-
-          <section class="cpx-kartu cpx-lebar" v-show="tab === 'lencana'">
-            <h3><span v-html="ikon.lencana"></span>Lencana <small>{{ lencana.filter(l => l.dapat).length }} dari {{ lencana.length }}</small> <button type="button" class="cf-btn-primary cpx-aksi" @click="buka('kelola')"><span v-html="ikon.ubah"></span> Kelola</button><button type="button" class="cf-btn-primary cpx-aksi" style="margin-left:8px" @click="bukaLencana()">+ Tambah</button></h3>
-            <p v-if="!lencana.length">Belum ada lencana. Klik + Tambah untuk membuat targetmu sendiri.</p>
-            <ul class="cpx-lencana">
-              <li v-for="l in lencana" :key="l.id" :class="{ dapat: l.dapat }">
-                <button type="button" v-if="l.jenis === 'manual'" class="cpx-tanda" :aria-pressed="l.dapat" :aria-label="'Tandai tercapai: ' + l.nama" @click="centangLencana(l.id)">{{ l.dapat ? '✓' : '' }}</button>
-                <i v-else>{{ l.dapat ? '✓' : '' }}</i>
-                <b>{{ l.nama }}</b><small>{{ l.syarat }}</small>
-              </li>
-            </ul>
           </section>
         </div>
       </fieldset>
@@ -441,18 +499,16 @@ const CpnsPrep = {
                 <div class="cpx-pilih" role="group" aria-label="Jenis ujian">
                   <button type="button" v-for="k in ['SKD', 'SKB']" :key="k" :aria-pressed="fb.ujian === k" @click="fb.ujian = k">{{ k }}</button>
                 </div>
-                <label class="cpx-label" v-if="fb.ujian === 'SKD'">Subtes<select class="form-input" v-model="fb.subtes">
+                <label class="cpx-label" v-if="fb.ujian === 'SKD'">Subtes<select class="form-input" v-model="fb.subtes" @change="fb.topik = ''">
                   <option v-if="fb.jenis === 'Tryout'" value="">Semua subtes</option>
                   <option>TIU</option><option>TKP</option><option>TWK</option>
                 </select></label>
                 <div class="cpx-combo">
-                  <label class="cpx-label">Materi<input class="form-input" v-model="fb.topik" autocomplete="off" role="combobox" :aria-expanded="bukaTopik && saranTopik.length > 0"
-                    :placeholder="fb.ujian === 'SKB' ? 'Mis. peraturan sesuai formasi' : 'Pilih atau ketik sendiri'"
-                    @focus="bukaTopik = true; aktif = -1" @click="bukaTopik = true" @input="bukaTopik = true; aktif = -1" @blur="bukaTopik = false"
-                    @keydown.down.prevent="geserTopik(1)" @keydown.up.prevent="geserTopik(-1)" @keydown.enter="enterTopik" @keydown.esc="escTopik"></label>
-                  <ul v-if="bukaTopik && saranTopik.length" class="cpx-daftar" role="listbox">
-                    <li v-for="(t, i) in saranTopik" :key="t" role="option" :aria-selected="fb.topik === t" :class="{ aktif: i === aktif }" @mousedown.prevent="pilihTopik(t)">{{ t }}</li>
-                  </ul>
+                  <label class="cpx-label" v-if="fb.ujian === 'SKD' && fb.subtes">Materi<select class="form-input" v-model="fb.topik">
+                    <option value="">Semua materi {{ fb.subtes }} (campuran)</option>
+                    <option v-for="t in topikJadwal" :key="t">{{ t }}</option>
+                  </select></label>
+                  <label class="cpx-label" v-else-if="fb.ujian === 'SKB'">Materi<input class="form-input" v-model="fb.topik" placeholder="Mis. peraturan sesuai formasi"></label>
                 </div>
                 <label class="cpx-label">Tanggal<input class="form-input" type="date" v-model="fb.mulai"></label>
                 <div class="cpx-duo">
@@ -507,25 +563,6 @@ const CpnsPrep = {
             </template>
               </div>
 
-              <template v-else-if="modal === 'kelola'">
-                <p v-if="!lencana.length">Belum ada lencana.</p>
-                <div v-for="l in lencana" :key="l.id" class="cpx-baris">
-                  <span><b>{{ l.nama }}</b><small>{{ l.syarat }}</small></span>
-                  <span><button type="button" class="cpx-ikon" @click="bukaLencana(l)" :aria-label="'Ubah ' + l.nama" v-html="ikon.ubah"></button><button type="button" class="cpx-ikon" @click="hapusLencana(l)" :aria-label="'Hapus ' + l.nama" v-html="ikon.hapus"></button></span>
-                </div>
-              </template>
-
-              <form v-else-if="modal === 'lencana'" @submit.prevent="simpanLencana">
-                <label class="cpx-label">Nama lencana<input class="form-input" v-model="fl.nama" maxlength="40" placeholder="Mis. Jago TIU"></label>
-                <label class="cpx-label">Cara terbuka<select class="form-input" v-model="fl.jenis" @change="fl.target = jenisLencana[fl.jenis].contoh">
-                  <optgroup v-for="g in grupLencana" :key="g.grup" :label="g.grup"><option v-for="[k, x] in g.isi" :key="k" :value="k">{{ x.nama }}</option></optgroup>
-                </select></label>
-                <label class="cpx-label" v-if="jenisLencana[fl.jenis] && jenisLencana[fl.jenis].contoh">Target angka<input class="form-input" type="number" min="1" step="1" :max="jenisLencana[fl.jenis].maks" v-model.number="fl.target"></label>
-                <label class="cpx-label">Keterangan<input class="form-input" v-model="fl.syarat" maxlength="60" placeholder="Boleh dikosongkan"></label>
-                <p class="cpx-err" v-if="errL">{{ errL }}</p>
-                <button class="cf-btn-primary cpx-besar" type="submit">{{ fl.id ? 'Simpan perubahan' : 'Tambah lencana' }}</button>
-              </form>
-
               <form v-else-if="modal === 'skor'" @submit.prevent="tambahSkor">
                 <p class="cpx-to"><b>{{ editS ? 'Ubah nilai' : 'Tryout selesai' }}</b> {{ f.tgl ? tgl(f.tgl) : '' }}<small>{{ f.nama || 'Tryout SKD' }}</small></p>
                 <div class="cpx-duo cpx-trio">
@@ -536,6 +573,18 @@ const CpnsPrep = {
                 <p class="cpx-err" v-if="errS">{{ errS }}</p>
                 <button class="cf-btn-primary cpx-besar" type="submit">Simpan nilai</button>
                 <button type="button" class="cpx-link" v-if="tagihan" @click="batalCentang">Ternyata belum selesai, batalkan centang</button>
+              </form>
+
+              <form v-else-if="modal === 'latihan'" @submit.prevent="simpanLatihan">
+                <p class="cpx-to"><b>{{ fl.subtes }}{{ fl.topik ? ', ' + fl.topik : '' }}</b><small>{{ tgl(fl.tgl) }}</small></p>
+                <div class="cpx-duo">
+                  <label>Nilaimu<input class="form-input" type="number" min="0" v-model.number="fl.nilai"></label>
+                  <label>Nilai maksimal<input class="form-input" type="number" min="1" v-model.number="fl.maks" placeholder="Mis. jumlah soal"></label>
+                </div>
+                <p class="cpx-err" v-if="errL">{{ errL }}</p>
+                <button class="cf-btn-primary cpx-besar" type="submit">Simpan nilai</button>
+                <button type="button" class="cpx-link" v-if="tagihan" @click="lewatiNilai">Tidak ada nilai, lewati</button>
+                <button type="button" class="cpx-link" v-if="tagihan" @click="batalCentang">Belum selesai, batalkan centang</button>
               </form>
 
               <template v-else-if="modal === 'riwayat'">
@@ -578,13 +627,27 @@ const CpnsPrep = {
         </div>
       </teleport>
     </template>
+    <teleport to="body">
+      <div v-if="rayakan" class="cpr" @click.self="rayakan = null">
+        <div class="cpr-konfeti" aria-hidden="true">
+          <i v-for="n in (rayakan.besar ? 80 : 36)" :key="n" :style="{ left: (n * 37 % 100) + '%', animationDelay: (n % 12) * 0.12 + 's', animationDuration: 2.4 + (n % 5) * 0.35 + 's', background: ['#C84664', '#E0A93B', '#7C9A72', '#5B8DEF', '#F28CA6'][n % 5] }"></i>
+        </div>
+        <div class="cpr-kartu" role="dialog" aria-modal="true" :aria-label="rayakan.judul">
+          <div class="cpr-emoji" aria-hidden="true">{{ rayakan.emoji }}</div>
+          <h3>{{ rayakan.judul }}</h3>
+          <p class="cpr-total">{{ rayakan.total }} <small>dari 550</small></p>
+          <ul><li v-for="p in rayakan.poin" :key="p">{{ p }}</li></ul>
+          <button type="button" class="cf-btn-primary" @click="rayakan = null">Lanjut semangat!</button>
+        </div>
+      </div>
+    </teleport>
     <career-nav-fab current="cpnsPrep"></career-nav-fab>
   </div>`,
   data() {
     return {
-      d: null, bukaTopik: false, aktif: -1, modal: null, errS: '', ft: {}, namaHari: NAMA_HARI, ikon: IKON, kisi: KISI, tab: 'belajar', pilihTahap: '', agendaOpen: false, rentangHari: 7, tick: 0, statusNama: STATUS, ambang: AMBANG, maks: MAKS,
-      ftes: {}, errT: '', jenisLencana: SYARAT_LENCANA, fl: {}, errL: '', tagihan: null, editS: null,
-      fokusTiu: FOKUS_TIU, subtesList: SUBTES, subtes: 'TIU', durasi: 25, sekarang: Date.now(), pesan: '', kuis: null,
+      d: null, bukaTopik: false, aktif: -1, modal: null, errS: '', ft: {}, namaHari: NAMA_HARI, ikon: IKON, kisi: KISI, tab: 'jadwal', pilihTahap: '', agendaOpen: false, rentangHari: 7, tick: 0, statusNama: STATUS, ambang: AMBANG, maks: MAKS,
+      ftes: {}, errT: '', rayakan: null, tagihan: null, editS: null,
+      jenisNilai: 'to', urutNilai: true, semua: false, errL: '', fl: { id: null, subtes: 'TWK', topik: '', nama: '', tgl: isoLokal(new Date()), nilai: '', maks: '' }, editBawaan: false, baruBawaan: '', fokusTiu: FOKUS_TIU, cakupan: CAKUPAN, subtesList: SUBTES, subtes: 'TIU', durasi: 25, sekarang: Date.now(), pesan: '', kuis: null,
       f: { twk: '', tiu: '', tkp: '' },
       fj: { nama: '', mulai: '', akhir: '' }, editJ: null, errJ: '',
       fb: { id: null, jenis: 'Mandiri', ujian: 'SKD', subtes: 'TIU', topik: '', ket: '', sumber: '', materi: '', hari: [], jam: '19:00', jamAkhir: '20:00', mulai: isoLokal(new Date()), akhir: '' }, errB: '',
@@ -594,7 +657,7 @@ const CpnsPrep = {
     hariIni() { return isoLokal(new Date(this.sekarang)); },
     urut() { return [...this.d.jadwal].sort((a, b) => a.mulai.localeCompare(b.mulai)); },
     next() { return this.d.jadwal.filter(j => this.hari(j.akhir) >= 0 && !j.beres && !gugur(this.d, j)).sort((a, b) => a.akhir.localeCompare(b.akhir))[0]; },
-    tglUjian() { return this.d.tglUjian || (this.d.jadwal.find(j => j.nama === 'SKD') || {}).mulai || '2027-02-02'; },
+    tglUjian() { return this.d.tglUjian || (this.d.jadwal.find(j => tesDari(j) === 'skd') || {}).mulai || '2027-02-02'; },
     belumLolos() { const k = Object.keys(GERBANG).find(x => this.d.hasil[x] === 'gagal'); return k ? GERBANG[k][1] : ''; },
     judulHero() {
       if (this.belumLolos) return `Belum lolos ${this.belumLolos} kali ini`;
@@ -610,10 +673,6 @@ const CpnsPrep = {
       const j = this.d.jadwal.find(x => /sanggah/i.test(x.nama));
       if (this.d.hasil.adm !== 'gagal' || !j || this.hari(j.akhir) < 0) return '';
       return `Kamu masih bisa mengajukan sanggah: ${this.rentang(j.mulai, j.akhir)}. Kalau sanggahmu diterima, ganti jadi Lulus.`;
-    },
-    grupLencana() {
-      const isi = Object.entries(SYARAT_LENCANA);
-      return [...new Set(isi.map(([, x]) => x.grup))].map(grup => ({ grup, isi: isi.filter(([, x]) => x.grup === grup) }));
     },
     dipilih() { return this.urut.find(j => this.kunci(j) === this.pilihTahap) || this.next || this.urut[this.urut.length - 1]; },
     kartuInfo() {
@@ -642,8 +701,7 @@ const CpnsPrep = {
       ];
     },
     daftarTab() {
-      return [['belajar', 'Belajar'], ['tryout', 'Tryout' + (this.d.skor.length ? ` (${this.d.skor.length})` : '')], ['materi', `Materi ${this.persenMateri}%`],
-        ['lencana', `Lencana ${this.lencana.filter(l => l.dapat).length}/${this.lencana.length}`]];
+      return [['jadwal', 'Jadwal CPNS'], ['belajar', 'Belajar'], ['tryout', 'Tryout' + (this.d.skor.length ? ` (${this.d.skor.length})` : '')], ['materi', `Materi ${this.persenMateri}%`], ['hari', 'Hari Tes']];
     },
     tampilBulatan() { return this.bulatan.length > 0 && !this.belumLolos && this.d.hasil.skd !== 'lulus'; },
     infoSkd() {
@@ -736,34 +794,43 @@ const CpnsPrep = {
         hariIni: depan.filter(e => e.date === today && !e.done).length, sisa: depan.filter(e => !e.done).length,
       };
     },
-    saranTopik() {
-      if (this.fb.ujian !== 'SKD') return [];
-      const semua = KISI.filter(k => !this.fb.subtes || k.s === this.fb.subtes).flatMap(k => k.topik);
-      const cari = (this.fb.topik || '').trim().toLowerCase();
-      return !cari || semua.some(t => t.toLowerCase() === cari) ? semua : semua.filter(t => t.toLowerCase().includes(cari));
+    jadwalSkd() { return this.d.jadwal.find(j => tesDari(j) === 'skd'); },
+    bawaan() { return this.d.daftarBawaan || BAWAAN; },
+    tabelTO() {
+      const rank = [...this.d.skor].sort((a, b) => this.total(b) - this.total(a)).map(x => x.id);
+      const list = this.daftarTO.map(x => ({ ...x, rank: rank.indexOf(x.id) + 1 }));
+      return this.urutNilai ? list.sort((a, b) => a.rank - b.rank) : list;
+    },
+    daftarLatihan() {
+      const materi = this.jenisNilai === 'materi';
+      return this.d.latihan.filter(x => !!x.topik === materi).map(x => ({ ...x, persen: Math.round(x.nilai / x.maks * 100) }))
+        .sort((a, b) => b.persen - a.persen || b.tgl.localeCompare(a.tgl));
+    },
+    rekapMateri() {
+      const g = {};
+      this.daftarLatihan.filter(x => x.topik).forEach(x => (g[x.subtes + x.topik] = g[x.subtes + x.topik] || []).push(x));
+      return Object.entries(g).map(([kunci, l]) => ({ kunci, subtes: l[0].subtes, topik: l[0].topik, n: l.length,
+        rata: Math.round(l.reduce((n, x) => n + x.persen, 0) / l.length), top: Math.max(...l.map(x => x.persen)) }))
+        .sort((a, b) => a.rata - b.rata);
+    },
+    jamTiba() {
+      if (!this.d.tglUjian || !this.d.jamSkd) return '';
+      const m = (menit(this.d.jamSkd) + 1380) % 1440;
+      return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    },
+    siapBawaan() { return this.bawaan.filter(x => this.d.bawaan[x.id]).length; },
+    topikJadwal() {
+      const daftar = (KISI.find(k => k.s === this.fb.subtes) || { topik: [] }).topik;
+      // topik lama yang diketik sendiri tetap muncul supaya tidak hilang saat jadwal diubah
+      return this.fb.topik && !daftar.includes(this.fb.topik) ? [...daftar, this.fb.topik] : daftar;
     },
     judulModal() {
       return { belajar: this.fb.id ? 'Ubah jadwal' : 'Tambah jadwal', cpns: this.editJ ? 'Ubah jadwal CPNS' : 'Tambah jadwal CPNS',
-        lencana: this.fl.id ? 'Ubah lencana' : 'Tambah lencana', timer: 'Timer fokus', kelola: 'Kelola lencana', kelolaJadwal: 'Kelola jadwal CPNS', tes: 'Tanggal tes ' + (this.ftes.nama || '') + '-ku', skor: this.editS ? 'Ubah nilai tryout' : 'Isi nilai tryout', riwayat: 'Riwayat skor', target: 'Ubah formasi', kuis: 'Sidequest: Hitung cepat TIU' }[this.modal] || '';
+        timer: 'Timer fokus', kelolaJadwal: 'Kelola jadwal CPNS', tes: 'Tanggal tes ' + (this.ftes.nama || '') + '-ku', latihan: 'Nilai latihan', skor: this.editS ? 'Ubah nilai tryout' : 'Isi nilai tryout', riwayat: 'Riwayat skor', target: 'Ubah formasi', kuis: 'Sidequest: Hitung cepat TIU' }[this.modal] || '';
     },
     garis() {
       const t = this.urutTO.slice(-12).map(this.total);
       return t.map((v, i) => `${5 + i * 290 / (t.length - 1)},${85 - v / 550 * 80}`).join(' ');
-    },
-    lencana() {
-      const skor = this.d.skor, tertinggi = (f) => Math.max(0, ...skor.map(f));
-      const nilai = {
-        menit: this.totalMenit, jam: this.totalMenit / 60, streak: this.streak,
-        sesi: Object.values(this.d.log).reduce((n, l) => n + Object.keys(l.sesi).length, 0),
-        tryout: skor.length, lolos: skor.filter(this.lolos).length, skor: tertinggi(this.total),
-        twk: tertinggi(x => x.twk), tiu: tertinggi(x => x.tiu), tkp: tertinggi(x => x.tkp),
-        materi: this.persenMateri, kuis: this.d.kuisTerbaik || 0,
-      };
-      const tahap = {
-        daftar: this.d.jadwal.some(j => /^pendaftaran/i.test(j.nama) && j.beres),
-        adm: this.d.hasil.adm === 'lulus', skd: this.d.hasil.skd === 'lulus', skb: this.d.hasil.skb === 'lulus',
-      };
-      return this.d.lencana.map(l => ({ ...l, dapat: l.jenis === 'manual' ? !!l.selesai : l.jenis in tahap ? tahap[l.jenis] : nilai[l.jenis] >= l.target }));
     },
     kata() { return SEMANGAT[Math.abs(selisih('2026-01-01', this.hariIni)) % SEMANGAT.length]; },
     pilihanMenit() { return this.subtes === 'Tryout' ? [MENIT_SKD] : [15, 25, 45]; },
@@ -777,9 +844,17 @@ const CpnsPrep = {
     antreSkor(v) {
       if (!v) return;
       const [date, id] = v.split('|');
+      const b = this.d.belajar.find(x => String(x.id) === id);
+      const m = b && b.materi.match(/SKD (TWK|TIU|TKP)(?:: (.*))?$/i);
+      if (m) {
+        this.errL = '';
+        this.fl = { id: null, subtes: m[1].toUpperCase(), topik: m[2] || '', nama: b.ket || '', tgl: date, nilai: '', maks: '' };
+        this.buka('latihan');
+        this.tagihan = { date, id };
+        return;
+      }
       this.buka('skor');
       this.tagihan = { date, id };
-      const b = this.d.belajar.find(x => String(x.id) === id);
       Object.assign(this.f, { tgl: date, nama: b ? [b.topik || b.materi, b.ket].filter(Boolean).join(', ') : '' });
     },
     d: { deep: true, handler(v) { if (!v) return; syncDailyN(v); WorkspaceStorage.setItem(CPNS_KEY, JSON.stringify(v)); } },
@@ -787,13 +862,20 @@ const CpnsPrep = {
   async mounted() {
     await globalThis._workspaceStorageReady;
     const d = loadCpns();
-    // lencana disetel ulang dari kosong, cukup sekali
-    if (d && !d.lencanaKosong) Object.assign(d, { lencana: [], lencanaKosong: true });
     // nama topik figural berubah: status yang sudah ditandai ikut dipindah
     if (d) [['Figural: serial', 'Figural serial'], ['Figural: analogi', 'Analogi figural']].forEach(([lama, baru]) => {
       if (!d.materi['TIU:' + lama]) return;
       d.materi['TIU:' + baru] = d.materi['TIU:' + lama];
       delete d.materi['TIU:' + lama];
+    });
+    if (d) GANTI_TOPIK.forEach(([sub, lama, baru]) => {
+      if (d.materi[sub + ':' + lama]) { d.materi[sub + ':' + baru] = d.materi[sub + ':' + lama]; delete d.materi[sub + ':' + lama]; }
+      (d.belajar || []).forEach(b => {
+        if (b.topik !== lama) return;
+        b.topik = baru;
+        b.materi = b.materi.replace(': ' + lama, ': ' + baru);
+      });
+      (d.latihan || []).forEach(x => { if (x.topik === lama) x.topik = baru; });
     });
     if (d && !d.sejak) d.sejak = isoLokal(new Date());
     this.d = d;
@@ -849,9 +931,8 @@ const CpnsPrep = {
       return { batal, lewat: (lewat && !batal) || beres, jalan: !batal && !beres && !lewat && this.hari(j.mulai) <= 0, kini: j === this.next };
     },
     kunci(j) { return j.nama + j.mulai + j.akhir; },
-    namaPendek(j) {
-      return j.sendiri ? j.nama : j.nama.replace(/ di SSCASN$/i, '').replace(/^Pengumuman jadwal & lokasi /i, 'Jadwal ').replace(/^Pengumuman hasil /i, 'Hasil ').replace(/ penetapan /i, ' ');
-    },
+    namaPendek(j) { const x = infoTahap(j); return x ? x[1] : j.nama; },
+    panduan(j) { const x = infoTahap(j); return x ? x[2] : ''; },
     tglPendek(t) { return this.tgl(t).replace(/ \d{4}$/, ''); },
     rentangPendek(j) {
       const a = this.tglPendek(j.mulai), b = this.tglPendek(j.akhir);
@@ -873,7 +954,7 @@ const CpnsPrep = {
     },
     tandaTahap(j) {
       const t = this.tahap(j);
-      if (t.kini) return t.jalan ? 'Kamu di sini' : 'Berikutnya';
+      if (t.kini) return t.jalan ? 'Tahap saat ini' : 'Berikutnya';
       if (t.batal) return 'Tidak diikuti';
       return t.jalan ? 'Berjalan' : '';
     },
@@ -1076,23 +1157,10 @@ const CpnsPrep = {
       const b = this.d.belajar.find(x => String(x.id) === String(e.id).split('_')[3]);
       return b ? b.sumber || '' : '';
     },
-    pilihTopik(t) { this.fb.topik = t; this.bukaTopik = false; },
-    geserTopik(n) {
-      const total = this.saranTopik.length;
-      if (!total) return;
-      this.bukaTopik = true;
-      this.aktif = (Math.max(this.aktif, n > 0 ? -1 : 0) + n + total) % total;
-      this.$nextTick(() => { const el = document.querySelector('.cpx-daftar .aktif'); if (el) el.scrollIntoView({ block: 'nearest' }); });
-    },
-    enterTopik(e) {
-      if (!this.bukaTopik || !this.saranTopik[this.aktif]) return;
-      e.preventDefault();
-      this.pilihTopik(this.saranTopik[this.aktif]);
-    },
-    escTopik(e) { if (this.bukaTopik && this.saranTopik.length) { e.stopPropagation(); this.bukaTopik = false; } },
     pilihJenis(k) {
       this.fb.jenis = k;
       this.fb.subtes = k === 'Tryout' ? '' : this.fb.subtes || 'TIU';
+      if (!this.fb.subtes) this.fb.topik = '';
     },
     batalBelajar() {
       this.modal = null;
@@ -1128,41 +1196,85 @@ const CpnsPrep = {
       // TWK & TIU: benar 5, salah/kosong 0, jadi nilainya selalu kelipatan 5
       if (twk % 5 || tiu % 5 || !Number.isInteger(tkp)) { this.errS = 'TWK dan TIU harus kelipatan 5, TKP harus angka bulat.'; return; }
       if (this.editS) {
-        Object.assign(this.d.skor.find(x => x.id === this.editS), { twk, tiu, tkp });
+        const s = this.d.skor.find(x => x.id === this.editS);
+        const berubah = s.twk !== twk || s.tiu !== tiu || s.tkp !== tkp;
+        Object.assign(s, { twk, tiu, tkp });
         this.tutup();
+        if (berubah) this.rayakan = this.pencapaian(s, this.d.skor.filter(x => x.id !== s.id));
       } else if (this.tagihan) {
         const { date, id } = this.tagihan, sesi = this.d.log[date] && this.d.log[date].sesi[id];
-        this.d.skor.unshift({ id: Date.now(), tgl: date, nama: this.f.nama, twk, tiu, tkp });
+        const s = { id: Date.now(), tgl: date, nama: this.f.nama, twk, tiu, tkp };
+        this.rayakan = this.pencapaian(s, this.d.skor);
+        this.d.skor.unshift(s);
         if (sesi) delete sesi.tanya;
         this.pesan = `Nilai tryout tersimpan, total ${twk + tiu + tkp}.`;
         this.lepasTagihan();
       }
     },
-    bukaLencana(l) {
-      this.errL = '';
-      this.fl = l ? { id: l.id, nama: l.nama, syarat: l.syarat, jenis: l.jenis, target: l.target } : { id: null, nama: '', syarat: '', jenis: 'jam', target: SYARAT_LENCANA.jam.contoh };
-      this.buka('lencana');
+    ubahLatihan(x) { const { persen, ...v } = x; this.errL = ''; this.fl = v; this.buka('latihan'); },
+    lewatiNilai() {
+      const { date, id } = this.tagihan, sesi = this.d.log[date] && this.d.log[date].sesi[id];
+      if (sesi) delete sesi.tanya;
+      this.lepasTagihan();
     },
-    simpanLencana() {
-      const f = this.fl, nama = f.nama.trim(), j = SYARAT_LENCANA[f.jenis], angka = !!j.contoh;
-      if (!nama) { this.errL = 'Isi nama lencana.'; return; }
-      if (angka && !(f.target > 0)) { this.errL = 'Target harus angka lebih dari 0.'; return; }
-      if (angka && j.maks && f.target > j.maks) { this.errL = `Target maksimal ${j.maks}.`; return; }
-      const lama = this.d.lencana.find(x => x.id === f.id);
-      const baru = {
-        id: f.id || Date.now(), nama, jenis: f.jenis, target: angka ? f.target : 1, selesai: !!(lama && lama.selesai),
-        syarat: f.syarat.trim() || (angka ? `${j.nama}: ${f.target}` : j.nama),
-      };
-      if (lama) this.d.lencana.splice(this.d.lencana.indexOf(lama), 1, baru);
-      else this.d.lencana.push(baru);
-      if (lama) this.modal = 'kelola'; else this.tutup();
+    simpanLatihan() {
+      const f = this.fl;
+      if (typeof f.nilai !== 'number' || !(f.maks > 0) || f.nilai < 0 || f.nilai > f.maks) { this.errL = 'Isi kedua nilai. Nilaimu tidak boleh melebihi nilai maksimal.'; return; }
+      const baru = { ...f, id: f.id || Date.now() };
+      const i = this.d.latihan.findIndex(v => v.id === baru.id);
+      if (i >= 0) this.d.latihan.splice(i, 1, baru); else this.d.latihan.push(baru);
+      if (this.tagihan) this.lewatiNilai(); else this.tutup();
     },
-    centangLencana(id) { const l = this.d.lencana.find(x => x.id === id); l.selesai = !l.selesai; },
-    hapusLencana(l) {
-      if (!confirm(`Hapus lencana "${l.nama}"?`)) return;
-      this.d.lencana = this.d.lencana.filter(x => x.id !== l.id);
+    hapusLatihan(id) { if (confirm('Hapus nilai latihan ini?')) this.hapus('latihan', id); },
+    // Apa yang patut dirayakan dari nilai s, dibandingkan tryout lain (lain)
+    pencapaian(s, lain) {
+      const a = this.syarat, lulus = this.lolos(s), poin = [];
+      const tembus = ['twk', 'tiu', 'tkp'].filter(x => a[x] && s[x] >= a[x]);
+      tembus.forEach(x => poin.push(`✓ ${x.toUpperCase()} ${s[x]} tembus ambang ${a[x]}`));
+      let rekor = false;
+      if (lain.length) {
+        [['twk', 'TWK'], ['tiu', 'TIU'], ['tkp', 'TKP'], ['total', 'Total']].forEach(([x, nama]) => {
+          const nilai = (v) => x === 'total' ? this.total(v) : v[x];
+          const lama = Math.max(...lain.map(nilai));
+          if (nilai(s) > lama) { rekor = true; poin.push(`★ Rekor ${nama}: ${lama} → ${nilai(s)}`); }
+        });
+      }
+      const target = [500, 450, 400, 350].find(t => this.total(s) >= t && lain.every(v => this.total(v) < t));
+      if (target) poin.unshift(`🏆 Pertama kali total tembus ${target}`);
+      if (!poin.length) return null;
+      const judul = lulus ? 'Lolos ambang batas!' : target ? `Tembus ${target}!` : rekor ? 'Rekor baru!'
+        : tembus.map(x => x.toUpperCase()).join(' & ') + ' tembus!';
+      return { besar: lulus || !!target, emoji: lulus ? '🎉' : target ? '🏆' : rekor ? '🚀' : '👏', judul, poin, total: this.total(s) };
+    },
+    pencapaianTerakhir() {
+      const t = this.terakhir, i = this.urutTO.findIndex(x => x.id === t.id);
+      return this.pencapaian(t, this.urutTO.slice(0, i));
     },
     lolos(s) { return ['twk', 'tiu', 'tkp'].every(x => s[x] >= this.syarat[x]) && this.total(s) >= this.syarat.total; },
+    ubahDaftar() {
+      if (!this.d.daftarBawaan) this.d.daftarBawaan = BAWAAN.map(x => ({ ...x }));
+      this.editBawaan = true;
+    },
+    tambahBawaan() {
+      const teks = this.baruBawaan.trim();
+      if (!teks) return;
+      this.d.daftarBawaan.push({ id: 'u' + Date.now(), teks });
+      this.baruBawaan = '';
+    },
+    hapusBawaan(id) {
+      this.d.daftarBawaan = this.d.daftarBawaan.filter(x => x.id !== id);
+      delete this.d.bawaan[id];
+    },
+    selesaiUbah() {
+      this.tambahBawaan();
+      this.d.daftarBawaan = this.d.daftarBawaan.filter(x => x.teks.trim());
+      this.editBawaan = false;
+    },
+    resetBawaan() {
+      if (!confirm('Kembalikan ke daftar awal? Item tambahanmu akan hilang.')) return;
+      this.d.daftarBawaan = null;
+      this.editBawaan = false;
+    },
     plus(n) { return n > 0 ? '+' + n : String(n); },
     total(s) { return s.twk + s.tiu + s.tkp; },
     hapus(list, id) { this.d[list] = this.d[list].filter(x => x.id !== id); },
@@ -1170,6 +1282,21 @@ const CpnsPrep = {
 };
 
 document.head.insertAdjacentHTML('beforeend', `<style>
+.cpx .cpx-tembus{display:inline-block;margin-left:6px;font-weight:700;color:var(--color-terracotta)}
+.cpr{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(40,25,20,.5);font-family:'Outfit',sans-serif}
+.cpr-konfeti{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1}
+.cpr-konfeti i{position:absolute;top:-20px;width:8px;height:14px;border-radius:2px;animation:cpr-jatuh linear both}
+.cpr-kartu{position:relative;width:360px;max-width:100%;max-height:90vh;overflow-y:auto;text-align:center;padding:26px 22px;border-radius:22px;background:var(--bg-card);color:var(--text-dark);border:2px solid var(--color-terracotta);animation:cpr-muncul .45s cubic-bezier(.2,1.6,.4,1) both}
+.cpr-emoji{font-size:58px;line-height:1.2}
+.cpr-kartu h3{margin:6px 0;font-size:22px}
+.cpr-total{margin:0;font-size:40px;font-weight:800;color:var(--color-terracotta)}
+.cpr-total small{font-size:12px;font-weight:400;color:var(--text-muted)}
+.cpr-kartu ul{list-style:none;margin:14px 0;padding:0;text-align:left;font-size:13px}
+.cpr-kartu li{padding:7px 11px;margin-bottom:5px;border-radius:9px;background:rgba(var(--color-terracotta-rgb),.1)}
+.cpr-kartu button{justify-content:center;width:100%}
+@keyframes cpr-jatuh{to{transform:translateY(105vh) rotate(720deg)}}
+@keyframes cpr-muncul{from{transform:scale(.6);opacity:0}}
+@media (prefers-reduced-motion:reduce){.cpr-konfeti{display:none}.cpr-kartu{animation:none}}
 .cpx{--a:var(--color-terracotta);--argb:var(--color-terracotta-rgb);--garis:var(--color-sand);font-family:'Outfit',sans-serif;color:var(--text-dark);font-size:13.5px}
 .cpx *{box-sizing:border-box}
 .cpx [data-s=TWK]{--c:var(--color-terracotta)}.cpx [data-s=TIU]{--c:var(--color-gold)}.cpx [data-s=TKP]{--c:var(--color-sage)}.cpx [data-s=Lainnya]{--c:var(--text-muted)}
@@ -1222,14 +1349,6 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .cpx-opsi button{padding:11px;border-radius:10px;border:1.5px solid var(--garis);background:var(--bg-cream);color:var(--text-dark);font-size:15px;font-weight:700}
 .cpx-opsi button.ya{background:#e8f3e6;border-color:#4d8a4a;color:#2f5f2d}
 .cpx-opsi button.salah{background:#fbe9e7;border-color:#c23939;color:#a12d2d}
-.cpx-lencana{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:10px;text-align:center}
-.cpx-lencana li{border:1.5px dashed var(--garis);border-radius:12px;padding:12px 8px;color:var(--text-muted)}
-.cpx-lencana li.dapat{border:1.5px solid rgba(var(--argb),.35);background:rgba(var(--argb),.07);color:var(--text-dark)}
-.cpx-lencana i{display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0 auto 6px;border-radius:50%;background:var(--garis);font-style:normal;font-weight:800;color:#fff}
-.cpx-lencana li.dapat i{background:var(--a)}
-.cpx .cpx-tanda:not(#_):not(#__){display:flex;align-items:center;justify-content:center;width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;margin:0 auto 6px;padding:0!important;border-radius:50%!important;border:2px dashed var(--a);background:var(--bg-cream);color:#fff;font-weight:800}
-.cpx .cpx-tanda[aria-pressed=true]:not(#_):not(#__){border-style:solid;background:var(--a)}
-.cpx-lencana li{display:flex;flex-direction:column;align-items:center;overflow-wrap:anywhere}
 .cpx-agenda{position:relative;z-index:30}
 .cpx-strip{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 12px;border-radius:14px;background:linear-gradient(135deg,rgba(var(--argb),.12),rgba(255,255,255,.6));border:1px solid rgba(var(--argb),.18);box-shadow:0 6px 22px rgba(140,100,70,.1)}
 .cpx .cpx-strip-judul{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:0;color:var(--text-dark);font-size:13px;flex-shrink:0}
@@ -1266,6 +1385,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .cpx .cpx-panah .cpx-svg{width:14px!important;height:14px!important;flex-shrink:0}
 .cpx-baris{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--garis)}
 .cpx-baris>span:last-child{flex-shrink:0}
+.cpx-baris>span:first-child{flex:1 1 auto;min-width:0}
 .cpx-materi progress{margin-bottom:10px}
 .cpx-materi button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;padding:9px 11px;margin-bottom:6px;border-radius:10px;border:1.5px solid var(--garis);background:var(--bg-card);color:var(--text-dark)}
 .cpx-materi button em{font-style:normal;font-size:11px;font-weight:700;color:var(--text-muted)}
@@ -1281,7 +1401,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .cpx-grafik{width:100%;margin:10px 0}
 .cpx-grafik polyline{fill:none;stroke:var(--a);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
 .cpx ol.cpx-alur{position:relative;display:flex;list-style:none;margin:0 0 8px;padding:4px 0 8px;overflow-x:auto}
-.cpx-alur li{position:relative;flex:1 0 92px;display:flex;justify-content:center}
+.cpx-alur li{position:relative;flex:1 0 104px;display:flex;justify-content:center}
 .cpx-alur li::before{content:'';position:absolute;top:13px;right:50%;width:100%;height:3px;background:var(--garis)}
 .cpx-alur li:first-child::before{display:none}
 .cpx .cpx-titik{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;border:0;background:none;padding:0 3px 4px;color:var(--text-dark);text-align:center;cursor:pointer}
@@ -1289,6 +1409,14 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .cpx-lulus{display:flex;gap:6px}
 .cpx-detail{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:10px 12px;border:1.5px solid var(--garis);border-radius:12px;background:var(--bg-cream)}
 .cpx-detail>span:first-child b{display:block;font-size:13px}
+.cpx .cpx-detail .cpx-panduan{margin-top:6px;font-size:12.5px;color:var(--text-dark)}
+.cpx .cpx-cek{display:flex;align-items:flex-start;gap:9px;padding:7px 0;cursor:pointer}
+.cpx .cpx-cek input{margin:2px 0 0;accent-color:var(--a)}
+.cpx .cpx-isian{display:flex;align-items:center;gap:8px}
+.cpx .cpx-isian input{flex:1;min-width:0}
+.cpx .cpx-sumber-jadwal{margin-top:10px}
+.cpx .cpx-acuan{margin:-6px 0 14px}
+.cpx-sumber-jadwal a{color:var(--a);font-weight:600}
 .cpx-aksi-tahap{display:flex;flex-wrap:wrap;gap:6px}
 .cpx .cpx-pil{border:1.5px solid var(--a);border-radius:99px;background:var(--bg-card);color:var(--a);padding:5px 14px;font-size:12px;font-weight:700}
 .cpx .cpx-pil[aria-pressed=true]{background:var(--a);color:#fff}
@@ -1401,6 +1529,50 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .cpx-garis,.cpx-pratinjau{display:none}
   .cpx-strip{justify-content:space-between}
 }
+/* Tata letak: satu kolom terpusat, satu topik per tab */
+.cpx{max-width:1180px;margin:0 auto;font-size:14px}
+.cpx .cpx-tab{gap:2px;margin:14px 0;padding:5px;border-radius:14px;box-shadow:var(--shadow-sm);scrollbar-width:none}
+.cpx .cpx-tab button{padding:11px 16px;border-radius:10px;font-size:13.5px;white-space:nowrap}
+.cpx .cpx-tab button:not([aria-selected=true]):hover{background:rgba(var(--argb),.08);color:var(--a)}
+.cpx .cpx-kartu{padding:22px 24px;box-shadow:none}
+.cpx h3{font-family:'Outfit',sans-serif;font-size:18px;margin-bottom:16px}
+.cpx .cpx-acuan{margin:-10px 0 20px;font-size:12px;line-height:1.6}
+.cpx h3 .cf-btn-ghost.cpx-aksi{margin:0 0 0 auto;padding:6px 12px;font-family:'Outfit',sans-serif}
+.cpx h3 .cf-btn-ghost.cpx-aksi+.cpx-aksi{margin-top:0}
+.cpx .cpx-detail{margin-top:8px;padding:16px 18px;border-left:4px solid var(--a)}
+.cpx .cpx-detail>span:first-child{flex:1 1 320px}
+.cpx .cpx-detail>span:first-child b{font-size:16px}
+.cpx .cpx-baris{padding:12px 0}
+.cpx .cpx-pil{min-height:36px}
+.cpx .form-input{min-height:42px}
+@media (max-width:760px){
+  .cpx .cpx-kartu{padding:16px}
+  .cpx ol.cpx-alur{flex-direction:column;overflow:visible}
+  .cpx .cpx-alur li{flex:none;justify-content:flex-start}
+  .cpx .cpx-alur li::before{top:-50%;left:13px;right:auto;width:3px;height:100%}
+  .cpx .cpx-titik{display:grid;grid-template-columns:30px 1fr;column-gap:12px;row-gap:0;text-align:left;padding:8px 0}
+  .cpx .cpx-titik i{grid-row:1/span 3;align-self:center;margin:0}
+  .cpx .cpx-titik em{justify-self:start;margin-top:3px}
+  .cpx .cpx-alur b{font-size:13.5px}
+  .cpx .cpx-alur small{font-size:12px}
+}
+.cpx .cpx-pilih{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.cpx .cpx-pilih button{border:1.5px solid var(--garis);border-radius:99px;background:var(--bg-card);color:var(--text-muted);padding:8px 15px;font-weight:700;font-size:12.5px}
+.cpx .cpx-pilih button[aria-pressed=true]{border-color:var(--a);background:rgba(var(--argb),.1);color:var(--a)}
+.cpx .cpx-rank{display:flex;align-items:center;gap:12px;padding:11px 12px;margin-bottom:7px;border:1.5px solid var(--garis);border-radius:12px}
+.cpx .cpx-rank.juara{border-color:var(--a);background:rgba(var(--argb),.06)}
+.cpx .cpx-rank>i{flex:0 0 28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(var(--argb),.12);color:var(--a);font-style:normal;font-weight:800}
+.cpx .cpx-rank>i+span,.cpx .cpx-rank>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.cpx .cpx-skor{text-align:right}
+.cpx .cpx-skor>b{font-size:20px}
+.cpx .cpx-skor small.ya{color:#2f5f2d;font-weight:700}
+.cpx .cpx-skor small.tidak{color:#a12d2d;font-weight:700}
+.cpx .cpx-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px 12px;align-items:end;margin-bottom:16px}
+.cpx .cpx-form .cpx-label{margin:0}
+.cpx .cpx-form .cf-btn-primary{margin:0 0 4px;min-height:42px}
+@media (max-width:600px){.cpx .cpx-rank{flex-wrap:wrap;gap:8px}}
+.cpx .cpx-materi button>span small{font-size:11.5px;line-height:1.45;font-weight:400}
+.cpx .cpx-materi button{text-align:left;align-items:center;gap:8px}
 </style>`);
 
 // Sinkron ke Daily N begitu web dibuka (jadwal dan kategori), tanpa harus membuka halaman CPNS dulu
