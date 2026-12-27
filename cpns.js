@@ -71,20 +71,20 @@ const BAWAAN = [
 ].map(([id, teks]) => ({ id, teks }));
 // [pola nama tersimpan, nama tampilan, yang perlu dilakukan peserta]. Urutan penting: yang lebih spesifik dulu
 const INFO_TAHAP = [
-  [/^pendaftaran/i, 'Pendaftaran', 'Kirim pendaftaran di SSCASN sebelum batas waktu, lalu simpan kartu pendaftaranmu.'],
+  [/^pendaftaran/i, 'Pendaftaran', 'Kirim pendaftaran di SSCASN sebelum batas waktu, lalu simpan kartu pendaftaran.'],
   [/hasil administrasi/i, 'Pengumuman Administrasi', 'Cek status kelulusan administrasi di akun SSCASN.'],
-  [/^seleksi administrasi/i, 'Seleksi Administrasi', 'Berkasmu diverifikasi instansi. Sambil menunggu, mulai latihan SKD.'],
+  [/^seleksi administrasi/i, 'Seleksi Administrasi', 'Berkas sedang diverifikasi instansi. Sambil menunggu, mulai latihan SKD.'],
   [/sanggah/i, 'Masa Sanggah', 'Jika tidak lulus dan punya dasar yang kuat, ajukan sanggahan lewat SSCASN.'],
-  [/jadwal.*SKD/i, 'Jadwal & Lokasi SKD', 'Catat tanggal, sesi, dan lokasi tesmu, lalu cetak kartu ujian.'],
-  [/hasil SKD/i, 'Pengumuman SKD', 'Cek apakah namamu masuk daftar peserta SKB.'],
+  [/jadwal.*SKD/i, 'Jadwal & Lokasi SKD', 'Catat tanggal, sesi, dan lokasi tes, lalu cetak kartu ujian.'],
+  [/hasil SKD/i, 'Pengumuman SKD', 'Cek apakah nama masuk daftar peserta SKB.'],
   [/^(pelaksanaan |tes )?SKD$/i, 'Tes SKD', 'Siapkan KTP dan kartu ujian, dan datang sesuai waktu yang ditentukan.'],
-  [/^SKB( CAT)?$/i, 'Tes SKB', 'Pelajari materi sesuai formasi dan cek ketentuan tes dari instansimu.'],
+  [/^SKB( CAT)?$/i, 'Tes SKB', 'Pelajari materi sesuai formasi dan cek ketentuan tes dari instansi.'],
   [/hasil akhir/i, 'Pengumuman Akhir', 'Cek hasil akhir seleksi di akun SSCASN.'],
   [/penetapan NIP/i, 'Penetapan NIP', 'Lengkapi Daftar Riwayat Hidup dan dokumen pemberkasan.'],
 ];
 const infoTahap = (j) => (!j.sendiri && INFO_TAHAP.find(x => x[0].test(j.nama.trim()))) || null;
 // Tahap yang kamu kerjakan sendiri, jadi bisa ditandai sudah
-const bisaDitandai = (j) => !!j.sendiri || !!tesDari(j) || /^pendaftaran|penetapan NIP/i.test(j.nama);
+const bisaDitandai = (j) => !!j.sendiri || !!tesDari(j) || /^pendaftaran|penetapan NIP|jadwal.*SKD/i.test(j.nama);
 // Tanggal tesmu, hanya kalau masih di dalam rentang jadwalnya
 function tesKu(d, j) {
   const k = tesDari(j);
@@ -130,7 +130,7 @@ function syncDailyN(d) {
         if (tes.tgl < today) return;
         const id = `manual_cpns_tes_${tes.nama}_${tes.tgl}_${tes.jam}`;
         const extra = tes.jam ? { time: tes.jam, timeVal: menit(tes.jam), allDay: false } : {};
-        mau.set(id, pengingat(id, tes.tgl, `[CPNS] Tes ${tes.nama}-ku`, 'Persiapan CPNS', extra));
+        mau.set(id, pengingat(id, tes.tgl, `[CPNS] Tes ${tes.nama}`, 'Persiapan CPNS', extra));
         return;
       }
       const titik = j.mulai === j.akhir ? [[j.mulai, '']] : [[j.mulai, 'Mulai: '], [j.akhir, 'Hari terakhir: ']];
@@ -159,6 +159,7 @@ function syncDailyN(d) {
   list.forEach(m => {
     // keterangan diperbarui tanpa mengganti id, supaya centangnya tidak hilang
     if (mau.has(m.id) && String(m.id).startsWith('manual_cpns_belajar_')) return hasil.push({ ...m, subtitle: mau.get(m.id).subtitle });
+    if (mau.has(m.id) && String(m.id).startsWith('manual_cpns_tes_')) return hasil.push({ ...m, title: mau.get(m.id).title });
     if (!String(m.id).startsWith('manual_cpns_') || mau.has(m.id)) return hasil.push(m);
     if (!(m.date < today)) return; // jadwalnya diubah/dihapus: buang
     // Yang sudah lewat tetap jadi riwayat; seri berulang dihentikan per kemarin
@@ -221,7 +222,7 @@ const KISI = [
   { s: 'TIU', nama: 'Intelegensia umum', soal: 35, topik: Object.keys(FOKUS_TIU) },
   { s: 'TKP', nama: 'Karakteristik pribadi', soal: 45, topik: ['Pelayanan publik', 'Jejaring kerja', 'Sosial budaya', 'Adaptasi terhadap perkembangan TIK', 'Profesionalisme', 'Anti radikalisme'] },
 ];
-const STATUS = ['Belum', 'Dipelajari', 'Paham'];
+const STATUS = ['Belum mulai', 'Latihan', 'Dikuasai'];
 const MAKS = { twk: 150, tiu: 175, tkp: 225 };
 // Nilai ambang batas SKD 2026, KepmenPANRB 674/2026
 const AMBANG = {
@@ -231,12 +232,12 @@ const AMBANG = {
 };
 const SEMANGAT = [
   'Satu sesi hari ini lebih berguna daripada rencana besar untuk besok.',
-  'Yang kamu kejar bukan sempurna, tapi naik sedikit dari tryout kemarin.',
+  'Targetnya bukan sempurna, tapi naik sedikit dari tryout kemarin.',
   'Capek boleh. Kurangi durasinya, jangan hilangkan sesinya.',
-  'Soal yang salah hari ini adalah soal yang bisa kamu jawab saat SKD.',
-  'Mulai 15 menit saja. Biasanya kamu akan lanjut.',
+  'Soal yang salah hari ini adalah soal yang bisa dijawab saat SKD.',
+  'Mulai 15 menit saja. Biasanya akan berlanjut.',
   'Kursi itu diisi orang yang tetap datang belajar di hari biasa.',
-  'Kerjakan yang paling lemah saat kepalamu masih segar.',
+  'Kerjakan yang paling lemah saat pikiran masih segar.',
 ];
 
 const svg = (isi) => `<svg class="cpx-svg" viewBox="0 0 24 24" aria-hidden="true">${isi}</svg>`;
@@ -277,22 +278,18 @@ const CpnsPrep = {
   <div class="cpx">
     <p v-if="!d">Memuat data… kalau tidak muncul, refresh halaman.</p>
     <template v-else>
-      <header class="cf-hero cf-hero--compact">
-        <div class="cpx-kepala">
-          <div>
-            <div class="cf-hero-badge"><span class="cf-hero-badge-dot"></span> Persiapan CPNS 2026</div>
-            <h2 class="cf-hero-title">{{ d.instansi || 'CPNS 2026–2027' }}</h2>
-            <p class="cf-hero-sub" v-if="d.formasi">{{ d.formasi }}</p>
-          </div>
-          <button type="button" class="cpx-pil" :disabled="d.archived" @click="buka('target')">Ubah formasi</button>
+      <header class="cpx-kepala">
+        <div>
+          <h2>{{ d.instansi || 'CPNS 2026–2027' }}</h2>
+          <p>{{ d.formasi || 'Persiapan CPNS' }}</p>
         </div>
-        <ul class="cpx-info">
-          <li v-for="k in kartuInfo" :key="k.label" :class="{ utama: k.utama }">
-            <span class="cpx-info-ikon" v-html="ikon[k.ikon]" aria-hidden="true"></span>
-            <small>{{ k.label }}</small><b>{{ k.nilai }}</b><small>{{ k.ket }}</small>
-          </li>
-        </ul>
+        <button type="button" class="cpx-pil" :disabled="d.archived" @click="buka('target')">Ubah formasi</button>
       </header>
+      <ul class="cpx-info">
+        <li v-for="k in kartuInfo" :key="k.label" :class="{ utama: k.utama }">
+          <small>{{ k.label }}</small><b>{{ k.nilai }}</b><small>{{ k.ket }}</small>
+        </li>
+      </ul>
 
       <p v-if="d.archived" class="cpx-kartu">Halaman ini diarsipkan (hanya bisa dibaca). <button type="button" class="cf-btn-primary" @click="d.archived = false">Aktifkan lagi</button></p>
 
@@ -301,103 +298,107 @@ const CpnsPrep = {
       </nav>
 
       <fieldset :disabled="d.archived">
-        <div class="cpx-grid">
-
-          <section class="cpx-kartu cpx-lebar" v-show="tab === 'jadwal'">
-            <h3><span v-html="ikon.seleksi"></span>Jadwal CPNS <button type="button" class="cf-btn-ghost cpx-aksi" @click="buka('kelolaJadwal')"><span v-html="ikon.ubah"></span> Kelola</button><button type="button" class="cf-btn-primary cpx-aksi" style="margin-left:8px" @click="bukaJadwal">+ Tambah</button></h3>
-            <small class="cpx-sumber-jadwal cpx-acuan">Acuan: Surat Kepala BKN No. 9002/2026 (21 Desember 2026). Jadwal dapat berubah, pantau pengumuman resmi di <a href="https://sscasn.bkn.go.id" target="_blank" rel="noopener noreferrer">sscasn.bkn.go.id</a>.</small>
+          <section class="cpx-kartu" v-show="tab === 'jadwal'">
+            <div class="cpx-judulbar">
+              <h3>Jadwal CPNS</h3>
+              <div><button type="button" class="cf-btn-ghost" @click="buka('kelolaJadwal')">Kelola</button><button type="button" class="cf-btn-primary" @click="bukaJadwal">+ Tambah</button></div>
+            </div>
             <p v-if="!urut.length">Belum ada jadwal.</p>
+            <div class="cpx-lintasan">
             <ol class="cpx-alur" ref="alur">
               <li v-for="(j, i) in urut" :key="kunci(j)" :class="[tahap(j), { pilih: dipilih && kunci(j) === kunci(dipilih) }]" :aria-current="j === next ? 'step' : null">
                 <button type="button" class="cpx-titik" @click="pilihTahap = kunci(j)" :title="j.nama" :aria-pressed="!!dipilih && kunci(j) === kunci(dipilih)">
+                  <span class="cpx-posisi"><em v-if="j === next">Posisi saat ini</em></span>
                   <i>{{ tandaBulat(j, i) }}</i>
                   <b>{{ namaPendek(j) }}</b>
-                  <small>{{ tesKu(d, j) ? 'Tesku ' + tglPendek(tesKu(d, j).tgl) : rentangPendek(j) }}</small>
-                  <em v-if="j === next">{{ tandaTahap(j) }}</em>
+                  <small>{{ tesKu(d, j) ? 'Tes ' + tglPendek(tesKu(d, j).tgl) : rentangPendek(j) }}</small>
                 </button>
               </li>
             </ol>
             <div class="cpx-detail" v-if="dipilih">
               <span>
-                <b>{{ namaPendek(dipilih) }}</b>
-                <small>{{ rentang(dipilih.mulai, dipilih.akhir) }} · {{ ketTahap(dipilih) }}</small>
-                <small class="cpx-panduan" v-if="panduan(dipilih) && !gugur(d, dipilih)">{{ panduan(dipilih) }}</small>
+                <small>Tahap {{ urut.findIndex(j => kunci(j) === kunci(dipilih)) + 1 }} dari {{ urut.length }} · {{ rentang(dipilih.mulai, dipilih.akhir) }}</small>
+                <b>{{ namaPendek(dipilih) }} <em>{{ ketTahap(dipilih) }}</em></b>
+                <small v-if="panduan(dipilih) && !gugur(d, dipilih)">{{ panduan(dipilih) }}</small>
               </span>
               <span class="cpx-aksi-tahap" v-if="!gugur(d, dipilih)">
                 <button type="button" class="cpx-pil" v-if="bisaDitandai(dipilih) && (dipilih.beres || hari(dipilih.mulai) <= 0)" :aria-pressed="!!dipilih.beres" @click="dipilih.beres = !dipilih.beres">{{ dipilih.beres ? '✓ Sudah' : 'Tandai sudah' }}</button>
-                <button type="button" class="cpx-pil" v-if="tesDari(dipilih)" @click="aturTes(dipilih)">{{ tesKu(d, dipilih) ? 'Ubah tanggal tes' : 'Isi tanggal tesku' }}</button>
+                <button type="button" class="cpx-pil" v-if="tesDari(dipilih)" @click="aturTes(dipilih)">{{ tesKu(d, dipilih) ? 'Ubah tanggal tes' : 'Isi tanggal tes' }}</button>
                 <span class="cpx-lulus" v-if="gerbangDari(dipilih) && (hari(dipilih.mulai) <= 0 || d.hasil[gerbangDari(dipilih)])" role="group" :aria-label="'Hasil ' + dipilih.nama">
                   <button type="button" class="cpx-pil" :aria-pressed="d.hasil[gerbangDari(dipilih)] === 'lulus'" @click="isiHasil(dipilih, 'lulus')">Lulus</button>
                   <button type="button" class="cpx-pil" :aria-pressed="d.hasil[gerbangDari(dipilih)] === 'gagal'" @click="isiHasil(dipilih, 'gagal')">Belum lulus</button>
                 </span>
               </span>
             </div>
+            </div>
             <p class="cpx-kata" v-if="infoSanggah">{{ infoSanggah }}</p>
+            <small class="cpx-kaki">Acuan: Surat Kepala BKN 9002/2026. Cek perubahan di <a href="https://sscasn.bkn.go.id" target="_blank" rel="noopener noreferrer">sscasn.bkn.go.id</a>.</small>
           </section>
 
-
-          <div class="cpx-agenda cpx-lebar" v-show="tab === 'belajar'" @click.stop>
-            <div class="cpx-strip">
-              <button type="button" class="cpx-strip-judul" @click="agendaOpen = !agendaOpen" :aria-expanded="agendaOpen">
-                <span>📢</span> <b>Agenda belajar</b>
-                <em v-if="agenda.hariIni">{{ agenda.hariIni }} hari ini</em>
-                <em v-if="agenda.lewat.length" class="merah">{{ agenda.lewat.length }} lewat</em>
-              </button>
-              <span class="cpx-garis"></span>
-              <div class="cpx-pratinjau">
-                <span v-if="!agenda.pratinjau.length">Belum ada jadwal belajar.</span>
-                <button type="button" v-for="e in agenda.pratinjau" :key="e.key" :class="{ merah: e.lewat }" @click="agendaOpen = true" :title="e.title">
-                  <i></i><b>{{ e.lbl }} {{ e.time }}</b><span>{{ e.title }}</span>
-                </button>
-              </div>
-              <button type="button" class="cpx-panah" :aria-expanded="agendaOpen" @click="agendaOpen = !agendaOpen" :aria-label="agendaOpen ? 'Tutup agenda' : 'Lihat semua agenda'" v-html="ikon.panah"></button>
+          <div class="cpx-dua" v-show="tab === 'belajar'">
+          <section class="cpx-kartu">
+            <div class="cpx-judulbar">
+              <h3>Jadwal belajar</h3>
+              <div><button type="button" class="cf-btn-ghost" @click="buka('timer')">{{ d.timer ? tampilTimer : 'Timer fokus' }}</button><button type="button" class="cf-btn-primary" @click="bukaBelajar">+ Tambah</button></div>
             </div>
-            <div class="cpx-pop" v-if="agendaOpen">
-              <div class="cpx-pop-atas">
-                <span>{{ agenda.sisa }} sesi belum selesai, {{ rentangHari }} hari ke depan</span>
-                <div class="gcal-view-toggle">
-                  <button type="button" class="gcal-view-btn" :class="{ active: rentangHari === 7 }" @click="rentangHari = 7">7 Hari</button>
-                  <button type="button" class="gcal-view-btn" :class="{ active: rentangHari === 30 }" @click="rentangHari = 30">30 Hari</button>
-                </div>
+            <p v-if="!d.belajar.length">Belum ada jadwal belajar.</p>
+            <div >
+              <div v-for="b in d.belajar" :key="b.id" class="cpx-baris">
+                <span><b>{{ b.materi }}</b><small>{{ ringkas(b) }}</small><small class="cpx-catatan" v-if="b.ket">{{ b.ket }}</small><template v-if="b.sumber"><a v-if="tautan(b.sumber)" class="cpx-sumber" :href="tautan(b.sumber)" target="_blank" rel="noopener noreferrer">Buka sumber</a><small v-else class="cpx-sumber">Sumber: {{ b.sumber }}</small></template></span>
+                <span><button type="button" class="cpx-ikon" @click="ubahBelajar(b)" :aria-label="'Ubah ' + b.materi" v-html="ikon.ubah"></button><button type="button" class="cpx-ikon" @click="hapusBelajar(b.id)" :aria-label="'Hapus ' + b.materi" v-html="ikon.hapus"></button></span>
               </div>
+            </div>
+          </section>
+          <section class="cpx-kartu">
+            <div class="cpx-judulbar">
+              <h3>Agenda <em v-if="agenda.lewat.length" class="cpx-merah">{{ agenda.lewat.length }} lewat</em></h3>
+              <div class="cpx-pilih" role="group" aria-label="Rentang agenda">
+                <button type="button" v-for="n in [7, 30]" :key="n" :aria-pressed="rentangHari === n" @click="rentangHari = n">{{ n }} hari</button>
+              </div>
+            </div>
+            <div class="cpx-gulung">
               <p v-if="!agenda.grup.length">Tidak ada jadwal di rentang ini.</p>
               <div v-for="g in agenda.grup" :key="g.key">
-                <div class="cpx-hari" :class="g.kelas"><b>{{ g.label }}</b><small>{{ g.date }}</small><span></span></div>
+                <div class="cpx-hari" :class="g.kelas"><b>{{ g.label }}</b><small>{{ g.date ? tglPendek(g.date) : '' }}</small><span></span></div>
                 <div v-for="e in g.isi" :key="e.key" class="cpx-entri" :class="{ selesai: e.done, kini: g.kelas === 'kini' }">
                   <i></i>
                   <time>{{ e.lewat ? e.date : e.time ? e.time + (e.endTime ? '–' + e.endTime : '') : 'Seharian' }}</time>
-                  <span class="cpx-isi"><button type="button" class="cpx-judul" @click="ubahDariAgenda(e)" title="Ubah jadwal">{{ e.title }}<small v-if="e.ket">{{ e.ket }}</small></button><template v-if="sumberDari(e)"><a v-if="tautan(sumberDari(e))" class="cpx-sumber" :href="tautan(sumberDari(e))" target="_blank" rel="noopener noreferrer">🔗 Buka sumber</a><small v-else class="cpx-sumber">Sumber: {{ sumberDari(e) }}</small></template></span>
-                  <em v-if="e.ulang">🔁</em>
+                  <span class="cpx-isi"><button type="button" class="cpx-judul" @click="ubahDariAgenda(e)" title="Ubah jadwal">{{ e.title }}<small v-if="e.ket">{{ e.ket }}</small></button><template v-if="sumberDari(e)"><a v-if="tautan(sumberDari(e))" class="cpx-sumber" :href="tautan(sumberDari(e))" target="_blank" rel="noopener noreferrer">Buka sumber</a><small v-else class="cpx-sumber">Sumber: {{ sumberDari(e) }}</small></template></span>
+                  <em v-if="e.ulang" title="Berulang">↻</em>
                   <button type="button" class="cpx-centang" @click="toggleAgenda(e)" :aria-pressed="e.done" :aria-label="'Tandai selesai: ' + e.title">✓</button>
                 </div>
               </div>
-              <button type="button" class="cpx-link" @click="bukaDailyN">Buka di Daily N</button>
             </div>
+            <button type="button" class="cpx-link" @click="bukaDailyN">Buka di Daily N</button>
+          </section>
           </div>
 
-        </div>
-      </fieldset>
-      <fieldset :disabled="d.archived">
-        <div class="cpx-grid">
-          <section class="cpx-kartu cpx-lebar" v-show="tab === 'tryout'">
-            <h3><span v-html="ikon.tryout"></span>Tryout & latihan <button type="button" class="cf-btn-ghost cpx-aksi" @click="jadwalkanTO">Jadwalkan TO</button></h3>
-            <p class="cpx-catatan">Jadwalkan TO atau latihan di tab Belajar. Setelah dicentang selesai, kamu akan diminta mengisi nilainya.</p>
+          <section class="cpx-kartu" v-show="tab === 'tryout'">
+            <div class="cpx-judulbar">
+              <h3>Tryout & latihan</h3>
+              <div><button type="button" class="cf-btn-primary" @click="jadwalkanTO">Jadwalkan TO</button></div>
+            </div>
+            <small class="cpx-petunjuk">Nilai diisi setelah jadwalnya dicentang selesai.</small>
             <div class="cpx-pilih" role="group" aria-label="Jenis nilai">
               <button type="button" v-for="[k, n] in [['to', 'TO lengkap'], ['subtes', 'Latihan per subtes'], ['materi', 'Latihan per materi']]" :key="k" :aria-pressed="jenisNilai === k" @click="jenisNilai = k">{{ n }}</button>
             </div>
 
             <template v-if="jenisNilai === 'to'">
-              <p class="cpx-ambang">Ambang batas {{ syarat.label.toLowerCase() }}: <span v-for="x in ['twk', 'tiu', 'tkp', 'total']" :key="x" v-show="syarat[x]"><b>{{ x === 'total' ? 'Total' : x.toUpperCase() }} {{ syarat[x] }}</b></span></p>
+              <p class="cpx-ambang">Ambang {{ syarat.label.toLowerCase() }}: <span v-for="x in ['twk', 'tiu', 'tkp', 'total']" :key="x" v-show="syarat[x]"><b>{{ x === 'total' ? 'Total' : x.toUpperCase() }} {{ syarat[x] }}</b></span></p>
               <p v-if="!terakhir">Belum ada nilai TO.</p>
-              <template v-else>
-                <p class="cpx-to"><b>Terakhir: {{ total(terakhir) }}</b> <small>TO ke-{{ terakhir.ke }}, {{ tgl(terakhir.tgl) }}</small></p>
+              <div v-else class="cpx-dua">
+                <div>
+                <p class="cpx-to"><b>{{ total(terakhir) }}</b><small>TO ke-{{ terakhir.ke }}, {{ tgl(terakhir.tgl) }}</small></p>
                 <div v-for="x in ['twk', 'tiu', 'tkp']" :key="x" class="cpx-ukur" :data-s="x.toUpperCase()">
-                  <span>{{ x.toUpperCase() }} <b>{{ terakhir[x] }}</b><small v-if="syarat[x]">minimal {{ syarat[x] }}</small><small v-if="syarat[x] && terakhir[x] >= syarat[x]" class="cpx-tembus">✓ tembus!</small></span>
+                  <span>{{ x.toUpperCase() }} <b>{{ terakhir[x] }}</b><small v-if="syarat[x]">minimal {{ syarat[x] }}</small><small v-if="syarat[x] && terakhir[x] >= syarat[x]" class="cpx-tembus">✓ lolos</small></span>
                   <div><i :style="{ width: Math.min(100, terakhir[x] / maks[x] * 100) + '%' }"></i><em v-if="syarat[x]" :style="{ left: syarat[x] / maks[x] * 100 + '%' }"></em></div>
                 </div>
                 <p class="cpx-kata">{{ saran }}</p>
-                <button type="button" class="cpx-pil" v-if="pencapaianTerakhir()" @click="rayakan = pencapaianTerakhir()">🎉 Lihat perayaan</button>
-                <svg v-if="daftarTO.length > 1" viewBox="0 0 300 90" class="cpx-grafik" role="img" aria-label="Grafik total skor tryout"><polyline :points="garis"/></svg>
+                <button type="button" class="cpx-pil" v-if="pencapaianTerakhir()" @click="rayakan = pencapaianTerakhir()">Lihat perayaan</button>
+                <small v-if="daftarTO.length > 1" class="cpx-label-grafik">Grafik total skor</small>
+                <svg v-if="daftarTO.length > 1" viewBox="0 0 300 90" class="cpx-grafik" preserveAspectRatio="none" role="img" aria-label="Grafik total skor tryout"><polyline :points="garis"/></svg>
+                </div>
+                <div>
                 <div class="cpx-pilih" role="group" aria-label="Urutkan">
                   <button type="button" :aria-pressed="urutNilai" @click="urutNilai = true">Peringkat</button>
                   <button type="button" :aria-pressed="!urutNilai" @click="urutNilai = false">Terbaru</button>
@@ -409,7 +410,8 @@ const CpnsPrep = {
                   <span><button type="button" class="cpx-ikon" @click="ubahSkor(x)" aria-label="Ubah nilai" v-html="ikon.ubah"></button><button type="button" class="cpx-ikon" @click="hapusSkor(x)" aria-label="Hapus nilai" v-html="ikon.hapus"></button></span>
                 </div>
                 <button type="button" class="cpx-link" v-if="tabelTO.length > 10" @click="semua = !semua">{{ semua ? 'Ringkas' : 'Tampilkan semua (' + tabelTO.length + ')' }}</button>
-              </template>
+                </div>
+              </div>
             </template>
 
             <template v-else>
@@ -431,27 +433,23 @@ const CpnsPrep = {
             </template>
           </section>
 
-          <section class="cpx-kartu cpx-lebar" v-show="tab === 'belajar'">
-            <h3><span v-html="ikon.jadwal"></span>Jadwal belajar <button type="button" class="cf-btn-primary cpx-aksi" @click="buka('timer')"><span v-html="ikon.timer"></span> {{ d.timer ? tampilTimer : 'Timer fokus' }}</button><button type="button" class="cf-btn-primary cpx-aksi" style="margin-left:8px" @click="bukaBelajar">+ Tambah</button></h3>
-            <p v-if="!d.belajar.length">Belum ada jadwal belajar.</p>
-            <div class="cpx-gulung">
-              <div v-for="b in d.belajar" :key="b.id" class="cpx-baris">
-                <span><b>{{ b.materi }}</b><small>{{ ringkas(b) }}</small><small class="cpx-catatan" v-if="b.ket">{{ b.ket }}</small><template v-if="b.sumber"><a v-if="tautan(b.sumber)" class="cpx-sumber" :href="tautan(b.sumber)" target="_blank" rel="noopener noreferrer">🔗 Buka sumber</a><small v-else class="cpx-sumber">Sumber: {{ b.sumber }}</small></template></span>
-                <span><button type="button" class="cpx-ikon" @click="ubahBelajar(b)" :aria-label="'Ubah ' + b.materi" v-html="ikon.ubah"></button><button type="button" class="cpx-ikon" @click="hapusBelajar(b.id)" :aria-label="'Hapus ' + b.materi" v-html="ikon.hapus"></button></span>
-              </div>
+          <section class="cpx-kartu" v-show="tab === 'hari'">
+            <div class="cpx-judulbar">
+              <h3>Hari tes SKD</h3>
+              <small>{{ siapBawaan }} dari {{ bawaan.length }} siap</small>
             </div>
-          </section>
-
-          <section class="cpx-kartu cpx-lebar" v-show="tab === 'hari'">
-            <h3><span v-html="ikon.jadwal"></span>Persiapan hari tes SKD <small>{{ siapBawaan }} dari {{ bawaan.length }} siap</small></h3>
+            <div class="cpx-dua">
+            <div>
             <div class="cpx-baris">
-              <span><b>{{ d.tglUjian ? tgl(d.tglUjian) + (d.jamSkd ? ', pukul ' + d.jamSkd : '') : 'Tanggal dan sesi belum diisi' }}</b><small>{{ d.tglUjian ? (hari(d.tglUjian) > 0 ? hari(d.tglUjian) + ' hari lagi' : hari(d.tglUjian) === 0 ? 'Hari ini. Semoga lancar!' : 'Sudah lewat') : 'Isi setelah jadwal dari instansimu keluar.' }}</small></span>
+              <span><b>{{ d.tglUjian ? tgl(d.tglUjian) + (d.jamSkd ? ', pukul ' + d.jamSkd : '') : 'Tanggal dan sesi belum diisi' }}</b><small>{{ d.tglUjian ? (hari(d.tglUjian) > 0 ? hari(d.tglUjian) + ' hari lagi' : hari(d.tglUjian) === 0 ? 'Hari ini. Semoga lancar!' : 'Sudah lewat') : 'Isi setelah jadwal dari instansi keluar.' }}</small></span>
               <button type="button" class="cpx-pil" v-if="jadwalSkd" @click="aturTes(jadwalSkd)">{{ d.tglUjian ? 'Ubah' : 'Isi tanggal' }}</button>
             </div>
-            <p class="cpx-kata" v-if="jamTiba">Tiba paling lambat pukul {{ jamTiba }} <small>60 menit sebelum sesi, kecuali instansimu menentukan lain.</small></p>
+            <p class="cpx-kata" v-if="jamTiba">Tiba paling lambat pukul {{ jamTiba }} <small>60 menit sebelum sesi, kecuali instansi menentukan lain.</small></p>
             <label class="cpx-label">Lokasi tes<input class="form-input" v-model.trim="d.lokasiSkd" maxlength="120" placeholder="Nama gedung dan kota"></label>
             <a v-if="d.lokasiSkd" class="cpx-sumber" :href="'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(d.lokasiSkd)" target="_blank" rel="noopener noreferrer">Buka di Google Maps</a>
-            <label class="cpx-label">Ketentuan pakaian dari instansimu<input class="form-input" v-model.trim="d.pakaianSkd" maxlength="160" placeholder="Contoh: kemeja putih polos, bawahan hitam, sepatu hitam tertutup"></label>
+            <label class="cpx-label">Ketentuan pakaian dari instansi<input class="form-input" v-model.trim="d.pakaianSkd" maxlength="160" placeholder="Contoh: kemeja putih polos, bawahan hitam, sepatu hitam tertutup"></label>
+            </div>
+            <div>
             <template v-if="!editBawaan">
               <label v-for="x in bawaan" :key="x.id" class="cpx-cek"><input type="checkbox" v-model="d.bawaan[x.id]"> <span>{{ x.teks }}</span></label>
               <button type="button" class="cpx-pil" @click="ubahDaftar">Ubah daftar</button>
@@ -462,14 +460,16 @@ const CpnsPrep = {
               <button type="button" class="cpx-pil" @click="selesaiUbah">Selesai</button>
               <button type="button" class="cpx-link" @click="resetBawaan">Kembalikan daftar awal</button>
             </template>
-            <small class="cpx-sumber-jadwal">Daftar awal mengacu pada ketentuan umum CAT BKN. Aturan instansi bisa berbeda, jadi ikuti pengumuman SKD instansimu.</small>
+            </div>
+            </div>
+            <small class="cpx-kaki">Daftar awal mengikuti ketentuan umum CAT BKN. Utamakan pengumuman instansi.</small>
           </section>
 
-          <section class="cpx-kartu cpx-lebar" v-show="tab === 'materi'">
-            <h3><span v-html="ikon.materi"></span>Materi SKD <small>klik topik untuk ganti status</small></h3>
-            <div class="cpx-grid cpx-tiga">
+          <section class="cpx-kartu" v-show="tab === 'materi'">
+            <div class="cpx-judulbar"><h3>Materi SKD</h3><small>Klik topik untuk ganti status</small></div>
+            <div class="cpx-tiga">
               <div v-for="k in kisi" :key="k.s" class="cpx-materi" :data-s="k.s">
-                <h4>{{ k.s }} <small>{{ k.soal }} soal, skor maksimal {{ maks[k.s.toLowerCase()] }}{{ syarat[k.s.toLowerCase()] ? ', ambang ' + syarat[k.s.toLowerCase()] : '' }}</small></h4>
+                <h4>{{ k.s }} <small>{{ k.soal }} soal · maks {{ maks[k.s.toLowerCase()] }}{{ syarat[k.s.toLowerCase()] ? ' · min ' + syarat[k.s.toLowerCase()] : '' }}</small></h4>
                 <progress :value="nilaiMateri(k)" :max="k.topik.length * 2"></progress>
                 <button type="button" v-for="t in k.topik" :key="t" :class="'st' + status(k.s, t)" @click="putar(k.s, t)">
                   <span>{{ t }}<small>{{ fokusTiu[t] || cakupan[t] }}</small></span><em>{{ statusNama[status(k.s, t)] }}</em>
@@ -477,7 +477,6 @@ const CpnsPrep = {
               </div>
             </div>
           </section>
-        </div>
       </fieldset>
       <button v-if="!d.archived" type="button" class="cpx-link" @click="d.archived = true">Arsipkan halaman ini</button>
 
@@ -493,25 +492,29 @@ const CpnsPrep = {
               <h3>{{ judulModal }} <button type="button" class="cpx-ikon cpx-aksi" v-if="!tagihan" @click="tutup" aria-label="Tutup">✕</button></h3>
 
               <form v-if="modal === 'belajar'" @submit.prevent="simpanBelajar">
-                <div class="cpx-pilih" role="group" aria-label="Jenis kegiatan">
+                <div class="cpx-atas">
+                <div class="cpx-seg" role="group" aria-label="Jenis kegiatan">
                   <button type="button" v-for="[k, nama] in [['Mandiri', 'Belajar mandiri'], ['Tryout', 'Tryout']]" :key="k" :aria-pressed="fb.jenis === k" @click="pilihJenis(k)">{{ nama }}</button>
                 </div>
-                <div class="cpx-pilih" role="group" aria-label="Jenis ujian">
+                <div class="cpx-seg" role="group" aria-label="Jenis ujian">
                   <button type="button" v-for="k in ['SKD', 'SKB']" :key="k" :aria-pressed="fb.ujian === k" @click="fb.ujian = k">{{ k }}</button>
                 </div>
+                </div>
+                <div class="cpx-sebaris">
                 <label class="cpx-label" v-if="fb.ujian === 'SKD'">Subtes<select class="form-input" v-model="fb.subtes" @change="fb.topik = ''">
                   <option v-if="fb.jenis === 'Tryout'" value="">Semua subtes</option>
                   <option>TIU</option><option>TKP</option><option>TWK</option>
                 </select></label>
-                <div class="cpx-combo">
+                <div class="cpx-combo" v-if="fb.ujian === 'SKB' || fb.subtes">
                   <label class="cpx-label" v-if="fb.ujian === 'SKD' && fb.subtes">Materi<select class="form-input" v-model="fb.topik">
                     <option value="">Semua materi {{ fb.subtes }} (campuran)</option>
                     <option v-for="t in topikJadwal" :key="t">{{ t }}</option>
                   </select></label>
                   <label class="cpx-label" v-else-if="fb.ujian === 'SKB'">Materi<input class="form-input" v-model="fb.topik" placeholder="Mis. peraturan sesuai formasi"></label>
                 </div>
-                <label class="cpx-label">Tanggal<input class="form-input" type="date" v-model="fb.mulai"></label>
-                <div class="cpx-duo">
+                </div>
+                <div class="cpx-waktu">
+                  <label>Tanggal<input class="form-input" type="date" v-model="fb.mulai"></label>
                   <label>Jam mulai<input class="form-input" type="time" v-model="fb.jam"></label>
                   <label>Jam selesai<input class="form-input" type="time" v-model="fb.jamAkhir"></label>
                 </div>
@@ -533,7 +536,7 @@ const CpnsPrep = {
 
               <form v-else-if="modal === 'tes'" @submit.prevent="simpanTes">
                 <p>Rentang {{ ftes.nama }}: {{ rentang(ftes.mulai, ftes.akhir) }}</p>
-                <div class="cpx-duo"><label>Tanggal tesku<input class="form-input" type="date" v-model="ftes.tgl" :min="ftes.mulai" :max="ftes.akhir"></label><label>Jam (boleh kosong)<input class="form-input" type="time" v-model="ftes.jam"></label></div>
+                <div class="cpx-duo"><label>Tanggal tes<input class="form-input" type="date" v-model="ftes.tgl" :min="ftes.mulai" :max="ftes.akhir"></label><label>Jam (boleh kosong)<input class="form-input" type="time" v-model="ftes.jam"></label></div>
                 <small>Kosongkan tanggal untuk kembali ke jadwal umum.</small>
                 <p class="cpx-err" v-if="errT">{{ errT }}</p>
                 <button class="cf-btn-primary cpx-besar" type="submit">Simpan tanggal</button>
@@ -578,7 +581,7 @@ const CpnsPrep = {
               <form v-else-if="modal === 'latihan'" @submit.prevent="simpanLatihan">
                 <p class="cpx-to"><b>{{ fl.subtes }}{{ fl.topik ? ', ' + fl.topik : '' }}</b><small>{{ tgl(fl.tgl) }}</small></p>
                 <div class="cpx-duo">
-                  <label>Nilaimu<input class="form-input" type="number" min="0" v-model.number="fl.nilai"></label>
+                  <label>Nilai<input class="form-input" type="number" min="0" v-model.number="fl.nilai"></label>
                   <label>Nilai maksimal<input class="form-input" type="number" min="1" v-model.number="fl.maks" placeholder="Mis. jumlah soal"></label>
                 </div>
                 <p class="cpx-err" v-if="errL">{{ errL }}</p>
@@ -661,23 +664,23 @@ const CpnsPrep = {
     belumLolos() { const k = Object.keys(GERBANG).find(x => this.d.hasil[x] === 'gagal'); return k ? GERBANG[k][1] : ''; },
     judulHero() {
       if (this.belumLolos) return `Belum lolos ${this.belumLolos} kali ini`;
-      if (this.d.hasil.skb === 'lulus') return 'Selamat, kamu lulus CPNS!';
+      if (this.d.hasil.skb === 'lulus') return 'Selamat, lulus CPNS!';
       if (this.d.hasil.skd === 'lulus') {
         const n = this.d.tglSkb ? selisih(this.hariIni, this.d.tglSkb) : -1;
-        return n > 0 ? n + ' hari lagi SKB' : n === 0 ? 'Hari ini SKB, kamu siap' : 'Lolos SKD, lanjut SKB';
+        return n > 0 ? n + ' hari lagi SKB' : n === 0 ? 'Hari ini SKB, semangat!' : 'Lolos SKD, lanjut SKB';
       }
       const n = this.sisaHari;
-      return n > 0 ? n + ' hari lagi SKD' : n === 0 ? 'Hari ini SKD, kamu siap' : 'Tanggal SKD sudah lewat';
+      return n > 0 ? n + ' hari lagi SKD' : n === 0 ? 'Hari ini SKD, semangat!' : 'Tanggal SKD sudah lewat';
     },
     infoSanggah() {
       const j = this.d.jadwal.find(x => /sanggah/i.test(x.nama));
       if (this.d.hasil.adm !== 'gagal' || !j || this.hari(j.akhir) < 0) return '';
-      return `Kamu masih bisa mengajukan sanggah: ${this.rentang(j.mulai, j.akhir)}. Kalau sanggahmu diterima, ganti jadi Lulus.`;
+      return `Masih bisa mengajukan sanggah: ${this.rentang(j.mulai, j.akhir)}. Kalau sanggah diterima, ganti jadi Lulus.`;
     },
     dipilih() { return this.urut.find(j => this.kunci(j) === this.pilihTahap) || this.next || this.urut[this.urut.length - 1]; },
     kartuInfo() {
       const j = this.next, lulus = this.d.hasil.skb === 'lulus';
-      const tahap = this.belumLolos ? { nilai: 'Belum lolos ' + this.belumLolos, ket: 'Catatan belajarmu tetap tersimpan' }
+      const tahap = this.belumLolos ? { nilai: 'Belum lolos ' + this.belumLolos, ket: 'Catatan belajar tetap tersimpan' }
         : lulus ? { nilai: 'Lulus CPNS', ket: 'Selamat!' }
         : j ? { nilai: this.namaPendek(j), ket: this.sisa(j) + ', sampai ' + this.tglPendek(j.akhir) }
         : { nilai: 'Selesai', ket: 'Tidak ada jadwal berikutnya' };
@@ -688,25 +691,31 @@ const CpnsPrep = {
         const n = this.hari(tes ? tes.tgl : jadwal.mulai);
         ujian = {
           nilai: n > 0 ? n + ' hari lagi' : n === 0 ? 'Hari ini' : this.hari(jadwal.akhir) >= 0 && !tes ? 'Berlangsung' : 'Sudah lewat',
-          ket: tes ? 'Tesmu ' + this.tgl(tes.tgl) : `Mulai ${this.tglPendek(jadwal.mulai)}, tanggalmu belum diisi`,
+          ket: tes ? 'Tes ' + this.tgl(tes.tgl) : `Mulai ${this.tglPendek(jadwal.mulai)}`,
         };
       }
       const t = this.terakhir;
       return [
         { label: 'Tahap sekarang', ikon: 'seleksi', utama: true, ...tahap },
-        ...(this.belumLolos || lulus ? [] : [{ label: nama + (tes ? ' kamu' : ' dimulai'), ikon: 'jadwal', ...ujian }]),
+        ...(this.belumLolos || lulus ? [] : [{ label: nama + (tes ? '' : ' dimulai'), ikon: 'jadwal', ...ujian }]),
         { label: 'Total belajar', ikon: 'timer', nilai: this.jam(this.totalMenit), ket: this.streak + ' hari beruntun' },
         { label: 'Materi dikuasai', ikon: 'materi', nilai: this.persenMateri + '%', ket: 'dari kisi-kisi SKD' },
-        { label: 'Tryout terakhir', ikon: 'tryout', nilai: t ? String(this.total(t)) : 'Belum ada', ket: t ? `TO ke-${t.ke}` + (t.beda ? `, ${this.plus(t.beda.total)} poin` : '') : 'Jadwalkan TO pertamamu' },
+        { label: 'Tryout terakhir', ikon: 'tryout', nilai: t ? String(this.total(t)) : 'Belum ada', ket: t ? `TO ke-${t.ke}` + (t.beda ? `, ${this.plus(t.beda.total)} poin` : '') : 'Belum pernah TO' },
       ];
     },
+    // Hari Tes SKD terbuka setelah lulus administrasi dan tahap "Jadwal & Lokasi SKD" dilalui
+    bukaHariTes() {
+      if (!this.d) return false;
+      const j = this.d.jadwal.find(x => /jadwal.*SKD/i.test(x.nama));
+      return this.d.hasil.adm === 'lulus' && (!j || !!j.beres || this.hari(j.akhir) < 0);
+    },
     daftarTab() {
-      return [['jadwal', 'Jadwal CPNS'], ['belajar', 'Belajar'], ['tryout', 'Tryout' + (this.d.skor.length ? ` (${this.d.skor.length})` : '')], ['materi', `Materi ${this.persenMateri}%`], ['hari', 'Hari Tes']];
+      return [['jadwal', 'Jadwal'], ['belajar', 'Belajar'], ['tryout', 'Tryout'], ['materi', 'Materi'], ...(this.bukaHariTes ? [['hari', 'Hari Tes SKD']] : [])];
     },
     tampilBulatan() { return this.bulatan.length > 0 && !this.belumLolos && this.d.hasil.skd !== 'lulus'; },
     infoSkd() {
       const j = this.d.jadwal.find(x => tesDari(x) === 'skd');
-      return (j && tesKu(this.d, j) ? 'Tes SKD-mu ' : 'SKD mulai ') + this.tgl(this.tglUjian);
+      return (j && tesKu(this.d, j) ? 'Tes SKD ' : 'SKD mulai ') + this.tgl(this.tglUjian);
     },
     sisaHari() { return selisih(this.hariIni, this.tglUjian); },
     bulatan() {
@@ -826,7 +835,7 @@ const CpnsPrep = {
     },
     judulModal() {
       return { belajar: this.fb.id ? 'Ubah jadwal' : 'Tambah jadwal', cpns: this.editJ ? 'Ubah jadwal CPNS' : 'Tambah jadwal CPNS',
-        timer: 'Timer fokus', kelolaJadwal: 'Kelola jadwal CPNS', tes: 'Tanggal tes ' + (this.ftes.nama || '') + '-ku', latihan: 'Nilai latihan', skor: this.editS ? 'Ubah nilai tryout' : 'Isi nilai tryout', riwayat: 'Riwayat skor', target: 'Ubah formasi', kuis: 'Sidequest: Hitung cepat TIU' }[this.modal] || '';
+        timer: 'Timer fokus', kelolaJadwal: 'Kelola jadwal CPNS', tes: 'Tanggal tes ' + (this.ftes.nama || ''), latihan: 'Nilai latihan', skor: this.editS ? 'Ubah nilai tryout' : 'Isi nilai tryout', riwayat: 'Riwayat skor', target: 'Ubah formasi', kuis: 'Sidequest: Hitung cepat TIU' }[this.modal] || '';
     },
     garis() {
       const t = this.urutTO.slice(-12).map(this.total);
@@ -841,6 +850,7 @@ const CpnsPrep = {
     },
   },
   watch: {
+    bukaHariTes(v) { if (!v && this.tab === 'hari') this.tab = 'jadwal'; },
     antreSkor(v) {
       if (!v) return;
       const [date, id] = v.split('|');
@@ -946,9 +956,9 @@ const CpnsPrep = {
     ketTahap(j) {
       const t = this.tahap(j), k = gerbangDari(j), tes = tesKu(this.d, j);
       if (t.batal) return 'tidak diikuti';
-      if (tes) return `tesmu ${this.tgl(tes.tgl)} ${tes.jam}`.trim();
+      if (tes) return `tes ${this.tgl(tes.tgl)} ${tes.jam}`.trim();
       if (k && this.hari(j.mulai) > 0 && !this.d.hasil[k]) return `hasil bisa diisi mulai ${this.tglPendek(j.mulai)}`;
-      if (j.beres) return 'sudah kamu lakukan';
+      if (j.beres) return 'sudah dilakukan';
       if (t.lewat) return 'sudah lewat';
       return this.sisa(j);
     },
@@ -1130,7 +1140,7 @@ const CpnsPrep = {
       this.d.jadwal.splice(this.d.jadwal.indexOf(j), 1);
     },
     resetResmi() {
-      if (!confirm('Kembalikan tanggal jadwal resmi? Perubahan di jadwal resmi hilang, jadwal buatanmu tetap ada.')) return;
+      if (!confirm('Kembalikan tanggal jadwal resmi? Perubahan di jadwal resmi hilang, jadwal buatan sendiri tetap ada.')) return;
       this.batalJadwal();
       const sudah = new Set(this.d.jadwal.filter(j => j.beres && !j.sendiri).map(j => j.nama));
       this.d.jadwal = [...CPNS_DEFAULT().jadwal.map(j => (sudah.has(j.nama) ? { ...j, beres: true } : j)), ...this.d.jadwal.filter(j => j.sendiri)];
@@ -1219,7 +1229,7 @@ const CpnsPrep = {
     },
     simpanLatihan() {
       const f = this.fl;
-      if (typeof f.nilai !== 'number' || !(f.maks > 0) || f.nilai < 0 || f.nilai > f.maks) { this.errL = 'Isi kedua nilai. Nilaimu tidak boleh melebihi nilai maksimal.'; return; }
+      if (typeof f.nilai !== 'number' || !(f.maks > 0) || f.nilai < 0 || f.nilai > f.maks) { this.errL = 'Isi kedua nilai. Nilai tidak boleh melebihi nilai maksimal.'; return; }
       const baru = { ...f, id: f.id || Date.now() };
       const i = this.d.latihan.findIndex(v => v.id === baru.id);
       if (i >= 0) this.d.latihan.splice(i, 1, baru); else this.d.latihan.push(baru);
@@ -1271,7 +1281,7 @@ const CpnsPrep = {
       this.editBawaan = false;
     },
     resetBawaan() {
-      if (!confirm('Kembalikan ke daftar awal? Item tambahanmu akan hilang.')) return;
+      if (!confirm('Kembalikan ke daftar awal? Item tambahan akan hilang.')) return;
       this.d.daftarBawaan = null;
       this.editBawaan = false;
     },
@@ -1282,297 +1292,264 @@ const CpnsPrep = {
 };
 
 document.head.insertAdjacentHTML('beforeend', `<style>
-.cpx .cpx-tembus{display:inline-block;margin-left:6px;font-weight:700;color:var(--color-terracotta)}
-.cpr{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(40,25,20,.5);font-family:'Outfit',sans-serif}
-.cpr-konfeti{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1}
-.cpr-konfeti i{position:absolute;top:-20px;width:8px;height:14px;border-radius:2px;animation:cpr-jatuh linear both}
-.cpr-kartu{position:relative;width:360px;max-width:100%;max-height:90vh;overflow-y:auto;text-align:center;padding:26px 22px;border-radius:22px;background:var(--bg-card);color:var(--text-dark);border:2px solid var(--color-terracotta);animation:cpr-muncul .45s cubic-bezier(.2,1.6,.4,1) both}
-.cpr-emoji{font-size:58px;line-height:1.2}
-.cpr-kartu h3{margin:6px 0;font-size:22px}
-.cpr-total{margin:0;font-size:40px;font-weight:800;color:var(--color-terracotta)}
-.cpr-total small{font-size:12px;font-weight:400;color:var(--text-muted)}
-.cpr-kartu ul{list-style:none;margin:14px 0;padding:0;text-align:left;font-size:13px}
-.cpr-kartu li{padding:7px 11px;margin-bottom:5px;border-radius:9px;background:rgba(var(--color-terracotta-rgb),.1)}
-.cpr-kartu button{justify-content:center;width:100%}
-@keyframes cpr-jatuh{to{transform:translateY(105vh) rotate(720deg)}}
-@keyframes cpr-muncul{from{transform:scale(.6);opacity:0}}
-@media (prefers-reduced-motion:reduce){.cpr-konfeti{display:none}.cpr-kartu{animation:none}}
-.cpx{--a:var(--color-terracotta);--argb:var(--color-terracotta-rgb);--garis:var(--color-sand);font-family:'Outfit',sans-serif;color:var(--text-dark);font-size:13.5px}
+/* Satu font (Outfit) dan empat ukuran: 12 keterangan, 14 isi, 16 judul bagian, 22 angka & judul halaman.
+   :not(#_) dipakai agar aturan HP global di style.css tidak mengubah ukuran di halaman ini. */
+.cpx,.cpr{--a:var(--color-terracotta);--argb:var(--color-terracotta-rgb);--garis:var(--color-sand);--xs:12px;--s:14px;--m:16px;--l:22px;font-family:'Outfit',sans-serif;color:var(--text-dark);font-size:var(--s);line-height:1.5}
+.cpx{width:100%}
 .cpx *{box-sizing:border-box}
-.cpx [data-s=TWK]{--c:var(--color-terracotta)}.cpx [data-s=TIU]{--c:var(--color-gold)}.cpx [data-s=TKP]{--c:var(--color-sage)}.cpx [data-s=Lainnya]{--c:var(--text-muted)}
 .cpx fieldset{border:0;padding:0;margin:0;min-width:0}
-.cpx h3{margin:0 0 14px;font-family:'Hack',monospace;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.cpx h3 small{margin-left:auto;font-family:'Outfit',sans-serif}
-.cpx h3>span>.cpx-svg{width:16px;height:16px;color:var(--a)}
-.cpx-svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
-.cpx small{display:block;font-size:12px;font-weight:400;color:var(--text-muted)}
-.cpx button{font-family:inherit;cursor:pointer}
-.cpx button:disabled{cursor:default}
+.cpx h2:not(#_),.cpx h3:not(#_),.cpx h4:not(#_),.cpr h3:not(#_){font-family:inherit;line-height:1.3;margin:0;letter-spacing:0}
+.cpx h2:not(#_),.cpr h3:not(#_){font-size:var(--l)!important;font-weight:700}
+.cpx h3:not(#_){font-size:var(--m)!important;font-weight:700}
+.cpx h4:not(#_){font-size:var(--s);font-weight:700}
+.cpx p{margin:8px 0}
+.cpx small{display:block;font-size:var(--xs);font-weight:400;color:var(--text-muted)}
+.cpx a{color:var(--a);font-weight:600}
+.cpx:not(#_) button{font-family:inherit;font-size:var(--s)!important;font-weight:600;line-height:1.3;min-height:36px!important;padding:7px 14px!important;border-radius:8px!important;cursor:pointer}
+.cpx:not(#_) button:disabled{cursor:default}
+.cpx:not(#_) .cf-btn-primary,.cpx:not(#_) .cf-btn-ghost{justify-content:center}
+.cpx:not(#_) .form-input{margin-top:4px;min-height:40px!important;font-size:var(--s)!important;font-family:inherit}
 .cpx :focus-visible{outline:2px solid var(--a);outline-offset:2px}
-.cpx .cf-btn-primary,.cpx .cf-btn-ghost{justify-content:center;margin:8px 6px 0 0;padding:9px 16px}
-.cpx label.cf-hero-stat input{font:inherit;color:var(--text-dark);border:0;background:none;padding:0}
-.cpx-ljk{display:flex;flex-wrap:wrap;gap:5px;margin:16px 0 8px;position:relative}
-.cpx-ljk i{width:12px;height:12px;border-radius:50%;border:1.5px solid rgba(var(--argb),.45)}
-.cpx-ljk i.bolong{border-style:dashed;border-color:var(--garis)}
-.cpx-ljk i.isi{background:var(--a);border:1.5px solid var(--a)}
-.cpx-ljk i.kini{box-shadow:0 0 0 3px rgba(var(--argb),.3)}
-.cpx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
-.cpx-tiga{grid-template-columns:repeat(3,minmax(0,1fr))}
-.cpx-lebar{grid-column:1/-1}
-.cpx-kartu{background:var(--bg-card);border:1.5px solid var(--garis);border-radius:16px;padding:18px 20px;margin:0;box-shadow:var(--shadow-sm)}
-.cpx-grid>div>.cpx-kartu{margin-bottom:16px}
-.cpx-ikon{border:1px solid var(--garis);border-radius:6px;background:var(--bg-cream);color:var(--text-muted);padding:5px;margin-left:5px;display:inline-block;vertical-align:middle}
-.cpx-ikon:hover{color:var(--a);border-color:var(--a)}
-.cpx-link{border:0;background:none;color:var(--text-muted);text-decoration:underline;padding:10px 0;font-size:12px}
-.cpx .form-input{margin:4px 0}
-.cpx .form-input.cpx-pendek{width:auto;margin-right:8px}
-.cpx-duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;margin-top:8px;font-size:12px;color:var(--text-muted)}
+.cpx-svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.cpx [data-s=TWK]{--c:var(--color-terracotta)}.cpx [data-s=TIU]{--c:var(--color-gold)}.cpx [data-s=TKP]{--c:var(--color-sage)}
+
+/* Kepala halaman */
+.cpx-kepala{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.cpx-kepala>div{min-width:0}
+.cpx-kepala p{margin:2px 0 0;color:var(--text-muted)}
+.cpx-kepala button{flex-shrink:0}
+.cpx-info{display:flex;flex-wrap:wrap;gap:1px;list-style:none;margin:0;padding:0;overflow:hidden;background:var(--garis);border:1px solid var(--garis);border-radius:12px}
+.cpx-info li{flex:1 1 170px;padding:12px 16px;background:var(--bg-card)}
+.cpx-info li b{display:block;font-size:var(--l);line-height:1.35}
+.cpx-info li.utama{background:var(--a);color:#fff}
+.cpx-info li.utama small{color:#fff}
+
+/* Tab */
+.cpx-tab{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:16px 0 12px;border-bottom:1px solid var(--garis);position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg-cream)}
+.cpx:not(#_) .cpx-tab button{min-height:44px!important;padding:10px 2px!important;border:0;border-bottom:3px solid transparent;border-radius:0!important;background:none;color:var(--text-muted)}
+.cpx:not(#_) .cpx-tab button[aria-selected=true]{border-bottom-color:var(--a);color:var(--a);font-weight:700}
+
+/* Kartu dan susunan */
+.cpx-kartu{min-width:0;background:var(--bg-card);border:1px solid var(--garis);border-radius:12px;padding:20px;margin:0}
+.cpx-judulbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-bottom:12px}
+.cpx-judulbar>div{display:flex;gap:8px;margin:0}
+.cpx-dua{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;align-items:start}
+fieldset>.cpx-dua{gap:12px}
+.cpx-tiga{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.cpx-kaki{margin-top:16px}
+.cpx-petunjuk{margin:-6px 0 12px}
+.cpx-kata{font-weight:600}
+.cpx-err{color:#c23939;font-weight:600}
+.cpx-label{display:block;font-size:var(--xs);color:var(--text-muted);margin-bottom:10px}
+.cpx-duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;margin-bottom:10px;font-size:var(--xs);color:var(--text-muted)}
 .cpx-trio{grid-template-columns:repeat(3,minmax(0,1fr))}
-.cpx-chip{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-.cpx-chip button,.cpx-chip label{border:1.5px solid var(--garis);background:var(--bg-cream);color:var(--text-muted);border-radius:99px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer}
-.cpx-chip button[aria-pressed=true],.cpx-chip label.on{background:rgba(var(--argb),.12);border-color:var(--a);color:var(--a)}
-.cpx-chip input{position:absolute;opacity:0;width:1px}
-.cpx-chip label:focus-within{outline:2px solid var(--a)}
-.cpx-fokus{text-align:center}
-.cpx-fokus h3{text-align:left}
-.cpx-fokus .cpx-chip{justify-content:center}
-.cpx-jam{font-size:64px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.3}
-.cpx .cpx-besar{width:100%}
-.cpx progress{width:100%;height:8px;appearance:none;border:0;border-radius:9px;overflow:hidden;background:var(--garis)}
+.cpx .cpx-besar{width:100%;margin-top:12px}
+.cpx-baris{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--garis)}
+.cpx-baris:last-child{border-bottom:0}
+.cpx-baris>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.cpx-baris>span:last-child{flex-shrink:0}
+.cpx:not(#_) .cpx-ikon{display:inline-flex;align-items:center;justify-content:center;width:36px;padding:0!important;margin-left:6px;border:1px solid var(--garis);background:var(--bg-card);color:var(--text-muted)}
+.cpx:not(#_) .cpx-ikon:hover{color:var(--a);border-color:var(--a)}
+.cpx:not(#_) .cpx-link{border:0;background:none;color:var(--text-muted);text-decoration:underline;padding:6px 0!important;font-size:var(--xs)!important}
+.cpx:not(#_) .cpx-pil{border:1px solid var(--a);background:var(--bg-card);color:var(--a)}
+.cpx:not(#_) .cpx-pil[aria-pressed=true]{background:var(--a);color:#fff}
+.cpx-pilih{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.cpx:not(#_) .cpx-pilih button{border:1px solid var(--garis);background:var(--bg-card);color:var(--text-muted)}
+.cpx:not(#_) .cpx-pilih button[aria-pressed=true]{border-color:var(--a);background:rgba(var(--argb),.1);color:var(--a)}
+.cpx-sumber{display:block;font-size:var(--xs);font-weight:600;color:var(--a);overflow-wrap:anywhere}
+.cpx .cpx-catatan{white-space:pre-line}
+
+/* Jadwal CPNS: garis alur mendatar, di HP menurun */
+.cpx-lintasan{display:flex;flex-direction:column;gap:12px}
+.cpx ol.cpx-alur{position:relative;display:flex;list-style:none;margin:0;padding:4px 0 8px;overflow-x:auto;scrollbar-width:thin}
+.cpx-alur li{position:relative;flex:1 0 98px;display:flex}
+.cpx-alur li::before,.cpx-alur li::after{content:'';position:absolute;top:45px;height:4px;width:50%;background:var(--garis)}
+.cpx-alur li::before{left:0}
+.cpx-alur li::after{right:0}
+.cpx-alur li:first-child::before,.cpx-alur li:last-child::after{display:none}
+.cpx-alur li.lewat::before,.cpx-alur li.lewat::after,.cpx-alur li.kini::before{background:var(--a)}
+.cpx:not(#_) .cpx-titik{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;width:100%;padding:0 4px 8px!important;border:0;background:none;color:var(--text-dark);text-align:center;border-radius:10px!important}
+.cpx:not(#_) .cpx-titik:hover{background:rgba(var(--argb),.05)}
+.cpx:not(#_) li.pilih .cpx-titik{background:rgba(var(--argb),.09)}
+.cpx-posisi{display:flex;justify-content:center;align-items:flex-start;height:28px}
+.cpx-posisi em{position:relative;font-style:normal;font-size:var(--xs);font-weight:600;white-space:nowrap;color:#fff;background:var(--text-dark);border-radius:6px;padding:1px 8px}
+.cpx-posisi em::after{content:'';position:absolute;left:50%;top:100%;margin-left:-4px;border:4px solid transparent;border-top-color:var(--text-dark);border-bottom:0}
+.cpx-titik i{display:flex;flex-shrink:0;align-items:center;justify-content:center;width:30px;height:30px;margin-bottom:4px;border-radius:50%;border:2px solid var(--garis);background:var(--bg-card);color:var(--text-muted);font-style:normal;font-size:var(--xs);font-weight:700}
+.cpx-titik b{font-size:var(--xs);line-height:1.35}
+.cpx-titik small{line-height:1.35}
+.cpx-alur li.lewat i,.cpx-alur li.jalan i{border-color:var(--a);color:var(--a)}
+.cpx-alur li.lewat i,.cpx-alur li.kini i{background:var(--a);border-color:var(--a);color:#fff}
+.cpx-alur li.kini i{box-shadow:0 0 0 5px rgba(var(--argb),.22);animation:cpx-nadi 2s ease-out infinite}
+.cpx-alur li.kini b,.cpx-alur li.kini small{color:var(--a);font-weight:700}
+.cpx-alur li.batal{opacity:.5}
+.cpx-detail{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:14px 16px;border-radius:10px;background:rgba(var(--argb),.07)}
+.cpx-detail>span:first-child{flex:1 1 280px}
+.cpx-detail>span:first-child b{display:block;font-size:var(--m);margin:2px 0}
+.cpx-detail b em{display:inline-block;font-style:normal;font-size:var(--xs);font-weight:600;color:var(--a);background:var(--bg-card);border-radius:99px;padding:0 10px;margin-left:6px;vertical-align:2px}
+.cpx-aksi-tahap,.cpx-lulus{display:flex;flex-wrap:wrap;gap:6px}
+
+/* Agenda */
+.cpx h3 em.cpx-merah{font-style:normal;font-size:var(--xs);color:#c23939;margin-left:6px}
+.cpx-gulung{max-height:420px;overflow-y:auto}
+.cpx-hari{display:flex;gap:8px;align-items:baseline;margin:10px 0 2px}
+.cpx-hari:first-child{margin-top:0}
+.cpx-hari b{font-size:var(--xs);color:var(--text-muted)}
+.cpx-hari.kini b{color:var(--a)}
+.cpx-hari.merah b{color:#c23939}
+.cpx-entri{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--garis)}
+.cpx-entri>i{display:none}
+.cpx-entri time{flex:0 0 80px;font-size:var(--xs);color:var(--text-muted);font-variant-numeric:tabular-nums}
+.cpx-entri em{font-style:normal;color:var(--text-muted)}
+.cpx-entri.selesai{opacity:.5}
+.cpx-entri.selesai .cpx-judul{text-decoration:line-through}
+.cpx-isi{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start}
+.cpx:not(#_) .cpx-judul{border:0;background:none;padding:0!important;min-height:0!important;text-align:left;color:var(--text-dark);overflow-wrap:anywhere}
+.cpx:not(#_) .cpx-centang{flex:0 0 32px;width:32px;min-height:32px!important;height:32px;padding:0!important;border-radius:50%!important;border:1.5px solid var(--garis);background:var(--bg-card);color:var(--color-sage)}
+.cpx:not(#_) .cpx-centang[aria-pressed=true]{background:var(--color-sage);border-color:var(--color-sage);color:#fff}
+
+/* Tryout */
+.cpx-ambang{font-size:var(--xs);color:var(--text-muted)}
+.cpx-ambang span{display:inline-block;margin-left:8px;color:var(--text-dark)}
+.cpx-to b{display:block;font-size:var(--l)}
+.cpx-ukur{margin:12px 0}
+.cpx-ukur span{display:flex;gap:8px;align-items:baseline}
+.cpx .cpx-tembus{color:var(--a);font-weight:600;margin-left:auto}
+.cpx-ukur>div{position:relative;height:8px;background:var(--garis);border-radius:9px;margin-top:4px}
+.cpx-ukur i{display:block;height:100%;background:var(--c);border-radius:9px}
+.cpx-ukur em{position:absolute;top:-3px;width:2px;height:14px;background:var(--text-dark)}
+.cpx .cpx-label-grafik{margin-top:16px}
+.cpx-grafik{display:block;width:100%;height:80px;margin-top:4px}
+.cpx-grafik polyline{fill:none;stroke:var(--a);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.cpx-rank{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--garis)}
+.cpx-rank>i{flex:0 0 28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(var(--argb),.12);color:var(--a);font-style:normal;font-size:var(--xs);font-weight:700}
+.cpx-rank.juara>i{background:var(--a);color:#fff}
+.cpx-rank>i+span,.cpx-rank>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.cpx-skor{text-align:right}
+.cpx-skor>b{font-size:var(--m)}
+.cpx .cpx-skor small.ya{color:#2f5f2d;font-weight:700}
+.cpx .cpx-skor small.tidak{color:#a12d2d;font-weight:700}
+
+/* Materi */
+.cpx-materi h4:not(#_){border-bottom:3px solid var(--c);padding-bottom:6px;margin-bottom:8px}
+.cpx progress{display:block;width:100%;height:6px;appearance:none;border:0;border-radius:9px;overflow:hidden;background:var(--garis);margin-bottom:4px}
 .cpx progress::-webkit-progress-bar{background:var(--garis)}
 .cpx progress::-webkit-progress-value{background:var(--c,var(--a))}
 .cpx progress::-moz-progress-bar{background:var(--c,var(--a))}
-.cpx-kata{font-weight:600;margin:10px 0}
-.cpx-soal{font-family:'Hack',monospace;font-size:22px;font-weight:700;margin:10px 0}
+.cpx:not(#_) .cpx-materi button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;padding:9px 0!important;border:0;border-bottom:1px solid var(--garis);border-radius:0!important;background:none;color:var(--text-dark)}
+.cpx-materi button small{line-height:1.45}
+.cpx-materi button em{font-style:normal;font-size:var(--xs);color:var(--text-muted);white-space:nowrap;border-radius:99px;padding:1px 8px}
+.cpx-materi button.st1 em{color:var(--a);background:rgba(var(--argb),.12)}
+.cpx-materi button.st2 em{color:#fff;background:var(--a)}
+
+/* Materi: garis pemisah antara isi dan status */
+.cpx:not(#_) .cpx-materi button{align-items:stretch;gap:0}
+.cpx-materi button>span{flex:1;min-width:0;padding-right:12px}
+.cpx-materi button>span small{margin-top:3px}
+.cpx-materi button>em{flex:0 0 92px;display:flex;align-items:center;justify-content:center;border-left:1px solid var(--garis);border-radius:0;padding:0}
+.cpx:not(#_) .cpx-materi button.st1 em{background:none;color:var(--a);font-weight:700}
+.cpx:not(#_) .cpx-materi button.st2 em{background:none;color:#2f5f2d;font-weight:700}
+
+/* Popup: scrollbar tipis di dalam sudut, form tambah jadwal dibuat ringkas */
+.cpx-popup{scrollbar-width:thin;scrollbar-color:var(--garis) transparent}
+.cpx-popup:has(.cpx-atas){width:min(520px,100%)}
+.cpx-atas{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:14px}
+.cpx-seg{display:flex;gap:2px;padding:3px;border-radius:10px;background:var(--bg-cream);border:1px solid var(--garis)}
+.cpx:not(#_) .cpx-seg button{min-height:32px!important;padding:4px 14px!important;border:0;background:none;color:var(--text-muted)}
+.cpx:not(#_) .cpx-seg button[aria-pressed=true]{background:var(--a);color:#fff}
+.cpx-sebaris{display:flex;flex-wrap:wrap;gap:0 10px}
+.cpx-sebaris>*{flex:1 1 180px;min-width:0}
+.cpx-sebaris>.cpx-combo:empty{display:none}
+.cpx-waktu{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:0 10px;margin-bottom:10px;font-size:var(--xs);color:var(--text-muted)}
+.cpx .cpx-ket textarea{resize:none}
+@media (max-width:480px){.cpx-waktu{grid-template-columns:1fr 1fr;gap:10px}.cpx-waktu label:first-child{grid-column:1/-1}.cpx-atas .cpx-seg{flex:1 1 100%}.cpx-seg button{flex:1}}
+
+/* Hari tes */
+.cpx-dua .cpx-baris:first-child{padding-top:0;margin-bottom:12px}
+.cpx .cpx-cek{display:flex;align-items:flex-start;gap:10px;padding:7px 0;cursor:pointer}
+.cpx .cpx-cek input{margin:2px 0 0;accent-color:var(--a)}
+.cpx-isian{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.cpx-isian input{flex:1;min-width:0}
+
+/* Popup */
+.cpx-latar{position:fixed;inset:0;z-index:10000;background:rgba(44,38,33,.38);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px}
+.cpx-popup{width:min(440px,100%);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;background:var(--bg-card);border-radius:12px;padding:20px;box-shadow:var(--shadow-lg)}
+.cpx-popup>h3{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px!important}
+.cpx .cpx-ket textarea{min-height:64px}
+.cpx-waktu .form-input{height:42px}
+.cpx-lapis .cpx-pesan{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:10001;width:min(440px,calc(100% - 32px));margin:0;background:var(--bg-card);border:1.5px solid var(--a);border-radius:10px;padding:8px 12px;box-shadow:var(--shadow-lg);font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cpx-chip{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:8px 0}
+.cpx:not(#_) .cpx-chip button{border:1px solid var(--garis);background:var(--bg-card);color:var(--text-muted)}
+.cpx:not(#_) .cpx-chip button[aria-pressed=true]{background:rgba(var(--argb),.12);border-color:var(--a);color:var(--a)}
+.cpx-fokus{text-align:center}
+.cpx-fokus>h3{text-align:left}
+.cpx-jam{font-size:48px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.3}
+.cpx-fokus>.cf-btn-primary,.cpx-fokus>.cf-btn-ghost{margin:8px 3px 0}
+.cpx-status{display:inline-block;border-radius:99px;padding:3px 12px;font-weight:700;background:#fbe9e7;color:#a12d2d}
+.cpx-status.ya{background:#e8f3e6;color:#2f5f2d}
+.cpx-soal{font-size:var(--l);font-weight:700}
 .cpx-soal small{display:inline}
 .cpx-opsi{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.cpx-opsi button{padding:11px;border-radius:10px;border:1.5px solid var(--garis);background:var(--bg-cream);color:var(--text-dark);font-size:15px;font-weight:700}
-.cpx-opsi button.ya{background:#e8f3e6;border-color:#4d8a4a;color:#2f5f2d}
-.cpx-opsi button.salah{background:#fbe9e7;border-color:#c23939;color:#a12d2d}
-.cpx-agenda{position:relative;z-index:30}
-.cpx-strip{display:flex;align-items:center;gap:10px;padding:6px 8px 6px 12px;border-radius:14px;background:linear-gradient(135deg,rgba(var(--argb),.12),rgba(255,255,255,.6));border:1px solid rgba(var(--argb),.18);box-shadow:0 6px 22px rgba(140,100,70,.1)}
-.cpx .cpx-strip-judul{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:0;color:var(--text-dark);font-size:13px;flex-shrink:0}
-.cpx-strip em{font-style:normal;font-size:10px;font-weight:800;color:#fff;background:var(--a);padding:1px 7px;border-radius:20px}
-.cpx-strip em.merah{background:#DC2626}
-.cpx-garis{width:1px;height:18px;background:rgba(140,100,70,.18);flex-shrink:0}
-.cpx-pratinjau{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;font-size:11.5px;color:var(--text-muted)}
-.cpx-pratinjau button{flex-shrink:0;display:inline-flex;align-items:center;gap:6px;max-width:260px;padding:4px 10px;border-radius:20px;font-size:11px;color:var(--text-dark);background:rgba(255,255,255,.7);border:1px solid rgba(var(--argb),.25);white-space:nowrap}
-.cpx-pratinjau button span{overflow:hidden;text-overflow:ellipsis;opacity:.85}
-.cpx-pratinjau i{width:6px;height:6px;border-radius:50%;background:var(--a);flex-shrink:0}
-.cpx-pratinjau button.merah i{background:#DC2626}
-.cpx .cpx-panah{width:26px;height:26px;min-width:26px;min-height:26px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.7);border:1px solid rgba(140,100,70,.15);border-radius:50%;color:var(--text-muted);padding:0}
-.cpx-panah[aria-expanded=true] svg{transform:rotate(180deg)}
-.cpx-pop{position:absolute;left:0;right:0;top:calc(100% + 8px);max-height:min(420px,62vh);overflow-y:auto;border-radius:16px;padding:12px 14px;background:var(--bg-card);opacity:1;border:1px solid var(--garis);box-shadow:0 18px 40px rgba(120,85,55,.18)}
-.cpx-pop-atas{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:11px;font-weight:700;color:var(--text-muted)}
-.cpx-hari{display:flex;align-items:center;gap:8px;margin:8px 0 4px}
-.cpx-hari b{font-family:'Hack',monospace;font-size:10px;letter-spacing:.7px;text-transform:uppercase;color:var(--text-muted)}
-.cpx-hari.kini b{color:var(--a)}
-.cpx-hari.merah b{color:#DC2626}
-.cpx-hari span{flex:1;height:1px;background:rgba(140,100,70,.12)}
-.cpx-entri{display:flex;align-items:center;gap:10px;padding:7px 6px;border-radius:8px;border-bottom:1px solid rgba(140,100,70,.08)}
-.cpx-entri.kini{background:rgba(var(--argb),.06)}
-.cpx-entri.selesai{opacity:.5}
-.cpx-entri.selesai .cpx-judul{text-decoration:line-through}
-.cpx-entri i{width:3px;align-self:stretch;border-radius:3px;background:var(--a);flex-shrink:0}
-.cpx-entri time{min-width:78px;font-family:'Space Mono',monospace;font-size:10.5px;color:var(--text-muted)}
-.cpx .cpx-judul{flex:1;min-width:0;text-align:left;border:0;background:none;padding:0;font-size:12.5px;font-weight:600;color:var(--text-dark);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cpx-entri em{font-style:normal;font-size:10px}
-.cpx .cpx-centang{width:24px;height:24px;min-width:24px;min-height:24px;flex-shrink:0;border-radius:50%;border:1.5px solid #D6CEC5;background:#fff;color:#A3B18A;padding:0;font-size:11px}
-.cpx .cpx-centang[aria-pressed=true]{background:#A3B18A;border-color:#A3B18A;color:#fff}
-.cpx button.cpx-panah:not(#_):not(#__),.cpx button.cpx-centang:not(#_):not(#__){padding:0!important;border-radius:50%!important;line-height:1}
-.cpx button.cpx-panah:not(#_):not(#__){width:26px!important;height:26px!important;min-width:26px!important;min-height:26px!important}
-.cpx button.cpx-centang:not(#_):not(#__){width:24px!important;height:24px!important;min-width:24px!important;min-height:24px!important}
-.cpx .cpx-panah .cpx-svg{width:14px!important;height:14px!important;flex-shrink:0}
-.cpx-baris{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--garis)}
-.cpx-baris>span:last-child{flex-shrink:0}
-.cpx-baris>span:first-child{flex:1 1 auto;min-width:0}
-.cpx-materi progress{margin-bottom:10px}
-.cpx-materi button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;padding:9px 11px;margin-bottom:6px;border-radius:10px;border:1.5px solid var(--garis);background:var(--bg-card);color:var(--text-dark)}
-.cpx-materi button em{font-style:normal;font-size:11px;font-weight:700;color:var(--text-muted)}
-.cpx-materi button.st1{border-color:var(--a)}
-.cpx-materi button.st1 em{color:var(--a)}
-.cpx-materi button.st2{border-color:rgba(var(--argb),.35);background:rgba(var(--argb),.1)}
-.cpx-materi button.st2 em{color:var(--a)}
-.cpx-ukur{margin:10px 0}
-.cpx-ukur span{display:flex;gap:8px;align-items:baseline}
-.cpx-ukur>div{position:relative;height:10px;background:var(--garis);border-radius:9px;margin-top:5px}
-.cpx-ukur i{display:block;height:100%;background:var(--c);border-radius:9px}
-.cpx-ukur em{position:absolute;top:-4px;width:2px;height:18px;background:var(--text-dark)}
-.cpx-grafik{width:100%;margin:10px 0}
-.cpx-grafik polyline{fill:none;stroke:var(--a);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
-.cpx ol.cpx-alur{position:relative;display:flex;list-style:none;margin:0 0 8px;padding:4px 0 8px;overflow-x:auto}
-.cpx-alur li{position:relative;flex:1 0 104px;display:flex;justify-content:center}
-.cpx-alur li::before{content:'';position:absolute;top:13px;right:50%;width:100%;height:3px;background:var(--garis)}
-.cpx-alur li:first-child::before{display:none}
-.cpx .cpx-titik{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;border:0;background:none;padding:0 3px 4px;color:var(--text-dark);text-align:center;cursor:pointer}
-.cpx-alur li.pilih small{color:var(--a);font-weight:700}
-.cpx-lulus{display:flex;gap:6px}
-.cpx-detail{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:10px 12px;border:1.5px solid var(--garis);border-radius:12px;background:var(--bg-cream)}
-.cpx-detail>span:first-child b{display:block;font-size:13px}
-.cpx .cpx-detail .cpx-panduan{margin-top:6px;font-size:12.5px;color:var(--text-dark)}
-.cpx .cpx-cek{display:flex;align-items:flex-start;gap:9px;padding:7px 0;cursor:pointer}
-.cpx .cpx-cek input{margin:2px 0 0;accent-color:var(--a)}
-.cpx .cpx-isian{display:flex;align-items:center;gap:8px}
-.cpx .cpx-isian input{flex:1;min-width:0}
-.cpx .cpx-sumber-jadwal{margin-top:10px}
-.cpx .cpx-acuan{margin:-6px 0 14px}
-.cpx-sumber-jadwal a{color:var(--a);font-weight:600}
-.cpx-aksi-tahap{display:flex;flex-wrap:wrap;gap:6px}
-.cpx .cpx-pil{border:1.5px solid var(--a);border-radius:99px;background:var(--bg-card);color:var(--a);padding:5px 14px;font-size:12px;font-weight:700}
-.cpx .cpx-pil[aria-pressed=true]{background:var(--a);color:#fff}
-.cpx-alur li.lewat::before,.cpx-alur li.jalan::before{background:var(--a)}
-.cpx-alur i{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:28px;height:28px;margin-bottom:3px;border-radius:50%;border:2px solid var(--garis);background:var(--bg-card);color:var(--text-muted);font-style:normal;font-size:12px;font-weight:800}
-.cpx-alur li.lewat i,.cpx-alur li.jalan i{border-color:var(--a);color:var(--a)}
-.cpx-alur li.lewat i,.cpx-alur li.kini.jalan i{background:var(--a);color:#fff}
-.cpx-alur li.kini i{box-shadow:0 0 0 4px rgba(var(--argb),.25)}
-.cpx-alur em{font-style:normal;font-size:9.5px;font-weight:800;color:var(--a);border:1px solid var(--a);border-radius:99px;padding:1px 7px;white-space:nowrap}
-.cpx-alur li.kini em{background:var(--a);color:#fff}
-.cpx-alur b{font-size:12px;line-height:1.3}
-.cpx-alur small{font-size:10.5px;line-height:1.3}
-.cpx-alur li.lewat b{color:var(--text-muted)}
-.cpx-alur li.batal{opacity:.45}
-.cpx .cpx-quest{position:fixed;right:22px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:80;display:flex;align-items:center;gap:8px;border:0;background:none;padding:0;animation:cpx-masuk .6s cubic-bezier(.2,1.6,.4,1) both}
-.cpx-quest-bola{position:relative;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;background:var(--a);color:#fff;box-shadow:var(--shadow-lg);animation:cpx-lompat 2.4s ease-in-out infinite}
-.cpx-quest-bola .cpx-svg{width:24px;height:24px}
-.cpx-quest-bola::before{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid var(--a);animation:cpx-denyut 1.8s ease-out infinite}
-.cpx-quest-bola em{position:absolute;top:-3px;right:-3px;width:19px;height:19px;border-radius:50%;background:#DC2626;border:2px solid #fff;font-style:normal;font-size:11px;font-weight:800;line-height:15px;text-align:center}
-.cpx-quest-teks{background:var(--bg-card);border:1.5px solid var(--a);border-radius:12px 12px 2px 12px;padding:6px 11px;text-align:right;color:var(--text-dark);box-shadow:var(--shadow-sm);line-height:1.25}
-.cpx-quest-teks b{font-family:'Hack',monospace;font-size:12px;color:var(--a)}
-.cpx-quest:hover .cpx-quest-bola{animation-play-state:paused;transform:scale(1.1)}
-.cpx-popup-quest{animation:cpx-masuk .45s cubic-bezier(.2,1.5,.4,1) both}
-.cpx-popup-quest .cpx-soal{animation:cpx-geser .3s ease-out}
+.cpx:not(#_) .cpx-opsi button{min-height:44px!important;border:1px solid var(--garis);background:var(--bg-cream);color:var(--text-dark);font-size:var(--m)!important}
+.cpx:not(#_) .cpx-opsi button.ya{background:#e8f3e6;border-color:#4d8a4a;color:#2f5f2d;animation:cpx-benar .4s ease}
+.cpx:not(#_) .cpx-opsi button.salah{background:#fbe9e7;border-color:#c23939;color:#a12d2d;animation:cpx-getar .4s ease}
 .cpx-langkah{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:8px}
-.cpx-langkah i{height:7px;border-radius:9px;background:var(--garis);transition:background .3s}
+.cpx-langkah i{height:6px;border-radius:9px;background:var(--garis);transition:background .3s}
 .cpx-langkah i.isi{background:var(--a)}
 .cpx-langkah i.kini{box-shadow:0 0 0 2px rgba(var(--argb),.35)}
-.cpx-opsi button.ya{animation:cpx-benar .4s ease}
-.cpx-opsi button.salah{animation:cpx-getar .4s ease}
-.cpx-piala{font-size:58px;text-align:center;animation:cpx-piala .8s cubic-bezier(.2,1.6,.4,1) both}
+.cpx-piala{font-size:48px;text-align:center;animation:cpx-piala .8s cubic-bezier(.2,1.6,.4,1) both}
+
+/* Sidequest */
+.cpx:not(#_) .cpx-quest{position:fixed;right:20px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:80;display:flex;align-items:center;gap:8px;border:0;background:none;padding:0!important;animation:cpx-masuk .6s cubic-bezier(.2,1.6,.4,1) both}
+.cpx-quest-bola{position:relative;display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:var(--a);color:#fff;box-shadow:var(--shadow-lg)}
+.cpx-quest-bola .cpx-svg{width:22px;height:22px}
+.cpx-quest-bola em{position:absolute;top:-3px;right:-3px;width:18px;height:18px;border-radius:50%;background:#DC2626;border:2px solid #fff;font-style:normal;font-size:var(--xs);line-height:14px;text-align:center}
+.cpx-quest-teks{background:var(--bg-card);border:1px solid var(--a);border-radius:10px;padding:6px 10px;text-align:right;color:var(--text-dark);opacity:0;pointer-events:none;transition:.2s}
+.cpx-quest:hover .cpx-quest-teks,.cpx-quest:focus-visible .cpx-quest-teks{opacity:1}
+
+/* Perayaan */
+.cpr{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(40,25,20,.5)}
+.cpr-konfeti{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1}
+.cpr-konfeti i{position:absolute;top:-20px;width:8px;height:14px;border-radius:2px;animation:cpr-jatuh linear both}
+.cpr-kartu{position:relative;width:360px;max-width:100%;max-height:90vh;overflow-y:auto;text-align:center;padding:24px 20px;border-radius:16px;background:var(--bg-card);border:2px solid var(--a);animation:cpr-muncul .45s cubic-bezier(.2,1.6,.4,1) both}
+.cpr-emoji{font-size:48px;line-height:1.2}
+.cpr-total{margin:4px 0;font-size:40px;font-weight:700;color:var(--a)}
+.cpr-total small{font-size:var(--xs);font-weight:400;color:var(--text-muted)}
+.cpr-kartu ul{list-style:none;margin:14px 0;padding:0;text-align:left}
+.cpr-kartu li{padding:7px 11px;margin-bottom:5px;border-radius:8px;background:rgba(var(--argb),.1)}
+.cpr-kartu button{justify-content:center;width:100%}
+
+@keyframes cpr-jatuh{to{transform:translateY(105vh) rotate(720deg)}}
+@keyframes cpr-muncul{from{transform:scale(.6);opacity:0}}
+@keyframes cpx-nadi{0%{box-shadow:0 0 0 3px rgba(var(--argb),.45)}100%{box-shadow:0 0 0 10px rgba(var(--argb),0)}}
 @keyframes cpx-masuk{from{opacity:0;transform:scale(.5) translateY(30px)}to{opacity:1;transform:none}}
-@keyframes cpx-lompat{0%,60%,100%{transform:translateY(0) rotate(0)}70%{transform:translateY(-10px) rotate(-10deg)}80%{transform:translateY(0) rotate(8deg)}90%{transform:translateY(-4px) rotate(-4deg)}}
-@keyframes cpx-denyut{from{transform:scale(1);opacity:.8}to{transform:scale(1.7);opacity:0}}
-@keyframes cpx-geser{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
-@keyframes cpx-benar{50%{transform:scale(1.08)}}
+@keyframes cpx-benar{50%{transform:scale(1.06)}}
 @keyframes cpx-getar{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 @keyframes cpx-piala{from{transform:scale(0) rotate(-40deg)}to{transform:none}}
-.cpx-quest-teks{opacity:0;transform:translateX(8px);pointer-events:none;transition:.2s}
-.cpx-quest:hover .cpx-quest-teks,.cpx-quest:focus-visible .cpx-quest-teks{opacity:1;transform:none}
-@media (max-width:760px){.cpx-quest-teks{display:none}}
-@media (prefers-reduced-motion:reduce){.cpx-lapis *,.cpx-lapis *::before{animation:none!important}.cpx-quest-bola::before{display:none}}
-.cpx-ambang{margin:0 0 10px;font-size:12px;color:var(--text-muted)}
-.cpx-ambang span{display:inline-block;margin:4px 4px 0 0;border:1.5px solid var(--garis);border-radius:99px;padding:2px 10px;color:var(--text-dark)}
-.cpx-status{display:inline-block;margin:0;border-radius:99px;padding:3px 12px;font-weight:700;background:#fbe9e7;color:#a12d2d}
-.cpx-status.ya{background:#e8f3e6;color:#2f5f2d}
-.cpx-to{margin:10px 0 0}
-.cpx-to b{display:inline-block;background:var(--a);color:#fff;border-radius:99px;padding:2px 10px;margin-right:6px;font-size:12px}
-.cpx h4.cpx-judul-to{--c:var(--garis);margin-top:14px}
-.cpx-beda{font-weight:800;color:var(--text-muted)}
-.cpx-beda.naik{color:#2f5f2d}.cpx-beda.turun{color:#a12d2d}
-.cpx .cpx-ubah{padding:0;margin-left:8px}
-.cpx-sekarang{margin:0 0 12px;position:relative}
-.cpx-sekarang b{display:inline-block;background:var(--a);color:#fff;border-radius:99px;padding:2px 10px;margin-right:6px;font-size:11.5px}
-.cpx .cf-hero{padding:14px 18px;margin-bottom:12px}
-.cpx .cf-hero .cf-hero-title{font-size:22px;margin:6px 0 2px}
-.cpx .cf-hero .cf-hero-sub{margin:0 0 6px}
-.cpx .cf-hero .cpx-sekarang{margin:0 0 8px}
-.cpx .cf-hero .cf-hero-stats{margin:0;gap:8px}
-.cpx .cf-hero .cf-hero-stat{padding:5px 10px}
-.cpx .cf-hero .cpx-kata{margin:8px 0 0;font-weight:500;color:var(--text-muted)}
-.cpx .cpx-ljk{gap:3px;margin:8px 0 0}
-.cpx .cpx-ljk i{width:8px;height:8px}
-.cpx .cpx-grid{gap:12px}
-.cpx .cpx-kartu{padding:14px 16px}
-.cpx .cpx-kartu h3{margin-bottom:10px}
-.cpx .cpx-jam{font-size:46px;line-height:1.2}
-.cpx-tab{display:flex;gap:4px;margin:12px 0;padding:4px;overflow-x:auto;background:var(--bg-card);border:1.5px solid var(--garis);border-radius:12px;position:sticky;top:env(safe-area-inset-top,0px);z-index:20}
-.cpx .cpx-tab button{flex:1 0 auto;border:0;border-radius:9px;background:none;color:var(--text-muted);padding:8px 14px;font-size:13px;font-weight:700}
-.cpx .cpx-tab button[aria-selected=true]{background:var(--a);color:#fff}
-.cpx-kepala{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;position:relative;z-index:1}
-.cpx-info{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;list-style:none;margin:10px 0 0;padding:0;position:relative;z-index:1}
-.cpx-info li{display:flex;flex-direction:column;gap:2px;padding:12px 14px;background:var(--bg-card);border:1.5px solid var(--garis);border-radius:14px;box-shadow:var(--shadow-sm)}
-.cpx-info li b{font-size:19px;line-height:1.25;color:var(--text-dark)}
-.cpx-info li small{font-size:11.5px;color:var(--text-muted)}
-.cpx-info-ikon{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;background:rgba(var(--argb),.14);color:var(--a);margin-bottom:4px}
-.cpx-info-ikon .cpx-svg{width:16px;height:16px}
-.cpx-info li.utama{background:var(--a);border-color:var(--a)}
-.cpx-info li.utama b,.cpx-info li.utama small{color:#fff}
-.cpx-info li.utama .cpx-info-ikon{background:rgba(255,255,255,.2);color:#fff}
-@media (max-width:600px){.cpx-info{grid-template-columns:1fr 1fr}.cpx-info li.utama{grid-column:1/-1}}
-.cpx-materi button span small{display:block;font-size:10.5px;font-weight:400;line-height:1.35;opacity:.75}
-.cpx-isi{display:flex;flex-direction:column;align-items:flex-start;flex:1;min-width:0}
-.cpx .cpx-isi .cpx-judul{flex:none;max-width:100%}
-.cpx-sumber{display:block;font-size:11.5px;color:var(--a);font-weight:700;overflow-wrap:anywhere}
-.cpx-lapis .cpx-pesan{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:10001;width:min(440px,calc(100% - 32px));margin:0;background:var(--bg-card);border:1.5px solid var(--a);border-radius:10px;padding:8px 12px;box-shadow:var(--shadow-lg);font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.cpx-latar{position:fixed;inset:0;z-index:10000;background:rgba(44,38,33,.38);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px}
-.cpx-popup{width:min(440px,100%);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;background:var(--bg-card);border:1.5px solid var(--garis);border-top:3px solid var(--a);border-radius:16px;padding:18px 20px;box-shadow:var(--shadow-lg)}
-.cpx-pilih{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;margin-bottom:10px;border:1.5px solid var(--garis);border-radius:10px;background:var(--bg-cream)}
-.cpx .cpx-pilih button{border:0;border-radius:8px;background:none;color:var(--text-muted);padding:8px;font-size:12.5px;font-weight:700}
-.cpx .cpx-pilih button[aria-pressed=true]{background:var(--a);color:#fff}
-.cpx-combo{position:relative}
-.cpx ul.cpx-daftar{position:absolute;left:0;right:0;top:100%;z-index:5;margin:-4px 0 0;padding:4px;list-style:none;max-height:234px;overflow-y:auto;background:var(--bg-card);border:1.5px solid var(--garis);border-radius:10px;box-shadow:var(--shadow-lg)}
-.cpx-daftar li{padding:8px 10px;border-radius:7px;font-size:13px;font-weight:500;color:var(--text-dark);cursor:pointer}
-.cpx-daftar li:hover,.cpx-daftar li.aktif{background:rgba(var(--argb),.1);color:var(--a)}
-.cpx-daftar li[aria-selected=true]{background:var(--a);color:#fff}
-.cpx .cpx-ket textarea{resize:vertical;min-height:58px;font-family:'Outfit',sans-serif}
-.cpx .cpx-catatan{white-space:pre-line}
-.cpx-label{display:block;font-size:12px;color:var(--text-muted);margin-bottom:6px}
-.cpx .cpx-aksi{margin:0 0 0 auto;padding:6px 12px;font-family:'Outfit',sans-serif}
-.cpx h3 small+.cpx-aksi{margin-left:8px}
-.cpx .cpx-popup .cpx-besar{margin-top:14px}
-.cpx .cf-hero-stats .cf-btn-ghost{margin:0}
-.cpx h4{margin:0 0 8px;font-family:'Hack',monospace;font-size:13px;display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px solid var(--c);padding-bottom:6px}
-.cpx-gulung{max-height:340px;overflow-y:auto}
-.cpx-err{color:#c23939;font-weight:600}
+
 @media (max-width:760px){
-  .cpx-grid,.cpx-tiga{grid-template-columns:minmax(0,1fr)}
-  .cpx-ljk i{width:10px;height:10px}
-  .cpx-garis,.cpx-pratinjau{display:none}
-  .cpx-strip{justify-content:space-between}
+  .cpx-dua,.cpx-tiga{grid-template-columns:minmax(0,1fr)}
+  .cpx-kartu{padding:16px}
+  .cpx-info li{flex:1 1 40%;padding:10px 12px}
+  .cpx-info li.utama{flex-basis:100%}
+  .cpx-quest-teks{display:none}
+  .cpx-detail{order:-1}
+  .cpx ol.cpx-alur{flex-direction:column;overflow:visible;padding:0}
+  .cpx-alur li{flex:none}
+  .cpx-alur li::before,.cpx-alur li::after{left:21px;right:auto;width:4px;height:50%}
+  .cpx-alur li::before{top:0}
+  .cpx-alur li::after{top:auto;bottom:0}
+  .cpx:not(#_) .cpx-titik{display:grid;grid-template-columns:30px minmax(0,1fr) auto;column-gap:12px;row-gap:0;align-items:center;text-align:left;min-height:58px!important;padding:8px!important}
+  .cpx-titik i{grid-area:1/1/3/2;margin:0}
+  .cpx-titik b{grid-area:1/2/2/3;font-size:var(--s)}
+  .cpx-titik small{grid-area:2/2/3/3}
+  .cpx-posisi{grid-area:1/3/3/4;height:auto;align-items:center}
+  .cpx-posisi em::after{display:none}
+  .cpx-quest-bola{width:40px;height:40px}
+  .cpx:not(#_) .cpx-quest{right:12px}
+  .cpx{padding-bottom:64px}
+  .cpx-lapis{padding-bottom:0}
 }
-/* Tata letak: satu kolom terpusat, satu topik per tab */
-.cpx{max-width:1180px;margin:0 auto;font-size:14px}
-.cpx .cpx-tab{gap:2px;margin:14px 0;padding:5px;border-radius:14px;box-shadow:var(--shadow-sm);scrollbar-width:none}
-.cpx .cpx-tab button{padding:11px 16px;border-radius:10px;font-size:13.5px;white-space:nowrap}
-.cpx .cpx-tab button:not([aria-selected=true]):hover{background:rgba(var(--argb),.08);color:var(--a)}
-.cpx .cpx-kartu{padding:22px 24px;box-shadow:none}
-.cpx h3{font-family:'Outfit',sans-serif;font-size:18px;margin-bottom:16px}
-.cpx .cpx-acuan{margin:-10px 0 20px;font-size:12px;line-height:1.6}
-.cpx h3 .cf-btn-ghost.cpx-aksi{margin:0 0 0 auto;padding:6px 12px;font-family:'Outfit',sans-serif}
-.cpx h3 .cf-btn-ghost.cpx-aksi+.cpx-aksi{margin-top:0}
-.cpx .cpx-detail{margin-top:8px;padding:16px 18px;border-left:4px solid var(--a)}
-.cpx .cpx-detail>span:first-child{flex:1 1 320px}
-.cpx .cpx-detail>span:first-child b{font-size:16px}
-.cpx .cpx-baris{padding:12px 0}
-.cpx .cpx-pil{min-height:36px}
-.cpx .form-input{min-height:42px}
-@media (max-width:760px){
-  .cpx .cpx-kartu{padding:16px}
-  .cpx ol.cpx-alur{flex-direction:column;overflow:visible}
-  .cpx .cpx-alur li{flex:none;justify-content:flex-start}
-  .cpx .cpx-alur li::before{top:-50%;left:13px;right:auto;width:3px;height:100%}
-  .cpx .cpx-titik{display:grid;grid-template-columns:30px 1fr;column-gap:12px;row-gap:0;text-align:left;padding:8px 0}
-  .cpx .cpx-titik i{grid-row:1/span 3;align-self:center;margin:0}
-  .cpx .cpx-titik em{justify-self:start;margin-top:3px}
-  .cpx .cpx-alur b{font-size:13.5px}
-  .cpx .cpx-alur small{font-size:12px}
-}
-.cpx .cpx-pilih{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
-.cpx .cpx-pilih button{border:1.5px solid var(--garis);border-radius:99px;background:var(--bg-card);color:var(--text-muted);padding:8px 15px;font-weight:700;font-size:12.5px}
-.cpx .cpx-pilih button[aria-pressed=true]{border-color:var(--a);background:rgba(var(--argb),.1);color:var(--a)}
-.cpx .cpx-rank{display:flex;align-items:center;gap:12px;padding:11px 12px;margin-bottom:7px;border:1.5px solid var(--garis);border-radius:12px}
-.cpx .cpx-rank.juara{border-color:var(--a);background:rgba(var(--argb),.06)}
-.cpx .cpx-rank>i{flex:0 0 28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(var(--argb),.12);color:var(--a);font-style:normal;font-weight:800}
-.cpx .cpx-rank>i+span,.cpx .cpx-rank>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
-.cpx .cpx-skor{text-align:right}
-.cpx .cpx-skor>b{font-size:20px}
-.cpx .cpx-skor small.ya{color:#2f5f2d;font-weight:700}
-.cpx .cpx-skor small.tidak{color:#a12d2d;font-weight:700}
-.cpx .cpx-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px 12px;align-items:end;margin-bottom:16px}
-.cpx .cpx-form .cpx-label{margin:0}
-.cpx .cpx-form .cf-btn-primary{margin:0 0 4px;min-height:42px}
-@media (max-width:600px){.cpx .cpx-rank{flex-wrap:wrap;gap:8px}}
-.cpx .cpx-materi button>span small{font-size:11.5px;line-height:1.45;font-weight:400}
-.cpx .cpx-materi button{text-align:left;align-items:center;gap:8px}
+@media (prefers-reduced-motion:reduce){.cpr-konfeti{display:none}.cpr-kartu,.cpx-lapis *,.cpx-alur i{animation:none!important}}
 </style>`);
 
 // Sinkron ke Daily N begitu web dibuka (jadwal dan kategori), tanpa harus membuka halaman CPNS dulu
