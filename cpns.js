@@ -285,6 +285,12 @@ const CpnsPrep = {
         </div>
         <button type="button" class="cpx-pil" :disabled="d.archived" @click="buka('target')">Ubah formasi</button>
       </header>
+      <div class="cpx-umum" v-if="pengumuman.length" role="region" aria-label="Pengumuman hari ini">
+        <strong><span aria-hidden="true">📢</span> Hari ini <em>{{ pengumuman.length }}</em></strong>
+        <div>
+          <button type="button" v-for="p in pengumuman" :key="p.key" :class="{ penting: p.penting }" :title="p.teks" @click="bukaPengumuman(p)"><b>{{ p.tag }}</b><span>{{ p.teks }}</span></button>
+        </div>
+      </div>
       <ul class="cpx-info">
         <li v-for="k in kartuInfo" :key="k.label" :class="{ utama: k.utama }">
           <small>{{ k.label }}</small><b>{{ k.nilai }}</b><small>{{ k.ket }}</small>
@@ -777,7 +783,7 @@ const CpnsPrep = {
         lbl: date === today ? 'Hari ini' : date === geser(today, 1) ? 'Besok' : this.tgl(date).replace(/ \d{4}$/, ''),
       });
       manuals.forEach(m => {
-        for (let i = 0; i < this.rentangHari; i++) {
+        for (let i = 0; i < (this.rentangHari || 1); i++) {
           const ds = geser(today, i);
           if (reminderOccursOnDate(m, ds)) entri.push(buat(m, ds, false));
         }
@@ -814,6 +820,22 @@ const CpnsPrep = {
           })),
         };
       });
+    },
+    // Panel hari H: tes, batas/awal tahap, dan sesi belajar yang jatuh hari ini
+    pengumuman() {
+      const t = this.hariIni, hasil = [];
+      this.urut.forEach(j => {
+        if (j.beres || gugur(this.d, j)) return;
+        const tes = tesKu(this.d, j), nama = this.namaPendek(j), key = j.nama + j.mulai;
+        if (tes && tes.tgl === t) hasil.push({ key: 'tes' + key, penting: true, tag: 'Hari H', tab: this.bukaHariTes ? 'hari' : 'jadwal', tahap: j,
+          teks: ['Tes ' + tes.nama, tes.jam, tes.nama === 'SKD' ? this.d.lokasiSkd : ''].filter(Boolean).join(' · ') });
+        else if (j.akhir === t) hasil.push({ key, penting: true, tag: j.mulai === t ? 'Hanya hari ini' : 'Terakhir', teks: nama, tab: 'jadwal', tahap: j });
+        else if (j.mulai === t) hasil.push({ key, tag: 'Mulai', teks: nama, tab: 'jadwal', tahap: j });
+      });
+      this.agenda.grup.forEach(g => g.isi.forEach(e => {
+        if (e.date === t && !e.done) hasil.push({ key: e.key, tag: e.time || 'Belajar', teks: e.title, tab: 'belajar' });
+      }));
+      return hasil;
     },
     jadwalSkd() { return this.d.jadwal.find(j => tesDari(j) === 'skd'); },
     bawaan() { return this.d.daftarBawaan || BAWAAN; },
@@ -1091,6 +1113,11 @@ const CpnsPrep = {
       const b = this.d.belajar.find(x => String(x.id) === e.id.split('_')[3]);
       if (b) { this.ubahBelajar(b); this.agendaOpen = false; }
     },
+    bukaPengumuman(p) {
+      if (p.tahap) this.pilihTahap = this.kunci(p.tahap);
+      if (p.tab === 'belajar') { if (!this.rentangHari) this.rentangHari = 7; this.itemBuka = p.key; }
+      this.tab = p.tab;
+    },
     bukaDailyN() { globalThis.dispatchEvent(new CustomEvent('navigate-to-page', { detail: 'googleCalendar' })); },
     pilihSubtes(x) {
       this.subtes = x;
@@ -1335,6 +1362,18 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .cpx-info li b{display:block;font-size:var(--l);line-height:1.35}
 .cpx-info li.utama{background:var(--a);color:#fff}
 .cpx-info li.utama small{color:#fff}
+
+/* Pengumuman hari ini */
+.cpx-umum{display:flex;align-items:center;gap:12px;margin-bottom:12px;padding:7px 8px 7px 14px;border-radius:14px;border:1px solid rgba(var(--argb),.3);background:linear-gradient(135deg,rgba(var(--argb),.14),rgba(var(--argb),.04))}
+.cpx-umum strong{flex-shrink:0;white-space:nowrap}
+.cpx-umum strong em{display:inline-block;min-width:20px;margin-left:4px;padding:0 6px;border-radius:99px;background:var(--a);color:#fff;font-style:normal;font-size:var(--xs);text-align:center}
+.cpx-umum>div{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.cpx:not(#_) .cpx-umum button{flex-shrink:0;display:flex;align-items:center;gap:6px;max-width:100%;min-height:32px!important;padding:4px 12px!important;border:1px solid var(--garis);border-radius:99px!important;background:var(--bg-card);color:var(--text-dark);font-size:var(--xs)!important;font-weight:400}
+.cpx-umum button b{color:var(--a);white-space:nowrap}
+.cpx-umum button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cpx:not(#_) .cpx-umum button.penting{background:var(--a);border-color:var(--a);color:#fff;font-weight:600}
+.cpx-umum button.penting b{color:#fff}
+@media (max-width:560px){.cpx-umum{flex-direction:column;align-items:stretch;gap:6px;padding:10px}.cpx-umum>div{flex-direction:column}.cpx:not(#_) .cpx-umum button{border-radius:10px!important;text-align:left}.cpx-umum button span{white-space:normal}}
 
 /* Tab */
 .cpx-tab{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:16px 0 12px;border-bottom:1px solid var(--garis);position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg-cream)}
