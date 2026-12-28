@@ -364,7 +364,7 @@ const CpnsPrep = {
                   <div class="cpx-item-detail" v-if="itemBuka === e.key">
                     <p v-if="e.ket">{{ e.ket.replace(/^\\s*-{3,}\\s*$/gm, '').replace(/\\n{3,}/g, '\\n\\n').trim() }}</p>
                     <template v-if="e.b && e.b.sumber"><a v-if="tautan(e.b.sumber)" class="cpx-sumber" :href="tautan(e.b.sumber)" target="_blank" rel="noopener noreferrer">Buka sumber</a><small v-else class="cpx-sumber">Sumber: {{ e.b.sumber }}</small></template>
-                    <div v-if="e.b"><button type="button" class="cf-btn-ghost" @click="ubahBelajar(e.b)">Ubah</button><button type="button" class="cf-btn-ghost" @click="hapusBelajar(e.b.id)">Hapus</button></div>
+                    <div v-if="e.b"><button type="button" class="cf-btn-ghost" @click="ubahBelajar(e.b)">Ubah</button><button type="button" class="cf-btn-ghost" @click="duplikatBelajar(e.b)">Duplikat</button><button type="button" class="cf-btn-ghost" @click="hapusBelajar(e.b.id)">Hapus</button></div>
                   </div>
                 </article>
               </div>
@@ -374,60 +374,83 @@ const CpnsPrep = {
 
           <section class="cpx-kartu" v-show="tab === 'tryout'">
             <div class="cpx-judulbar">
-              <h3>Tryout & latihan</h3>
+              <div><h3>Tryout & latihan</h3></div>
               <div><button type="button" class="cf-btn-primary" @click="jadwalkanTO">Jadwalkan TO</button></div>
             </div>
             <small class="cpx-petunjuk">Nilai diisi setelah jadwalnya dicentang selesai.</small>
-            <div class="cpx-pilih" role="group" aria-label="Jenis nilai">
-              <button type="button" v-for="[k, n] in [['to', 'TO lengkap'], ['subtes', 'Latihan per subtes'], ['materi', 'Latihan per materi']]" :key="k" :aria-pressed="jenisNilai === k" @click="jenisNilai = k">{{ n }}</button>
+            <div class="cpx-seg cpx-rentang" role="group" aria-label="Jenis nilai">
+              <button type="button" v-for="[k, n] in [['to', 'TO lengkap'], ['subtes', 'Per subtes'], ['materi', 'Per materi']]" :key="k" :aria-pressed="jenisNilai === k" @click="jenisNilai = k">{{ n }}</button>
             </div>
 
             <template v-if="jenisNilai === 'to'">
-              <p class="cpx-ambang">Ambang {{ syarat.label.toLowerCase() }}: <span v-for="x in ['twk', 'tiu', 'tkp', 'total']" :key="x" v-show="syarat[x]"><b>{{ x === 'total' ? 'Total' : x.toUpperCase() }} {{ syarat[x] }}</b></span></p>
-              <p v-if="!terakhir">Belum ada nilai TO.</p>
-              <div v-else class="cpx-dua">
-                <div>
-                <p class="cpx-to"><b>{{ total(terakhir) }}</b><small>TO ke-{{ terakhir.ke }}, {{ tgl(terakhir.tgl) }}</small></p>
-                <div v-for="x in ['twk', 'tiu', 'tkp']" :key="x" class="cpx-ukur" :data-s="x.toUpperCase()">
-                  <span>{{ x.toUpperCase() }} <b>{{ terakhir[x] }}</b><small v-if="syarat[x]">minimal {{ syarat[x] }}</small><small v-if="syarat[x] && terakhir[x] >= syarat[x]" class="cpx-tembus">✓ lolos</small></span>
-                  <div><i :style="{ width: Math.min(100, terakhir[x] / maks[x] * 100) + '%' }"></i><em v-if="syarat[x]" :style="{ left: syarat[x] / maks[x] * 100 + '%' }"></em></div>
+              <p v-if="!terakhir" class="cpx-panel cpx-kosong">Belum ada nilai TO.</p>
+              <div v-else class="cpx-dua cpx-panelgrid">
+                <div class="cpx-panel">
+                  <div class="cpx-panel-judul">
+                    <h4>Hasil terakhir</h4>
+                    <small>TO ke-{{ terakhir.ke }} · {{ tgl(terakhir.tgl) }}</small>
+                  </div>
+                  <p class="cpx-total"><b>{{ total(terakhir) }}</b><span class="cpx-cap" :class="lolos(terakhir) ? 'ya' : 'tidak'">{{ lolos(terakhir) ? 'Lolos ambang' : 'Belum lolos' }}</span></p>
+                  <div class="cpx-subtes">
+                    <div v-for="x in ['twk', 'tiu', 'tkp']" :key="x" class="cpx-ukur" :data-s="x.toUpperCase()">
+                      <small>{{ x.toUpperCase() }}</small>
+                      <b>{{ terakhir[x] }}</b>
+                      <div><i :style="{ width: Math.min(100, terakhir[x] / maks[x] * 100) + '%' }"></i><em v-if="syarat[x]" :style="{ left: syarat[x] / maks[x] * 100 + '%' }"></em></div>
+                      <small v-if="syarat[x]" :class="terakhir[x] >= syarat[x] ? 'ya' : 'tidak'">{{ terakhir[x] >= syarat[x] ? '✓ min ' + syarat[x] : 'kurang ' + (syarat[x] - terakhir[x]) }}</small>
+                    </div>
+                  </div>
+                  <p class="cpx-saran">{{ saran }}</p>
+                  <small>Ambang {{ syarat.label.toLowerCase() }}: <template v-for="x in ['twk', 'tiu', 'tkp', 'total']" :key="x"><template v-if="syarat[x]">{{ x === 'total' ? 'total' : x.toUpperCase() }} {{ syarat[x] }} &nbsp;</template></template></small>
+                  <template v-if="daftarTO.length > 1">
+                    <small class="cpx-label-grafik">Grafik total skor</small>
+                    <svg viewBox="0 0 300 90" class="cpx-grafik" preserveAspectRatio="none" role="img" aria-label="Grafik total skor tryout"><polyline :points="garis"/></svg>
+                  </template>
+                  <button type="button" class="cpx-pil cpx-rayakan" v-if="pencapaianTerakhir()" @click="rayakan = pencapaianTerakhir()">Lihat perayaan</button>
                 </div>
-                <p class="cpx-kata">{{ saran }}</p>
-                <button type="button" class="cpx-pil" v-if="pencapaianTerakhir()" @click="rayakan = pencapaianTerakhir()">Lihat perayaan</button>
-                <small v-if="daftarTO.length > 1" class="cpx-label-grafik">Grafik total skor</small>
-                <svg v-if="daftarTO.length > 1" viewBox="0 0 300 90" class="cpx-grafik" preserveAspectRatio="none" role="img" aria-label="Grafik total skor tryout"><polyline :points="garis"/></svg>
-                </div>
-                <div>
-                <div class="cpx-pilih" role="group" aria-label="Urutkan">
-                  <button type="button" :aria-pressed="urutNilai" @click="urutNilai = true">Peringkat</button>
-                  <button type="button" :aria-pressed="!urutNilai" @click="urutNilai = false">Terbaru</button>
-                </div>
-                <div v-for="x in tabelTO.slice(0, semua ? 999 : 10)" :key="x.id" class="cpx-rank" :class="{ juara: x.rank === 1 }">
-                  <i>{{ x.rank }}</i>
-                  <span><b>{{ x.nama || 'TO ke-' + x.ke }}</b><small>{{ tgl(x.tgl) }}</small><small>TWK {{ x.twk }}, TIU {{ x.tiu }}, TKP {{ x.tkp }}</small></span>
-                  <span class="cpx-skor"><b>{{ total(x) }}</b><small :class="lolos(x) ? 'ya' : 'tidak'">{{ lolos(x) ? 'Lolos' : 'Belum' }}</small></span>
-                  <span><button type="button" class="cpx-ikon" @click="ubahSkor(x)" aria-label="Ubah nilai" v-html="ikon.ubah"></button><button type="button" class="cpx-ikon" @click="hapusSkor(x)" aria-label="Hapus nilai" v-html="ikon.hapus"></button></span>
-                </div>
-                <button type="button" class="cpx-link" v-if="tabelTO.length > 10" @click="semua = !semua">{{ semua ? 'Ringkas' : 'Tampilkan semua (' + tabelTO.length + ')' }}</button>
+                <div class="cpx-panel">
+                  <div class="cpx-panel-judul">
+                    <h4>Riwayat</h4>
+                    <div class="cpx-seg" role="group" aria-label="Urutkan">
+                      <button type="button" :aria-pressed="urutNilai" @click="urutNilai = true">Peringkat</button>
+                      <button type="button" :aria-pressed="!urutNilai" @click="urutNilai = false">Terbaru</button>
+                    </div>
+                  </div>
+                  <article v-for="x in tabelTO.slice(0, semua ? 999 : 10)" :key="x.id" class="cpx-rank" :class="{ juara: x.rank === 1 }">
+                    <i>{{ x.rank }}</i>
+                    <span><b>{{ x.nama || 'TO ke-' + x.ke }}</b><small>{{ tgl(x.tgl) }}</small></span>
+                    <span class="cpx-skor"><b>{{ total(x) }}</b><small :class="lolos(x) ? 'ya' : 'tidak'">{{ lolos(x) ? 'Lolos' : 'Belum' }}</small></span>
+                    <div class="cpx-rank-kaki">
+                      <span v-for="k in ['twk', 'tiu', 'tkp']" :key="k" :class="{ kurang: x[k] < syarat[k] }">{{ k.toUpperCase() }} {{ x[k] }}</span>
+                      <span class="cpx-aksi"><button type="button" class="cpx-ikon" @click="ubahSkor(x)" aria-label="Ubah nilai" v-html="ikon.ubah"></button><button type="button" class="cpx-ikon" @click="hapusSkor(x)" aria-label="Hapus nilai" v-html="ikon.hapus"></button></span>
+                    </div>
+                  </article>
+                  <button type="button" class="cpx-link" v-if="tabelTO.length > 10" @click="semua = !semua">{{ semua ? 'Ringkas' : 'Tampilkan semua (' + tabelTO.length + ')' }}</button>
                 </div>
               </div>
             </template>
 
             <template v-else>
-              <p v-if="!daftarLatihan.length">Belum ada nilai latihan di bagian ini.</p>
-              <template v-if="jenisNilai === 'materi' && rekapMateri.length">
-                <h4>Materi yang perlu dikejar lebih dulu</h4>
-                <div v-for="m in rekapMateri" :key="m.kunci" class="cpx-rank">
-                  <span><b>{{ m.topik }}</b><small>{{ m.subtes }}, {{ m.n }} kali latihan</small></span>
-                  <span class="cpx-skor"><b>{{ m.rata }}%</b><small>rata-rata, terbaik {{ m.top }}%</small></span>
+              <p v-if="!daftarLatihan.length" class="cpx-panel cpx-kosong">Belum ada nilai latihan di bagian ini.</p>
+              <div v-else :class="{ 'cpx-dua cpx-panelgrid': jenisNilai === 'materi' && rekapMateri.length }">
+                <div class="cpx-panel" v-if="jenisNilai === 'materi' && rekapMateri.length">
+                  <div class="cpx-panel-judul"><h4>Perlu dikejar lebih dulu</h4></div>
+                  <article v-for="m in rekapMateri" :key="m.kunci" class="cpx-rank">
+                    <span><b>{{ m.topik }}</b><small>{{ m.subtes }} · {{ m.n }} kali latihan</small></span>
+                    <span class="cpx-skor"><b>{{ m.rata }}%</b><small>terbaik {{ m.top }}%</small></span>
+                  </article>
                 </div>
-              </template>
-              <h4 v-if="daftarLatihan.length">Peringkat latihan</h4>
-              <div v-for="(x, i) in daftarLatihan" :key="x.id" class="cpx-rank" :class="{ juara: i === 0 }">
-                <i>{{ i + 1 }}</i>
-                <span><b>{{ x.nama || x.topik || 'Latihan ' + x.subtes }}</b><small>{{ x.subtes }}{{ x.topik ? ', ' + x.topik : '' }}</small><small>{{ tgl(x.tgl) }}</small></span>
-                <span class="cpx-skor"><b>{{ x.persen }}%</b><small>{{ x.nilai }} dari {{ x.maks }}</small></span>
-                <span><button type="button" class="cpx-ikon" @click="ubahLatihan(x)" aria-label="Ubah latihan" v-html="ikon.ubah"></button><button type="button" class="cpx-ikon" @click="hapusLatihan(x.id)" aria-label="Hapus latihan" v-html="ikon.hapus"></button></span>
+                <div class="cpx-panel">
+                  <div class="cpx-panel-judul"><h4>Peringkat latihan</h4></div>
+                  <article v-for="(x, i) in daftarLatihan" :key="x.id" class="cpx-rank" :class="{ juara: i === 0 }">
+                    <i>{{ i + 1 }}</i>
+                    <span><b>{{ x.nama || x.topik || 'Latihan ' + x.subtes }}</b><small>{{ x.subtes }}{{ x.topik ? ' · ' + x.topik : '' }}</small></span>
+                    <span class="cpx-skor"><b>{{ x.persen }}%</b><small>{{ x.nilai }} dari {{ x.maks }}</small></span>
+                    <div class="cpx-rank-kaki">
+                      <span>{{ tgl(x.tgl) }}</span>
+                      <span class="cpx-aksi"><button type="button" class="cpx-ikon" @click="ubahLatihan(x)" aria-label="Ubah latihan" v-html="ikon.ubah"></button><button type="button" class="cpx-ikon" @click="hapusLatihan(x.id)" aria-label="Hapus latihan" v-html="ikon.hapus"></button></span>
+                    </div>
+                  </article>
+                </div>
               </div>
             </template>
           </section>
@@ -868,7 +891,7 @@ const CpnsPrep = {
       return this.fb.topik && !daftar.includes(this.fb.topik) ? [...daftar, this.fb.topik] : daftar;
     },
     judulModal() {
-      return { belajar: this.fb.id ? 'Ubah jadwal' : 'Tambah jadwal', cpns: this.editJ ? 'Ubah jadwal CPNS' : 'Tambah jadwal CPNS',
+      return { belajar: this.fb.id ? 'Ubah jadwal' : this.fb.salin ? 'Duplikat jadwal' : 'Tambah jadwal', cpns: this.editJ ? 'Ubah jadwal CPNS' : 'Tambah jadwal CPNS',
         timer: 'Timer fokus', kelolaJadwal: 'Kelola jadwal CPNS', tes: 'Tanggal tes ' + (this.ftes.nama || ''), latihan: 'Nilai latihan', skor: this.editS ? 'Ubah nilai tryout' : 'Isi nilai tryout', riwayat: 'Riwayat skor', target: 'Ubah formasi', kuis: 'Sidequest: Hitung cepat TIU' }[this.modal] || '';
     },
     garis() {
@@ -1200,6 +1223,13 @@ const CpnsPrep = {
       if (this.fb.jenis === 'Mandiri' && !this.fb.subtes) this.fb.subtes = 'TIU';
       this.buka('belajar');
     },
+    // form terisi sama dengan aslinya; baru tersimpan setelah tombol ditekan
+    duplikatBelajar(b) {
+      this.ubahBelajar(b);
+      const hariIni = isoLokal(new Date());
+      const mulai = b.mulai < hariIni ? hariIni : b.mulai;
+      Object.assign(this.fb, { id: null, salin: true, mulai, akhir: b.akhir && b.akhir >= mulai ? b.akhir : '' });
+    },
     // hanya alamat web yang dijadikan tautan
     tautan(t) { return /^(https?:\/\/|www\.)\S+$/i.test(t) ? (/^www\./i.test(t) ? 'https://' + t : t) : ''; },
     sumberDari(e) {
@@ -1214,10 +1244,11 @@ const CpnsPrep = {
     batalBelajar() {
       this.modal = null;
       this.errB = '';
-      this.fb = { ...this.fb, id: null, jenis: 'Mandiri', ujian: 'SKD', subtes: 'TIU', topik: '', ket: '', sumber: '', materi: '', hari: [], mulai: isoLokal(new Date()), akhir: '' };
+      this.fb = { ...this.fb, id: null, salin: false, jenis: 'Mandiri', ujian: 'SKD', subtes: 'TIU', topik: '', ket: '', sumber: '', materi: '', hari: [], mulai: isoLokal(new Date()), akhir: '' };
     },
     simpanBelajar() {
       const b = { ...this.fb, hari: [...this.fb.hari].sort() };
+      delete b.salin;
       b.materi = [b.jenis === 'Tryout' ? 'Tryout' : '', b.ujian, b.ujian === 'SKD' ? b.subtes : ''].filter(Boolean).join(' ');
       b.topik = (b.topik || '').trim();
       b.ket = (b.ket || '').trim();
@@ -1471,27 +1502,42 @@ fieldset>.cpx-dua{gap:12px}
 .cpx:not(#_) .cpx-centang[aria-pressed=true]{background:var(--color-sage);border-color:var(--color-sage);color:#fff}
 @media (max-width:560px){.cpx-grup{flex-direction:column;gap:6px}.cpx-tgl{flex:none;display:flex;gap:6px;align-items:baseline;text-align:left;padding:0}.cpx-tgl b{font-size:var(--s)}.cpx-item:has(.cpx-centang) .cpx-item-detail{padding-left:14px}}
 
-/* Tryout */
-.cpx-ambang{font-size:var(--xs);color:var(--text-muted)}
-.cpx-ambang span{display:inline-block;margin-left:8px;color:var(--text-dark)}
-.cpx-to b{display:block;font-size:var(--l)}
-.cpx-ukur{margin:12px 0}
-.cpx-ukur span{display:flex;gap:8px;align-items:baseline}
-.cpx .cpx-tembus{color:var(--a);font-weight:600;margin-left:auto}
-.cpx-ukur>div{position:relative;height:8px;background:var(--garis);border-radius:9px;margin-top:4px}
+/* Tryout: dua panel, hasil terakhir dan riwayat */
+.cpx-panelgrid{align-items:stretch;gap:14px}
+.cpx-panel{min-width:0;background:var(--bg-cream);border:1px solid var(--garis);border-radius:16px;padding:16px}
+.cpx p.cpx-panel{margin:0}
+.cpx-panel-judul{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;min-height:38px;margin-bottom:10px}
+.cpx .cpx-total{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+.cpx-total b{font-size:40px;line-height:1.1}
+.cpx-cap{font-size:var(--xs);font-weight:700;border-radius:99px;padding:3px 12px}
+.cpx-cap.ya{background:#e8f3e6;color:#2f5f2d}
+.cpx-cap.tidak{background:#fbe9e7;color:#a12d2d}
+.cpx-subtes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cpx-ukur{background:var(--bg-card);border-radius:12px;padding:10px 12px}
+.cpx-ukur b{display:block;font-size:var(--l);line-height:1.3}
+.cpx-ukur>div{position:relative;height:6px;background:var(--garis);border-radius:9px;margin:6px 0 8px}
 .cpx-ukur i{display:block;height:100%;background:var(--c);border-radius:9px}
-.cpx-ukur em{position:absolute;top:-3px;width:2px;height:14px;background:var(--text-dark)}
-.cpx .cpx-label-grafik{margin-top:16px}
-.cpx-grafik{display:block;width:100%;height:80px;margin-top:4px}
+.cpx-ukur em{position:absolute;top:-3px;width:2px;height:12px;background:var(--text-dark)}
+.cpx .cpx-ukur small.ya,.cpx .cpx-skor small.ya{color:#2f5f2d;font-weight:700}
+.cpx .cpx-ukur small.tidak,.cpx .cpx-skor small.tidak{color:#a12d2d;font-weight:700}
+.cpx .cpx-saran{margin:12px 0 6px;padding:10px 12px;border-radius:12px;background:rgba(var(--argb),.1);font-weight:600}
+.cpx .cpx-label-grafik{margin-top:14px}
+.cpx-grafik{display:block;width:100%;height:72px;margin-top:4px}
 .cpx-grafik polyline{fill:none;stroke:var(--a);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
-.cpx-rank{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--garis)}
+.cpx .cpx-rayakan{margin-top:12px}
+.cpx-rank{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px;margin-bottom:8px;border-radius:12px;background:var(--bg-card);border:1px solid var(--garis)}
 .cpx-rank>i{flex:0 0 28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(var(--argb),.12);color:var(--a);font-style:normal;font-size:var(--xs);font-weight:700}
 .cpx-rank.juara>i{background:var(--a);color:#fff}
 .cpx-rank>i+span,.cpx-rank>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.cpx-rank>span b{display:block;line-height:1.35}
 .cpx-skor{text-align:right}
-.cpx-skor>b{font-size:var(--m)}
-.cpx .cpx-skor small.ya{color:#2f5f2d;font-weight:700}
-.cpx .cpx-skor small.tidak{color:#a12d2d;font-weight:700}
+.cpx .cpx-skor b{font-size:var(--m)}
+.cpx-rank-kaki{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.cpx-rank-kaki>span:not(.cpx-aksi){font-size:var(--xs);padding:2px 10px;border-radius:99px;background:var(--bg-cream);color:var(--text-muted)}
+.cpx-rank-kaki>span.kurang{background:#fbe9e7!important;color:#a12d2d!important;font-weight:700}
+.cpx-aksi{display:flex;margin-left:auto}
+.cpx:not(#_) .cpx-rank .cpx-ikon{width:32px;min-height:32px!important;border-color:transparent;background:none}
+.cpx:not(#_) .cpx-rank .cpx-ikon:hover{border-color:var(--a)}
 
 /* Materi */
 .cpx-materi h4:not(#_){border-bottom:3px solid var(--c);padding-bottom:6px;margin-bottom:8px}
