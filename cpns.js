@@ -335,43 +335,36 @@ const CpnsPrep = {
             <small class="cpx-kaki">Acuan: Surat Kepala BKN 9002/2026. Cek perubahan di <a href="https://sscasn.bkn.go.id" target="_blank" rel="noopener noreferrer">sscasn.bkn.go.id</a>.</small>
           </section>
 
-          <div class="cpx-dua" v-show="tab === 'belajar'">
-          <section class="cpx-kartu">
+          <section class="cpx-kartu" v-show="tab === 'belajar'">
             <div class="cpx-judulbar">
-              <h3>Jadwal belajar</h3>
+              <h3>Jadwal belajar <em v-if="agenda.lewat.length" class="cpx-merah">{{ agenda.lewat.length }} terlewat</em></h3>
               <div><button type="button" class="cf-btn-ghost" @click="buka('timer')">{{ d.timer ? tampilTimer : 'Timer fokus' }}</button><button type="button" class="cf-btn-primary" @click="bukaBelajar">+ Tambah</button></div>
             </div>
-            <p v-if="!d.belajar.length">Belum ada jadwal belajar.</p>
-            <div >
-              <div v-for="b in d.belajar" :key="b.id" class="cpx-baris">
-                <span><b>{{ b.materi }}</b><small>{{ ringkas(b) }}</small><small class="cpx-catatan" v-if="b.ket">{{ b.ket }}</small><template v-if="b.sumber"><a v-if="tautan(b.sumber)" class="cpx-sumber" :href="tautan(b.sumber)" target="_blank" rel="noopener noreferrer">Buka sumber</a><small v-else class="cpx-sumber">Sumber: {{ b.sumber }}</small></template></span>
-                <span><button type="button" class="cpx-ikon" @click="ubahBelajar(b)" :aria-label="'Ubah ' + b.materi" v-html="ikon.ubah"></button><button type="button" class="cpx-ikon" @click="hapusBelajar(b.id)" :aria-label="'Hapus ' + b.materi" v-html="ikon.hapus"></button></span>
-              </div>
+            <div class="cpx-seg cpx-rentang" role="group" aria-label="Rentang jadwal">
+              <button type="button" v-for="[n, nama] in [[7, '7 hari'], [30, '30 hari'], [0, 'Semua']]" :key="n" :aria-pressed="rentangHari === n" @click="rentangHari = n">{{ nama }}</button>
             </div>
-          </section>
-          <section class="cpx-kartu">
-            <div class="cpx-judulbar">
-              <h3>Agenda <em v-if="agenda.lewat.length" class="cpx-merah">{{ agenda.lewat.length }} lewat</em></h3>
-              <div class="cpx-pilih" role="group" aria-label="Rentang agenda">
-                <button type="button" v-for="n in [7, 30]" :key="n" :aria-pressed="rentangHari === n" @click="rentangHari = n">{{ n }} hari</button>
-              </div>
-            </div>
-            <div class="cpx-gulung">
-              <p v-if="!agenda.grup.length">Tidak ada jadwal di rentang ini.</p>
-              <div v-for="g in agenda.grup" :key="g.key">
-                <div class="cpx-hari" :class="g.kelas"><b>{{ g.label }}</b><small>{{ g.date ? tglPendek(g.date) : '' }}</small><span></span></div>
-                <div v-for="e in g.isi" :key="e.key" class="cpx-entri" :class="{ selesai: e.done, kini: g.kelas === 'kini' }">
-                  <i></i>
-                  <time>{{ e.lewat ? e.date : e.time ? e.time + (e.endTime ? '–' + e.endTime : '') : 'Seharian' }}</time>
-                  <span class="cpx-isi"><button type="button" class="cpx-judul" @click="ubahDariAgenda(e)" title="Ubah jadwal">{{ e.title }}<small v-if="e.ket">{{ e.ket }}</small></button><template v-if="sumberDari(e)"><a v-if="tautan(sumberDari(e))" class="cpx-sumber" :href="tautan(sumberDari(e))" target="_blank" rel="noopener noreferrer">Buka sumber</a><small v-else class="cpx-sumber">Sumber: {{ sumberDari(e) }}</small></template></span>
-                  <em v-if="e.ulang" title="Berulang">↻</em>
-                  <button type="button" class="cpx-centang" @click="toggleAgenda(e)" :aria-pressed="e.done" :aria-label="'Tandai selesai: ' + e.title">✓</button>
-                </div>
+            <p v-if="!daftarAjar.length" class="cpx-kosong">{{ d.belajar.length ? 'Tidak ada jadwal di rentang ini.' : 'Belum ada jadwal belajar.' }}</p>
+            <div v-for="g in daftarAjar" :key="g.key" class="cpx-grup" :class="g.kelas">
+              <div class="cpx-tgl" v-if="g.atas"><small>{{ g.atas }}</small><b>{{ g.angka }}</b><small>{{ g.bawah }}</small></div>
+              <div class="cpx-items">
+                <article v-for="e in g.isi" :key="e.key" class="cpx-item" :class="{ selesai: e.done, buka: itemBuka === e.key }">
+                  <div class="cpx-item-atas">
+                    <button v-if="e.agenda" type="button" class="cpx-centang" @click="toggleAgenda(e.agenda)" :aria-pressed="e.done" :aria-label="'Tandai selesai: ' + e.judul">✓</button>
+                    <button type="button" class="cpx-item-isi" @click="itemBuka = itemBuka === e.key ? '' : e.key" :aria-expanded="itemBuka === e.key">
+                      <span><b>{{ e.judul }}</b><small>{{ e.waktu }}<template v-if="e.ket && itemBuka !== e.key"> · {{ e.ket.split('\\n')[0] }}</template></small></span>
+                      <i aria-hidden="true"></i>
+                    </button>
+                  </div>
+                  <div class="cpx-item-detail" v-if="itemBuka === e.key">
+                    <p v-if="e.ket">{{ e.ket.replace(/^\\s*-{3,}\\s*$/gm, '').replace(/\\n{3,}/g, '\\n\\n').trim() }}</p>
+                    <template v-if="e.b && e.b.sumber"><a v-if="tautan(e.b.sumber)" class="cpx-sumber" :href="tautan(e.b.sumber)" target="_blank" rel="noopener noreferrer">Buka sumber</a><small v-else class="cpx-sumber">Sumber: {{ e.b.sumber }}</small></template>
+                    <div v-if="e.b"><button type="button" class="cf-btn-ghost" @click="ubahBelajar(e.b)">Ubah</button><button type="button" class="cf-btn-ghost" @click="hapusBelajar(e.b.id)">Hapus</button></div>
+                  </div>
+                </article>
               </div>
             </div>
             <button type="button" class="cpx-link" @click="bukaDailyN">Buka di Daily N</button>
           </section>
-          </div>
 
           <section class="cpx-kartu" v-show="tab === 'tryout'">
             <div class="cpx-judulbar">
@@ -648,7 +641,7 @@ const CpnsPrep = {
   </div>`,
   data() {
     return {
-      d: null, bukaTopik: false, aktif: -1, modal: null, errS: '', ft: {}, namaHari: NAMA_HARI, ikon: IKON, kisi: KISI, tab: 'jadwal', pilihTahap: '', agendaOpen: false, rentangHari: 7, tick: 0, statusNama: STATUS, ambang: AMBANG, maks: MAKS,
+      d: null, bukaTopik: false, aktif: -1, modal: null, errS: '', ft: {}, namaHari: NAMA_HARI, ikon: IKON, kisi: KISI, tab: 'jadwal', pilihTahap: '', agendaOpen: false, itemBuka: '', rentangHari: 7, tick: 0, statusNama: STATUS, ambang: AMBANG, maks: MAKS,
       ftes: {}, errT: '', rayakan: null, tagihan: null, editS: null,
       jenisNilai: 'to', urutNilai: true, semua: false, errL: '', fl: { id: null, subtes: 'TWK', topik: '', nama: '', tgl: isoLokal(new Date()), nilai: '', maks: '' }, editBawaan: false, baruBawaan: '', fokusTiu: FOKUS_TIU, cakupan: CAKUPAN, subtesList: SUBTES, subtes: 'TIU', durasi: 25, sekarang: Date.now(), pesan: '', kuis: null,
       f: { twk: '', tiu: '', tkp: '' },
@@ -802,6 +795,25 @@ const CpnsPrep = {
         grup, lewat, pratinjau: entri.filter(e => !e.done).slice(0, 4),
         hariIni: depan.filter(e => e.date === today && !e.done).length, sisa: depan.filter(e => !e.done).length,
       };
+    },
+    daftarAjar() {
+      const cari = (id) => this.d.belajar.find(x => String(x.id) === String(id));
+      if (!this.rentangHari) {
+        const isi = [...this.d.belajar].sort((a, b) => String(a.mulai).localeCompare(String(b.mulai)))
+          .map(b => ({ key: 'b' + b.id, b, judul: b.materi, waktu: this.ringkas(b), ket: b.ket || '' }));
+        return isi.length ? [{ key: 'semua', isi }] : [];
+      }
+      return this.agenda.grup.map(g => {
+        const t = g.date ? new Date(g.date + 'T12:00') : null;
+        return {
+          key: g.key, kelas: g.kelas,
+          atas: t ? g.label : 'Lewat', angka: t ? t.getDate() : '!', bawah: t ? t.toLocaleDateString('id-ID', { month: 'short' }) : '',
+          isi: g.isi.map(e => ({
+            key: e.key, agenda: e, b: cari(e.id.split('_')[3]), judul: e.title, ket: e.ket || '', done: e.done,
+            waktu: (e.lewat ? this.tglPendek(e.date) + ', ' : '') + (e.time ? e.time + (e.endTime ? '–' + e.endTime : '') : 'Seharian') + (e.ulang ? ' ↻' : ''),
+          })),
+        };
+      });
     },
     jadwalSkd() { return this.d.jadwal.find(j => tesDari(j) === 'skd'); },
     bawaan() { return this.d.daftarBawaan || BAWAAN; },
@@ -1388,24 +1400,37 @@ fieldset>.cpx-dua{gap:12px}
 .cpx-detail b em{display:inline-block;font-style:normal;font-size:var(--xs);font-weight:600;color:var(--a);background:var(--bg-card);border-radius:99px;padding:0 10px;margin-left:6px;vertical-align:2px}
 .cpx-aksi-tahap,.cpx-lulus{display:flex;flex-wrap:wrap;gap:6px}
 
-/* Agenda */
+/* Jadwal belajar */
 .cpx h3 em.cpx-merah{font-style:normal;font-size:var(--xs);color:#c23939;margin-left:6px}
-.cpx-gulung{max-height:420px;overflow-y:auto}
-.cpx-hari{display:flex;gap:8px;align-items:baseline;margin:10px 0 2px}
-.cpx-hari:first-child{margin-top:0}
-.cpx-hari b{font-size:var(--xs);color:var(--text-muted)}
-.cpx-hari.kini b{color:var(--a)}
-.cpx-hari.merah b{color:#c23939}
-.cpx-entri{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--garis)}
-.cpx-entri>i{display:none}
-.cpx-entri time{flex:0 0 80px;font-size:var(--xs);color:var(--text-muted);font-variant-numeric:tabular-nums}
-.cpx-entri em{font-style:normal;color:var(--text-muted)}
-.cpx-entri.selesai{opacity:.5}
-.cpx-entri.selesai .cpx-judul{text-decoration:line-through}
-.cpx-isi{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start}
-.cpx:not(#_) .cpx-judul{border:0;background:none;padding:0!important;min-height:0!important;text-align:left;color:var(--text-dark);overflow-wrap:anywhere}
-.cpx:not(#_) .cpx-centang{flex:0 0 32px;width:32px;min-height:32px!important;height:32px;padding:0!important;border-radius:50%!important;border:1.5px solid var(--garis);background:var(--bg-card);color:var(--color-sage)}
+.cpx .cpx-rentang{width:fit-content;margin-bottom:16px}
+@media (max-width:560px){.cpx .cpx-rentang{width:auto}}
+.cpx-kosong{color:var(--text-muted)}
+.cpx-grup{display:flex;gap:14px;margin-bottom:14px}
+.cpx-tgl{flex:0 0 56px;align-self:flex-start;text-align:center;padding-top:8px}
+.cpx-tgl b{display:block;font-size:var(--l);line-height:1.25}
+.cpx-grup.kini .cpx-tgl,.cpx-grup.kini .cpx-tgl small{color:var(--a);font-weight:700}
+.cpx-grup.merah .cpx-tgl,.cpx-grup.merah .cpx-tgl small{color:#c23939}
+.cpx-items{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.cpx-item{background:var(--bg-cream);border:1px solid transparent;border-radius:14px;transition:border-color .2s,background .2s}
+.cpx-item:hover,.cpx-item.buka{border-color:var(--garis)}
+.cpx-item.buka{background:var(--bg-card)}
+.cpx-item-atas{display:flex;align-items:center;gap:12px;padding:0 14px}
+.cpx:not(#_) .cpx-item-isi{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px 0!important;border:0;background:none;text-align:left;color:var(--text-dark);border-radius:0!important}
+.cpx-item-isi>span{flex:1;min-width:0}
+.cpx-item-isi b{display:block;font-weight:600;overflow-wrap:anywhere}
+.cpx-item-isi small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.6}
+.cpx-item-isi>i{flex-shrink:0;width:7px;height:7px;border:solid var(--text-muted);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}
+.cpx-item.buka .cpx-item-isi>i{transform:rotate(225deg)}
+.cpx-item.selesai .cpx-item-isi{opacity:.5}
+.cpx-item.selesai b{text-decoration:line-through}
+.cpx-item-detail{padding:0 14px 14px}
+.cpx-item:has(.cpx-centang) .cpx-item-detail{padding-left:58px}
+.cpx-item-detail p{margin:0 0 10px;white-space:pre-line;color:var(--text-muted);max-width:70ch}
+.cpx-item-detail>div{display:flex;gap:8px;margin-top:10px}
+.cpx:not(#_) .cpx-centang{flex:0 0 32px;width:32px;min-height:32px!important;height:32px;padding:0!important;border-radius:50%!important;border:1.5px solid var(--garis);background:var(--bg-card);color:transparent}
+.cpx:not(#_) .cpx-centang:hover{border-color:var(--color-sage);color:var(--color-sage)}
 .cpx:not(#_) .cpx-centang[aria-pressed=true]{background:var(--color-sage);border-color:var(--color-sage);color:#fff}
+@media (max-width:560px){.cpx-grup{flex-direction:column;gap:6px}.cpx-tgl{flex:none;display:flex;gap:6px;align-items:baseline;text-align:left;padding:0}.cpx-tgl b{font-size:var(--s)}.cpx-item:has(.cpx-centang) .cpx-item-detail{padding-left:14px}}
 
 /* Tryout */
 .cpx-ambang{font-size:var(--xs);color:var(--text-muted)}
@@ -1462,6 +1487,8 @@ fieldset>.cpx-dua{gap:12px}
 .cpx-waktu{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:0 10px;margin-bottom:10px;font-size:var(--xs);color:var(--text-muted)}
 .cpx .cpx-ket textarea{resize:none}
 @media (max-width:480px){.cpx-waktu{grid-template-columns:1fr 1fr;gap:10px}.cpx-waktu label:first-child{grid-column:1/-1}.cpx-atas .cpx-seg{flex:1 1 100%}.cpx-seg button{flex:1}}
+
+.cpx:not(#_) .cpx-popup .cpx-link{display:block;margin:4px auto 0}
 
 /* Hari tes */
 .cpx-dua .cpx-baris:first-child{padding-top:0;margin-bottom:12px}
