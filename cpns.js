@@ -270,6 +270,14 @@ const SEBAB = [
   ['Kehabisan waktu', 'Latihan pakai timer, lewati dulu soal yang lama.'],
 ];
 
+// Satu evaluasi boleh punya beberapa penyebab. Data lama menyimpan satu teks saja.
+const sebabDari = (x) => [].concat(x.jenis || []);
+// Isian form dari data tersimpan: pilihan baku dicentang, teks lain masuk ke "Lainnya"
+function isianSebab(x) {
+  const baku = SEBAB.map(s => s[0]), semua = sebabDari(x), lain = semua.filter(n => !baku.includes(n));
+  return { pilih: semua.filter(n => baku.includes(n)).concat(lain.length ? ['lain'] : []), lain: lain.join(', ') };
+}
+
 // Soal hitung cepat TIU, dibuat acak
 function soalTiu() {
   const jenis = acak(0, 3);
@@ -509,33 +517,33 @@ const CpnsPrep = {
 
           <section class="cpx-kartu" v-show="tab === 'salah'">
             <div class="cpx-judulbar">
-              <h3>Catatan kesalahan</h3>
-              <div><button type="button" class="cf-btn-primary" @click="catatSalah()">+ Catat</button></div>
+              <h3>Evaluasi soal</h3>
+              <div><button type="button" class="cf-btn-primary" @click="catatSalah()">+ Tambah</button></div>
             </div>
-            <p v-if="!(d.salah || []).length" class="cpx-panel cpx-kosong">Belum ada catatan. Isi setelah belajar atau tryout, supaya ketahuan penyebab nilai belum maksimal.</p>
+            <p v-if="!(d.salah || []).length" class="cpx-panel cpx-kosong">Belum ada evaluasi. Isi setelah belajar atau tryout, supaya ketahuan apa yang perlu diperbaiki.</p>
             <template v-else>
               <div class="cpx-seg cpx-rentang" role="group" aria-label="Saring subtes">
                 <button type="button" v-for="x in ['', 'TWK', 'TIU', 'TKP', 'SKB']" :key="x" :aria-pressed="saringSubtes === x" @click="saringSubtes = x; saringSebab = ''">{{ x || 'Semua' }}</button>
               </div>
-              <p v-if="!salahSaring.length" class="cpx-panel cpx-kosong">Belum ada catatan di bagian ini.</p>
+              <p v-if="!salahSaring.length" class="cpx-panel cpx-kosong">Belum ada evaluasi di bagian ini.</p>
               <div v-else class="cpx-dua cpx-panelgrid">
                 <div class="cpx-panel">
-                  <div class="cpx-panel-judul"><h4>Letak kesalahan</h4><small>{{ salahSaring.length }} catatan</small></div>
+                  <div class="cpx-panel-judul"><h4>Penyebab utama</h4><small>{{ salahSaring.length }} catatan</small></div>
                   <button type="button" v-for="(r, i) in rekapSebab" :key="r.nama" class="cpx-sebab" :class="{ utama: i === 0 }" :aria-pressed="saringSebab === r.nama" @click="saringSebab = saringSebab === r.nama ? '' : r.nama">
                     <span>{{ r.nama }}</span><b>{{ r.n }}</b><i><em :style="{ width: r.lebar + '%' }"></em></i>
                   </button>
                   <p class="cpx-saran" v-if="saranSalah">{{ saranSalah }}</p>
                   <template v-if="rekapLetak.length">
-                    <small class="cpx-label-grafik">Materi paling sering salah</small>
+                    <small class="cpx-label-grafik">Materi yang perlu diulang</small>
                     <div class="cpx-letak"><span v-for="m in rekapLetak" :key="m.nama">{{ m.nama }} <b>{{ m.n }}</b></span></div>
                   </template>
                 </div>
                 <div class="cpx-panel">
-                  <div class="cpx-panel-judul"><h4>Catatan</h4><button type="button" class="cpx-link" v-if="saringSebab" @click="saringSebab = ''">Tampilkan semua</button></div>
+                  <div class="cpx-panel-judul"><h4>Riwayat evaluasi</h4><button type="button" class="cpx-link" v-if="saringSebab" @click="saringSebab = ''">Tampilkan semua</button></div>
                   <article v-for="x in daftarSalah.slice(0, semuaSalah ? 999 : 10)" :key="x.id" class="cpx-rank">
                     <span><b>{{ x.topik || x.subtes || 'Umum' }}</b><small>{{ tgl(x.tgl) }}{{ x.subtes && x.topik ? ' · ' + x.subtes : '' }}{{ x.asal ? ' · ' + x.asal : '' }}</small></span>
-                    <span class="cpx-aksi"><button type="button" class="cpx-ikon" @click="ubahSalah(x)" aria-label="Ubah catatan" v-html="ikon.ubah"></button><button type="button" class="cpx-ikon" @click="hapusSalah(x.id)" aria-label="Hapus catatan" v-html="ikon.hapus"></button></span>
-                    <div class="cpx-rank-kaki"><span class="cpx-jenis">{{ x.jenis }}</span></div>
+                    <span class="cpx-aksi"><button type="button" class="cpx-ikon" @click="ubahSalah(x)" aria-label="Ubah evaluasi" v-html="ikon.ubah"></button><button type="button" class="cpx-ikon" @click="hapusSalah(x.id)" aria-label="Hapus evaluasi" v-html="ikon.hapus"></button></span>
+                    <div class="cpx-rank-kaki"><span class="cpx-jenis" v-for="n in sebabDari(x)" :key="n">{{ n }}</span></div>
                     <p class="cpx-uraian" v-if="x.ket">{{ x.ket }}</p>
                   </article>
                   <button type="button" class="cpx-link" v-if="daftarSalah.length > 10" @click="semuaSalah = !semuaSalah">{{ semuaSalah ? 'Ringkas' : 'Tampilkan semua (' + daftarSalah.length + ')' }}</button>
@@ -572,10 +580,10 @@ const CpnsPrep = {
 
               <template v-if="paket">
                 <div class="cpx-seg cpx-bagian" role="tablist" aria-label="Bagian data">
-                  <button type="button" role="tab" v-for="[k, n] in [['jadwal', 'Jadwal'], ['nilai', 'Nilai'], ['salah', 'Kesalahan']]" :key="k" :aria-selected="paket.bagian === k" :aria-pressed="paket.bagian === k" @click="pindah(k)">{{ n }}<i v-if="belumDisimpan(k)" title="Belum disimpan">•</i></button>
+                  <button type="button" role="tab" v-for="[k, n] in [['jadwal', 'Jadwal'], ['nilai', 'Nilai'], ['salah', 'Evaluasi']]" :key="k" :aria-selected="paket.bagian === k" :aria-pressed="paket.bagian === k" @click="pindah(k)">{{ n }}<i v-if="belumDisimpan(k)" title="Belum disimpan">•</i></button>
                 </div>
                 <div class="cpx-chip cpx-pilihcatatan" v-if="paket.bagian === 'salah' && catatanPaket.length">
-                  <button type="button" v-for="(c, i) in catatanPaket" :key="c.id" :aria-pressed="fs.id === c.id" @click="pilihCatatan(c)">{{ i + 1 }}. {{ c.jenis }}</button>
+                  <button type="button" v-for="(c, i) in catatanPaket" :key="c.id" :aria-pressed="fs.id === c.id" @click="pilihCatatan(c)">{{ i + 1 }}. {{ sebabDari(c).join(', ') }}</button>
                   <button type="button" :aria-pressed="!fs.id" @click="pilihCatatan(null)">+ Baru</button>
                 </div>
                 <p class="cpx-panel cpx-kosong" v-if="modal === 'kosong'">{{ paket.alasan }}</p>
@@ -702,17 +710,17 @@ const CpnsPrep = {
                     <label class="cpx-label" v-else>Materi<input class="form-input" v-model="fs.topik" maxlength="80" placeholder="Boleh kosong"></label>
                   </div>
                 </div>
-                <span class="cpx-label">Letak kesalahan</span>
-                <div class="cpx-chip cpx-pilihsebab" role="group" aria-label="Letak kesalahan">
-                  <button type="button" v-for="[n] in sebab" :key="n" :aria-pressed="fs.pilih === n" @click="fs.pilih = n">{{ n }}</button>
-                  <button type="button" :aria-pressed="fs.pilih === 'lain'" @click="fs.pilih = 'lain'">Lainnya</button>
+                <span class="cpx-label">Penyebab (boleh lebih dari satu)</span>
+                <div class="cpx-chip cpx-pilihsebab" role="group" aria-label="Penyebab">
+                  <button type="button" v-for="[n] in sebab" :key="n" :aria-pressed="fs.pilih.includes(n)" @click="pilihSebab(n)">{{ n }}</button>
+                  <button type="button" :aria-pressed="fs.pilih.includes('lain')" @click="pilihSebab('lain')">Lainnya</button>
                 </div>
-                <label class="cpx-label" v-if="fs.pilih === 'lain'">Kesalahan lainnya<input class="form-input" v-model="fs.lain" maxlength="60" placeholder="Mis. salah hitung"></label>
-                <label class="cpx-label cpx-ket">Keterangan<textarea class="form-input" rows="6" v-model="fs.ket" placeholder="Mis. nomor soal, salahnya di mana, cara yang benar"></textarea></label>
+                <label class="cpx-label" v-if="fs.pilih && fs.pilih.includes('lain')">Penyebab lainnya<input class="form-input" v-model="fs.lain" maxlength="60" placeholder="Mis. salah hitung"></label>
+                <label class="cpx-label cpx-ket">Keterangan<textarea class="form-input" rows="6" v-model="fs.ket" placeholder="Mis. nomor soal, bagian yang keliru, cara yang benar"></textarea></label>
                 <p class="cpx-err" v-if="errC">{{ errC }}</p>
-                <button class="cf-btn-primary cpx-besar" type="submit">{{ fs.id && !paket ? 'Simpan perubahan' : 'Simpan catatan' }}</button>
-                <button type="button" class="cpx-link" v-if="!fs.id && !paket" @click="simpanSalah(true)">Simpan & catat lagi</button>
-                <button type="button" class="cpx-link" v-if="fs.otomatis" @click="tutup">Tidak ada yang salah, lewati</button>
+                <button class="cf-btn-primary cpx-besar" type="submit">{{ fs.id && !paket ? 'Simpan perubahan' : 'Simpan evaluasi' }}</button>
+                <button type="button" class="cpx-link" v-if="!fs.id && !paket" @click="simpanSalah(true)">Simpan & tambah lagi</button>
+                <button type="button" class="cpx-link" v-if="fs.otomatis" @click="tutup">Semua benar, lewati</button>
               </form>
 
               <template v-else-if="modal === 'riwayat'">
@@ -836,7 +844,7 @@ const CpnsPrep = {
       return this.d.hasil.adm === 'lulus' && (!j || !!j.beres || this.hari(j.akhir) < 0);
     },
     daftarTab() {
-      return [['jadwal', 'Jadwal'], ['belajar', 'Belajar'], ['tryout', 'Tryout'], ['materi', 'Materi'], ['salah', 'Kesalahan'], ...(this.bukaHariTes ? [['hari', 'Hari Tes SKD']] : [])];
+      return [['jadwal', 'Jadwal'], ['belajar', 'Belajar'], ['tryout', 'Tryout'], ['materi', 'Materi'], ['salah', 'Evaluasi'], ...(this.bukaHariTes ? [['hari', 'Hari Tes SKD']] : [])];
     },
     tampilBulatan() { return this.bulatan.length > 0 && !this.belumLolos && this.d.hasil.skd !== 'lulus'; },
     infoSkd() {
@@ -990,12 +998,12 @@ const CpnsPrep = {
       return (this.d.salah || []).filter(x => !this.saringSubtes || x.subtes === this.saringSubtes);
     },
     daftarSalah() {
-      return this.salahSaring.filter(x => !this.saringSebab || x.jenis === this.saringSebab)
+      return this.salahSaring.filter(x => !this.saringSebab || sebabDari(x).includes(this.saringSebab))
         .sort((a, b) => b.tgl.localeCompare(a.tgl) || b.id - a.id);
     },
     rekapSebab() {
       const g = {};
-      this.salahSaring.forEach(x => { g[x.jenis] = (g[x.jenis] || 0) + 1; });
+      this.salahSaring.forEach(x => sebabDari(x).forEach(n => { g[n] = (g[n] || 0) + 1; }));
       const maks = Math.max(1, ...Object.values(g));
       return Object.entries(g).map(([nama, n]) => ({ nama, n, lebar: n / maks * 100 })).sort((a, b) => b.n - a.n);
     },
@@ -1031,7 +1039,7 @@ const CpnsPrep = {
     judulModal() {
       if (this.paket) return 'Ubah data';
       return { belajar: this.fb.id ? 'Ubah jadwal' : this.fb.salin ? 'Duplikat jadwal' : 'Tambah jadwal', cpns: this.editJ ? 'Ubah jadwal CPNS' : 'Tambah jadwal CPNS',
-        salah: this.fs.id ? 'Ubah catatan' : 'Catat kesalahan', timer: 'Timer fokus', kelolaJadwal: 'Kelola jadwal CPNS', tes: 'Tanggal tes ' + (this.ftes.nama || ''), latihan: 'Nilai latihan', skor: this.editS ? 'Ubah nilai tryout' : 'Isi nilai tryout', riwayat: 'Riwayat skor', target: 'Ubah formasi', kuis: 'Sidequest: Hitung cepat TIU' }[this.modal] || '';
+        salah: this.fs.id ? 'Ubah evaluasi' : 'Tambah evaluasi', timer: 'Timer fokus', kelolaJadwal: 'Kelola jadwal CPNS', tes: 'Tanggal tes ' + (this.ftes.nama || ''), latihan: 'Nilai latihan', skor: this.editS ? 'Ubah nilai tryout' : 'Isi nilai tryout', riwayat: 'Riwayat skor', target: 'Ubah formasi', kuis: 'Sidequest: Hitung cepat TIU' }[this.modal] || '';
     },
     garis() {
       const t = this.urutTO.slice(-12).map(this.total);
@@ -1239,7 +1247,7 @@ const CpnsPrep = {
         bagian, tgl, subtes, topik, sesiId: b ? b.id : null, kunci: b ? tgl + '|' + b.id : (nilai && nilai.sesi) || '',
         nilaiJenis: bisaNilai ? jenis : null, nilaiId: nilai ? nilai.id : null, salahId: catatan ? catatan.id : null, awal: {},
         alasan: '',
-        alasanNilai: !b ? 'Catatan ini tidak terhubung ke nilai tryout atau latihan.' : !jenis ? 'Jadwal ini tidak punya isian nilai.' : 'Nilai diisi setelah jadwalnya dicentang selesai.',
+        alasanNilai: !b ? 'Evaluasi ini tidak terhubung ke nilai tryout atau latihan.' : !jenis ? 'Jadwal ini tidak punya isian nilai.' : 'Nilai diisi setelah jadwalnya dicentang selesai.',
       };
       if (b) this.isiJadwal(b);
       this.editS = null;
@@ -1273,13 +1281,13 @@ const CpnsPrep = {
     tandaiTersimpan(bagian) { this.paket.awal[bagian] = this.isian(bagian); },
     belumDisimpan(bagian) { return !!this.paket && this.isian(bagian) !== this.paket.awal[bagian]; },
     isiCatatan(c) {
-      const k = this.paket, baku = c && SEBAB.some(x => x[0] === c.jenis);
+      const k = this.paket;
       this.errC = '';
-      this.fs = c ? { ...c, pilih: baku ? c.jenis : 'lain', lain: baku ? '' : c.jenis, otomatis: false }
-        : { id: null, tgl: k.tgl || isoLokal(new Date()), asal: k.nilaiJenis === 'skor' ? 'Tryout' : k.nilaiJenis === 'latihan' ? 'Latihan' : 'Belajar', subtes: k.subtes, topik: k.topik, pilih: '', lain: '', ket: '', otomatis: false, sesi: k.kunci, nilaiId: k.nilaiId };
+      this.fs = c ? { ...c, ...isianSebab(c), otomatis: false }
+        : { id: null, tgl: k.tgl || isoLokal(new Date()), asal: k.nilaiJenis === 'skor' ? 'Tryout' : k.nilaiJenis === 'latihan' ? 'Latihan' : 'Belajar', subtes: k.subtes, topik: k.topik, pilih: [], lain: '', ket: '', otomatis: false, sesi: k.kunci, nilaiId: k.nilaiId };
     },
     pilihCatatan(c) {
-      if (this.belumDisimpan('salah') && !confirm('Perubahan catatan ini belum disimpan. Pindah catatan?')) return;
+      if (this.belumDisimpan('salah') && !confirm('Evaluasi ini belum disimpan. Pindah ke yang lain?')) return;
       this.isiCatatan(c);
       this.tandaiTersimpan('salah');
     },
@@ -1289,30 +1297,39 @@ const CpnsPrep = {
     catatSalah(isi) {
       this.paket = null;
       this.errC = ''; this.pesan = '';
-      this.fs = { id: null, tgl: isoLokal(new Date()), asal: '', subtes: '', topik: '', pilih: '', lain: '', ket: '', otomatis: false, ...isi };
+      this.fs = { id: null, tgl: isoLokal(new Date()), asal: '', subtes: '', topik: '', pilih: [], lain: '', ket: '', otomatis: false, ...isi };
       this.buka('salah');
     },
     salahDariTO(x, otomatis) { this.catatSalah({ asal: x.nama || 'Tryout SKD', tgl: x.tgl, sesi: x.sesi || '', nilaiId: x.id, otomatis: !!otomatis }); },
     salahDariLatihan(x, otomatis) { this.catatSalah({ asal: 'Latihan', tgl: x.tgl, sesi: x.sesi || '', nilaiId: x.id, subtes: x.subtes, topik: x.topik || '', otomatis: !!otomatis }); },
     ubahSalah(x) { this.bukaPaket({ catatan: x, bagian: 'salah' }); },
+    sebabDari,
+    pilihSebab(n) {
+      const p = this.fs.pilih;
+      this.fs.pilih = p.includes(n) ? p.filter(x => x !== n) : [...p, n];
+      this.errC = '';
+    },
     simpanSalah(lagi) {
-      const f = this.fs, jenis = f.pilih === 'lain' ? (f.lain || '').trim() : f.pilih;
-      if (!jenis) { this.errC = f.pilih === 'lain' ? 'Tulis kesalahan lainnya.' : 'Pilih letak kesalahannya.'; return; }
+      const f = this.fs, lain = f.pilih.includes('lain') ? (f.lain || '').trim() : '';
+      if (f.pilih.includes('lain') && !lain) { this.errC = 'Tulis penyebab lainnya.'; return; }
+      // urutan mengikuti daftar, bukan urutan klik
+      const jenis = SEBAB.map(s => s[0]).filter(n => f.pilih.includes(n)).concat(lain ? [lain] : []);
+      if (!jenis.length) { this.errC = 'Pilih penyebabnya.'; return; }
       const baru = { id: f.id || Date.now(), tgl: f.tgl, asal: f.asal, subtes: f.subtes, topik: (f.topik || '').trim(), jenis, ket: (f.ket || '').trim(), sesi: f.sesi || (this.paket && this.paket.kunci) || '', nilaiId: f.nilaiId || (this.paket && this.paket.nilaiId) || null };
       if (!this.d.salah) this.d.salah = [];
       const i = this.d.salah.findIndex(v => v.id === baru.id);
       if (i >= 0) this.d.salah.splice(i, 1, baru); else this.d.salah.push(baru);
       if (lagi) {
         this.errC = '';
-        this.fs = { ...f, id: null, pilih: '', lain: '', ket: '', otomatis: false };
-        this.pesan = 'Catatan tersimpan. Lanjut yang berikutnya.';
+        this.fs = { ...f, id: null, pilih: [], lain: '', ket: '', otomatis: false };
+        this.pesan = 'Tersimpan. Lanjut yang berikutnya.';
         return;
       }
       if (this.paket) { this.isiCatatan(baru); this.tandaiTersimpan('salah'); this.paket.salahId = baru.id; }
       else this.tutup();
-      this.pesan = 'Catatan kesalahan tersimpan.';
+      this.pesan = 'Evaluasi tersimpan.';
     },
-    hapusSalah(id) { if (confirm('Hapus catatan ini?')) this.hapus('salah', id); },
+    hapusSalah(id) { if (confirm('Hapus evaluasi ini?')) this.hapus('salah', id); },
     menitHari(iso) { return SUBTES.reduce((n, s) => n + this.menitSubtes(iso, s), 0); },
     catatan(iso) { if (!this.d.log[iso]) this.d.log[iso] = { fokus: {}, sesi: {} }; return this.d.log[iso]; },
     buka(nama) {
