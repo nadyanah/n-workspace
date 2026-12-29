@@ -46,27 +46,38 @@ const Widget365 = {
   template: `
   <section class="w365" aria-label="Preview 365 Days">
     <div class="w365-kepala">
-      <h2>365 Days</h2>
+      <h2>{{ judulTanggal }}</h2>
+      <button type="button" class="w365-bulat" @click="$emit('buka', terpilih.tgl)" aria-label="Buka hari ini di 365 Days">+</button>
+    </div>
+    <div class="w365-isi">
+      <button type="button" class="w365-foto" :class="{ ada: preview.foto }" @click="$emit('buka', terpilih.tgl)" aria-label="Buka foto momen">
+        <img v-if="preview.foto" :src="$ph(preview.foto)" alt="" referrerpolicy="no-referrer">
+        <template v-else>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+          <span>Add photo</span>
+        </template>
+        <i v-if="preview.foto" aria-hidden="true">★</i>
+      </button>
+      <button type="button" class="w365-cerita" @click="$emit('buka', terpilih.tgl)">
+        <b :class="{ kosong: !preview.judul }">{{ preview.judul || 'Moment title (optional)' }}</b>
+        <span :class="{ kosong: !preview.teks }">{{ preview.teks || 'write about this moment...' }}</span>
+      </button>
+    </div>
+    <div class="w365-bar">
       <div class="w365-tahun">
         <button type="button" @click="gantiTahun(-1)" aria-label="Tahun sebelumnya">‹</button>
         <span>{{ tahun }}</span>
         <button type="button" @click="gantiTahun(1)" aria-label="Tahun berikutnya">›</button>
       </div>
-      <span class="w365-jumlah">{{ jumlah }} hari terisi ✦</span>
+      <span class="w365-jumlah">{{ jumlah }} / {{ hari.length }} days filled ✦</span>
     </div>
-    <div class="w365-kaca">
+    <div class="w365-grid">
       <button type="button" v-for="d in hari" :key="d.tgl" class="w365-titik"
-        :class="[d.isi ? 'isi w' + d.warna : '', { nanti: d.nanti, pilih: d.tgl === terpilih.tgl }]"
+        :class="{ isi: d.isi, nanti: d.nanti && !d.isi, sekarang: d.tgl === hariIni, pilih: d.tgl === terpilih.tgl }"
+        :style="d.foto ? { backgroundImage: 'url(' + $ph(d.foto) + ')' } : {}"
         :aria-label="d.label + (d.isi ? ', ada cerita' : '')" :aria-pressed="d.tgl === terpilih.tgl"
         @click="dipilih = d.tgl"></button>
     </div>
-    <button type="button" class="w365-preview" @click="$emit('buka', terpilih.tgl)">
-      <span class="w365-foto" aria-hidden="true"><img v-if="preview.foto" :src="$ph(preview.foto)" alt="" referrerpolicy="no-referrer"><template v-else>{{ terpilih.isi ? '✦' : '+' }}</template></span>
-      <span class="w365-teks">
-        <b>{{ terpilih.tgl === hariIni ? 'Hari ini, ' : '' }}{{ terpilih.label }}</b>
-        <span>{{ preview.cerita }}</span>
-      </span>
-    </button>
   </section>`,
   data() {
     let entri = {};
@@ -79,7 +90,8 @@ const Widget365 = {
       const hasil = [];
       for (let i = 0, d = new Date(this.tahun, 0, 1); d.getFullYear() === this.tahun; d.setDate(d.getDate() + 1), i++) {
         const tgl = this.fmt(d);
-        hasil.push({ tgl, label: d.getDate() + ' ' + BULAN_365[d.getMonth()], isi: !!this.entri[tgl], nanti: tgl > this.hariIni, warna: i % 3 });
+        const e = this.entri[tgl];
+        hasil.push({ tgl, label: d.getDate() + ' ' + BULAN_365[d.getMonth()], isi: !!e, nanti: tgl > this.hariIni, foto: e ? this.sampul(e).photo || '' : '' });
       }
       return hasil;
     },
@@ -87,19 +99,24 @@ const Widget365 = {
     terpilih() {
       return this.hari.find(d => d.tgl === this.dipilih) || this.hari.find(d => d.tgl === this.hariIni) || this.hari[0];
     },
+    judulTanggal() {
+      return new Date(this.terpilih.tgl + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    },
     preview() {
       const e = this.entri[this.terpilih.tgl];
-      if (!e) return { foto: '', cerita: this.terpilih.nanti ? 'Hari ini belum tiba.' : 'Belum ada cerita. Ketuk untuk mengisi.' };
-      // Format baru: e.moments[]; format lama: title/text/photo langsung di e
-      const daftar = Array.isArray(e.moments) ? e.moments : [e];
-      const m = daftar.find(x => x.id === e.coverId) || daftar[0] || {};
-      const teks = String(m.title || m.text || '').replace(/<[^>]*>/g, ' ').trim();
-      return { foto: m.photo || '', cerita: teks || 'Ada momen tersimpan.' };
+      const m = e ? this.sampul(e) : {};
+      const bersih = (v) => String(v || '').replace(/<[^>]*>/g, ' ').trim();
+      return { foto: m.photo || '', judul: bersih(m.title), teks: bersih(m.text) };
     },
   },
   methods: {
     fmt(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); },
     gantiTahun(n) { this.tahun += n; this.dipilih = null; },
+    // Momen sampul suatu hari. Format baru: e.moments[]; format lama: isi langsung di e
+    sampul(e) {
+      const daftar = Array.isArray(e.moments) ? e.moments : [e];
+      return daftar.find(x => x.id === e.coverId) || daftar[0] || {};
+    },
   },
 };
 
@@ -239,28 +256,30 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .desk-viewport .meja .meja-nama{font-size:11.5px;white-space:nowrap}
 .desk-viewport .meja .meja-nama-lebar{display:none}.meja .meja-nama-hp{display:block}
 
-  /* widget 365 Days */
-.desk-viewport .w365{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:28px;border:1px solid rgba(255,255,255,.9);box-shadow:0 18px 40px rgba(120,80,50,.14);font-family:'Outfit',sans-serif;color:#2C2621;
-    background:radial-gradient(circle at 0 0,rgba(var(--color-terracotta-rgb),.55),transparent 52%),radial-gradient(circle at 100% 22%,rgba(246,190,100,.6),transparent 52%),radial-gradient(circle at 0 88%,rgba(150,178,125,.6),transparent 52%),radial-gradient(circle at 100% 100%,rgba(232,148,150,.55),transparent 52%),#FBF3EA}
-.desk-viewport .w365-kepala{display:flex;align-items:center;gap:8px}
-.desk-viewport .w365 h2{margin:0;font:800 17px 'Outfit',sans-serif!important;color:#2C2621}
-.desk-viewport .w365-tahun{display:flex;align-items:center;font-size:14px;color:#5D5248}
-.desk-viewport .w365 .w365-tahun button{width:28px;height:28px;min-height:0!important;padding:0!important;border:0;background:none;color:#5D5248;font-size:18px!important;cursor:pointer}
-.desk-viewport .w365-jumlah{margin-left:auto;font-size:12px;font-weight:600;color:#5D5248}
-.desk-viewport .w365-kaca{display:grid;grid-template-columns:repeat(21,minmax(0,1fr));gap:3.5px;padding:10px 8px;border-radius:20px;background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.85);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
-.desk-viewport .w365 .w365-titik{display:block;width:100%;height:auto;min-width:0!important;min-height:0!important;aspect-ratio:1;box-sizing:border-box;padding:0!important;border-radius:50%!important;border:1px solid #D9CCC0;background:#FDFBF7;cursor:pointer}
-.desk-viewport .w365 .w365-titik.nanti{border-color:#EFE8E1}
-.desk-viewport .w365 .w365-titik.isi{border:0}
-.desk-viewport .w365 .w365-titik.w0{background:var(--color-terracotta)}
-.desk-viewport .w365 .w365-titik.w1{background:#DDA15E}
-.desk-viewport .w365 .w365-titik.w2{background:#A3B18A}
-.desk-viewport .w365 .w365-titik.pilih{border:2px solid #2C2621;box-shadow:0 0 0 3px rgba(var(--color-terracotta-rgb),.3)}
-.desk-viewport .w365 .w365-preview{display:flex;align-items:center;gap:12px;width:100%;min-height:76px;padding:10px!important;text-align:left;border-radius:18px;background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.9);color:#2C2621;cursor:pointer;font-family:inherit}
-.desk-viewport .w365-foto{width:56px;height:56px;flex-shrink:0;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#F6E2CF;color:#8A5A1F;font-size:22px}
-.desk-viewport .w365-foto img{width:100%;height:100%;object-fit:cover}
-.desk-viewport .w365-teks{min-width:0;display:flex;flex-direction:column;gap:3px}
-.desk-viewport .w365-teks b{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8F4526}
-.desk-viewport .w365-teks>span{font-size:13.5px;font-weight:500;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+  /* widget 365 Days: gaya popup momen + bulatan sama seperti halaman 365 Days */
+.desk-viewport .w365{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:24px;background:var(--bg-card);border:1px solid var(--color-sand);box-shadow:var(--shadow-md);font-family:'Outfit',sans-serif;color:var(--text-muted)}
+.desk-viewport .w365-kepala{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.desk-viewport .w365 h2{margin:0;font:700 15px 'Outfit',sans-serif!important;color:var(--text-muted)}
+.desk-viewport .w365 .w365-bulat{width:34px;height:34px;flex-shrink:0;min-height:0!important;padding:0!important;border-radius:50%!important;border:1.5px solid var(--color-sand);background:var(--bg-card);color:var(--text-muted);font:400 20px 'Outfit',sans-serif!important;cursor:pointer}
+.desk-viewport .w365-isi{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px}
+.desk-viewport .w365 .w365-foto{position:relative;height:112px;min-height:0!important;padding:0!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;overflow:hidden;border-radius:18px!important;border:1.5px dashed var(--color-sand);background:var(--bg-cream);color:var(--text-muted);font:600 12px 'Outfit',sans-serif!important;cursor:pointer}
+.desk-viewport .w365 .w365-foto.ada{border-style:solid}
+.desk-viewport .w365 .w365-foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.desk-viewport .w365 .w365-foto i{position:absolute;top:6px;left:6px;width:24px;height:24px;border-radius:50%;background:#DDA15E;color:#fff;font:400 12px/24px sans-serif}
+.desk-viewport .w365 .w365-cerita{height:112px;min-height:0!important;padding:12px 14px!important;display:flex;flex-direction:column;align-items:flex-start;gap:4px;overflow:hidden;text-align:left;border-radius:18px!important;border:1.5px solid var(--color-sand);background:var(--bg-cream);color:var(--text-dark);font-family:'Outfit',sans-serif;cursor:pointer}
+.desk-viewport .w365-cerita b{max-width:100%;font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.desk-viewport .w365-cerita span{font-size:13px;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.desk-viewport .w365-cerita .kosong{font-style:italic;color:var(--text-muted)}
+.desk-viewport .w365-bar{display:flex;align-items:center;justify-content:space-between}
+.desk-viewport .w365-tahun{display:flex;align-items:center;font:800 15px 'Hack',monospace;color:var(--text-dark)}
+.desk-viewport .w365 .w365-tahun button{width:28px;height:28px;min-height:0!important;padding:0!important;border:0;background:none;color:var(--text-muted);font-size:20px!important;cursor:pointer}
+.desk-viewport .w365-jumlah{font-size:11.5px;font-weight:600;background:var(--bg-cream);border:1.5px solid var(--color-sand);padding:4px 10px;border-radius:20px}
+.desk-viewport .w365-grid{display:grid;grid-template-columns:repeat(21,minmax(0,1fr));gap:4px}
+.desk-viewport .w365 .w365-titik{display:block;width:100%;height:auto;min-width:0!important;min-height:0!important;aspect-ratio:1;box-sizing:border-box;padding:0!important;border-radius:50%!important;border:1.5px solid var(--color-sand);background-color:var(--bg-cream);background-size:cover;background-position:center;cursor:pointer}
+.desk-viewport .w365 .w365-titik.isi{background-color:var(--color-terracotta);border-color:var(--color-terracotta)}
+.desk-viewport .w365 .w365-titik.nanti{opacity:.4}
+.desk-viewport .w365 .w365-titik.sekarang{border:2px solid var(--color-terracotta);box-shadow:0 0 0 3px rgba(var(--color-terracotta-rgb),.15)}
+.desk-viewport .w365 .w365-titik.pilih{opacity:1;border:2px solid var(--text-dark)}
 .desk-viewport .meja .meja-tengah{margin:0}
 .desk-viewport .meja .desk-title{font-size:min(9.5vw,56px)!important}
 .desk-viewport .meja .desk-quote-text{font-size:max(11px,2.8vw)}
