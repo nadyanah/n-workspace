@@ -1173,6 +1173,8 @@
             <transition name="desk-settings-expand">
               <div v-if="showSettingsGroup" class="desk-settings-submenu">
 
+                <div class="lain-baris"><span class="quick-shortcut-label">Pomodoro</span><button class="desk-config-floating-btn desk-submenu-btn" @click="navigateTo('pomodoroTimer'); showSettingsGroup = false" title="Jam Pasir Pomodoro" aria-label="Jam Pasir Pomodoro">⏳</button></div>
+
                 <div class="lain-baris"><span class="quick-shortcut-label">Bucket List</span><button class="desk-config-floating-btn desk-submenu-btn" @click="showBucketListModal = true; showSettingsGroup = false" title="Bucket List 100">📋</button></div>
 
                 <!-- Sub-btn C: Papan Inspirasi -->

@@ -13,7 +13,7 @@
 // Hanya MEMBACA data (posisi ikon lama tidak ditulis ulang).
 // ============================================================================
 const KELOMPOK_MEJA = [
-  ['harian', 'Harian', ['googleCalendar', 'habitTracker', 'dailyNutrition', 'pomodoroTimer']],
+  ['harian', 'Harian', ['googleCalendar', 'habitTracker', 'dailyNutrition']],
   ['karier', 'Karier', ['jobLogbook', 'careerFoundation', 'interviewPractice']],
   ['konten', 'Konten', ['contentTracker']],
   ['uang', 'Uang', ['financialTracker']],
@@ -45,7 +45,7 @@ const DeskRapi = {
   </div>`,
   computed: {
     kelompok() {
-      const sisa = Object.keys(this.icons);
+      const sisa = Object.keys(this.icons).filter(k => k !== 'pomodoroTimer'); // ada di tombol ✦
       const buat = (kunci) => {
         const cfg = this.icons[kunci];
         return { kunci, cfg, nama: NAMA_MEJA[kunci] || String(cfg.label || kunci).replace(/^\s*\d+\.\s*/, '') };
