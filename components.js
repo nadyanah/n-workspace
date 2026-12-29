@@ -13979,6 +13979,12 @@ const GoogleCalendar = {
           // Klik "Catat Momen Hari Ini" di Floating Shortcut Desk →
           // langsung pindah ke tab 365 Days & buka pop up momen hari ini.
           this.yearDotsEnterTab();
+        } else if (pendingAction.startsWith('openYear365:')) {
+          // Dari widget 365 Days di beranda HP: buka tab 365 Days di tanggal yang dipilih
+          const tgl = pendingAction.slice('openYear365:'.length);
+          this.dailyMomentTab = 'year365';
+          this.yearDotsSelectedYear = parseInt(tgl.slice(0, 4), 10);
+          this.yearDotsOpenDay(tgl);
         }
       });
     }

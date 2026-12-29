@@ -38,7 +38,73 @@ const NAMA_MEJA = {
   jobLogbook: 'Job Logbook', careerFoundation: 'Career', interviewPractice: 'Interview',
   contentTracker: 'Content Plan', financialTracker: 'Financial',
 };
+// ── Widget 365 Days di beranda HP (desktop disembunyikan lewat CSS) ─────────
+const NAMA_HP = { jobLogbook: 'Logbook', contentTracker: 'Content', inspirationBoard: 'Affirmation' };
+const BULAN_365 = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const Widget365 = {
+  emits: ['buka'],
+  template: `
+  <section class="w365" aria-label="Preview 365 Days">
+    <div class="w365-kepala">
+      <h2>365 Days</h2>
+      <div class="w365-tahun">
+        <button type="button" @click="gantiTahun(-1)" aria-label="Tahun sebelumnya">‹</button>
+        <span>{{ tahun }}</span>
+        <button type="button" @click="gantiTahun(1)" aria-label="Tahun berikutnya">›</button>
+      </div>
+      <span class="w365-jumlah">{{ jumlah }} hari terisi ✦</span>
+    </div>
+    <div class="w365-kaca">
+      <button type="button" v-for="d in hari" :key="d.tgl" class="w365-titik"
+        :class="[d.isi ? 'isi w' + d.warna : '', { nanti: d.nanti, pilih: d.tgl === terpilih.tgl }]"
+        :aria-label="d.label + (d.isi ? ', ada cerita' : '')" :aria-pressed="d.tgl === terpilih.tgl"
+        @click="dipilih = d.tgl"></button>
+    </div>
+    <button type="button" class="w365-preview" @click="$emit('buka', terpilih.tgl)">
+      <span class="w365-foto" aria-hidden="true"><img v-if="preview.foto" :src="$ph(preview.foto)" alt="" referrerpolicy="no-referrer"><template v-else>{{ terpilih.isi ? '✦' : '+' }}</template></span>
+      <span class="w365-teks">
+        <b>{{ terpilih.tgl === hariIni ? 'Hari ini, ' : '' }}{{ terpilih.label }}</b>
+        <span>{{ preview.cerita }}</span>
+      </span>
+    </button>
+  </section>`,
+  data() {
+    let entri = {};
+    try { entri = JSON.parse(WorkspaceStorage.getItem('gcal_year_dots_entries') || '{}') || {}; } catch (e) { entri = {}; }
+    const n = new Date();
+    return { entri, tahun: n.getFullYear(), hariIni: this.fmt(n), dipilih: null };
+  },
+  computed: {
+    hari() {
+      const hasil = [];
+      for (let i = 0, d = new Date(this.tahun, 0, 1); d.getFullYear() === this.tahun; d.setDate(d.getDate() + 1), i++) {
+        const tgl = this.fmt(d);
+        hasil.push({ tgl, label: d.getDate() + ' ' + BULAN_365[d.getMonth()], isi: !!this.entri[tgl], nanti: tgl > this.hariIni, warna: i % 3 });
+      }
+      return hasil;
+    },
+    jumlah() { return this.hari.filter(d => d.isi).length; },
+    terpilih() {
+      return this.hari.find(d => d.tgl === this.dipilih) || this.hari.find(d => d.tgl === this.hariIni) || this.hari[0];
+    },
+    preview() {
+      const e = this.entri[this.terpilih.tgl];
+      if (!e) return { foto: '', cerita: this.terpilih.nanti ? 'Hari ini belum tiba.' : 'Belum ada cerita. Ketuk untuk mengisi.' };
+      // Format baru: e.moments[]; format lama: title/text/photo langsung di e
+      const daftar = Array.isArray(e.moments) ? e.moments : [e];
+      const m = daftar.find(x => x.id === e.coverId) || daftar[0] || {};
+      const teks = String(m.title || m.text || '').replace(/<[^>]*>/g, ' ').trim();
+      return { foto: m.photo || '', cerita: teks || 'Ada momen tersimpan.' };
+    },
+  },
+  methods: {
+    fmt(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); },
+    gantiTahun(n) { this.tahun += n; this.dipilih = null; },
+  },
+};
+
 const DeskRapi = {
+  components: { 'widget-365': Widget365 },
   props: ['icons', 'pool'],
   emits: ['open'],
   template: `
@@ -47,22 +113,34 @@ const DeskRapi = {
       <h1 class="desk-title">n daily workspace</h1>
       <slot></slot>
     </div>
+    <widget-365 @buka="bukaHari"></widget-365>
+    <div class="meja-ikonan">
     <section v-for="g in kelompok" :key="g.kunci" class="meja-grup" :class="'meja-' + g.kunci" :aria-label="g.nama">
       <div>
         <button type="button" v-for="x in g.isi" :key="x.kunci" @click="$emit('open', x.kunci)">
           <span class="meja-ikon" aria-hidden="true"><img v-if="x.cfg.customUrl" :src="x.cfg.customUrl" alt=""><i v-else v-html="pool[x.cfg.iconId] && pool[x.cfg.iconId].svg"></i></span>
-          <span class="meja-nama">{{ x.nama }}</span>
+          <span class="meja-nama meja-nama-lebar">{{ x.nama }}</span>
+          <span class="meja-nama meja-nama-hp">{{ x.namaHp }}</span>
         </button>
       </div>
     </section>
+    </div>
   </div>`,
+  methods: {
+    bukaHari(tgl) {
+      // Dibaca halaman Daily N saat dimuat: langsung buka tab 365 Days di tanggal ini
+      globalThis.__wsPendingQuickAction = 'openYear365:' + tgl;
+      this.$emit('open', 'googleCalendar');
+    },
+  },
   computed: {
     kelompok() {
       const ikon = { ...this.icons, ...IKON_TAMBAHAN };
       const sisa = Object.keys(ikon).filter(k => k !== 'pomodoroTimer'); // ada di tombol ✦
       const buat = (kunci) => {
         const cfg = IKON_BARU[kunci] ? { ...ikon[kunci], customUrl: IKON_BARU[kunci] } : ikon[kunci];
-        return { kunci, cfg, nama: NAMA_MEJA[kunci] || String(cfg.label || kunci).replace(/^\s*\d+\.\s*/, '') };
+        const nama = NAMA_MEJA[kunci] || String(cfg.label || kunci).replace(/^\s*\d+\.\s*/, '');
+        return { kunci, cfg, nama, namaHp: NAMA_HP[kunci] || nama };
       };
       const hasil = KELOMPOK_MEJA.map(([kunci, nama, daftar]) => ({
         kunci, nama, isi: daftar.filter(k => sisa.includes(k)).map(buat),
@@ -115,15 +193,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .desk-viewport .floating-action-dock .quick-shortcut-menu,.desk-viewport .floating-action-dock .desk-settings-submenu{position:absolute;top:100%;bottom:auto;margin:10px 0 0;width:max-content}
 .desk-viewport .floating-action-dock .quick-shortcut-menu,.desk-viewport .floating-action-dock .lain .desk-settings-submenu{right:0}
 }
-@media (max-width:700px){
-  .meja{inset:68px 0 0;display:flex;flex-direction:column;overflow-y:auto;padding:4px 12px 140px}
-  .meja>*{flex-shrink:0}
-  .meja-tengah{order:-1;align-self:stretch}.meja .desk-title{font-size:44px!important}
-  .meja-grup,.meja-karier,.meja-inspirasi{margin-right:0;justify-self:auto;text-align:left}
-  .meja-karier>div,.meja-inspirasi>div{justify-content:flex-start}
-  .meja .meja-grup button{width:80px;padding:8px 2px!important}
-  .meja-ikon{width:48px;height:48px}
-}
+.meja-ikonan{display:contents}
+.w365,.meja .meja-nama-hp{display:none}
 @media (min-width:701px) and (max-height:760px){.meja .desk-title{font-size:64px!important}.meja-ikon{width:44px;height:44px}.meja{inset:16px 20px}}
 .bl100-overlay.sebagai-halaman{position:static!important;background:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:0!important;z-index:auto!important}
 .sebagai-halaman .bl100-sheet{width:100%;max-width:900px;max-height:none;box-shadow:var(--shadow-lg);animation:none}
@@ -143,29 +214,61 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .manif li button:hover{color:var(--color-terracotta)}
 .manif-kosong{margin-top:28px;text-align:center;color:var(--text-muted);font-size:14px}
 @media (max-width:700px),(pointer:coarse) and (orientation:portrait){
-.desk-viewport{--tb:max(40px,8vw)}
-.desk-viewport .meja{inset:0 0 calc(var(--tb) + 40px);display:flex;flex-direction:column;justify-content:safe center;gap:4vw;overflow-y:auto;padding:16px 8px}
+  .app-container:has(>.desk-viewport){padding:0;min-height:0}
+.desk-viewport{height:100vh;height:100dvh;border:0;border-radius:0;box-shadow:none}
+.desk-viewport .meja{inset:calc(env(safe-area-inset-top) + 68px) 0 0;display:flex;flex-direction:column;justify-content:space-between;gap:14px;overflow-y:auto;padding:4px 16px calc(env(safe-area-inset-bottom) + 16px)}
 .desk-viewport .meja>*{flex-shrink:0}
-.desk-viewport .meja-tengah{order:-1;align-self:stretch;margin-bottom:6vw}
-.desk-viewport .meja .desk-title{font-size:min(9.5vw,96px)!important}
-.desk-viewport .meja .desk-quote-text{font-size:max(12px,2.8vw)}
-.desk-viewport .meja .meja-grup{margin:0;justify-self:auto;align-self:stretch;text-align:center}
-.desk-viewport .meja .meja-grup>div{justify-content:center;flex-wrap:nowrap;gap:0}
-.desk-viewport .meja .meja-grup button{width:25%;max-width:200px;min-width:0;padding:6px 2px!important;gap:1.5vw}
-.desk-viewport .meja .meja-grup.meja-lain>div{flex-wrap:wrap}
-.desk-viewport .meja .meja-ikon{width:max(28px,6.5vw);height:max(28px,6.5vw)}
-.desk-viewport .meja .meja-nama{font-size:max(10px,2vw)}
-.desk-viewport .floating-action-dock{top:auto;bottom:20px;right:calc(50% - var(--tb) * 1.5 - 12px);align-items:flex-end}
-.desk-viewport .desk-notif-float{top:16px;bottom:auto;right:16px}
-.desk-viewport .desk-notif-float::before{display:none}
-.desk-viewport .floating-action-dock .desk-config-floating-btn,.desk-viewport .desk-notif-float .desk-notif-float-btn{width:var(--tb);height:var(--tb);min-height:0!important;padding:0!important;border-radius:50%!important;font-size:max(20px,4.5vw)}
-.desk-viewport .floating-action-dock .quick-shortcut-toggle-icon{width:max(18px,4.5vw);height:max(18px,4.5vw)}
+.desk-viewport .meja-tengah{order:-1;align-self:stretch}.meja .desk-title{font-size:min(11vw,44px)!important}
+
+  /* tombol +, 🌙, ✦ di kiri atas; lonceng di kanan atas */
+.desk-viewport .floating-action-dock{top:calc(env(safe-area-inset-top) + 12px);left:16px;right:auto;bottom:auto;gap:8px;align-items:flex-start}
+.desk-viewport .desk-notif-float{top:calc(env(safe-area-inset-top) + 12px);right:16px}
+.desk-viewport .quick-shortcut-group,.desk-viewport .desk-settings-group{align-items:flex-start}
+.desk-viewport .floating-action-dock .quick-shortcut-menu,.desk-viewport .floating-action-dock .desk-settings-submenu{position:absolute;top:100%;left:0;right:auto;bottom:auto;margin:10px 0 0;width:max-content;align-items:flex-start}
+.desk-viewport .floating-action-dock .quick-shortcut-row,.desk-viewport .floating-action-dock .lain-baris{flex-direction:row-reverse;justify-content:flex-end}
+.desk-viewport .star-decorator:nth-of-type(n+4){display:none}
+.desk-viewport .star-decorator:nth-of-type(1){left:52%!important;top:calc(env(safe-area-inset-top) + 24px)!important}
+.desk-viewport .star-decorator:nth-of-type(2){left:65%!important;top:calc(env(safe-area-inset-top) + 10px)!important}
+.desk-viewport .star-decorator:nth-of-type(3){left:72%!important;top:calc(env(safe-area-inset-top) + 36px)!important}
+
+  /* ikon berjejer 5 per baris */
+.desk-viewport .meja-ikonan{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));row-gap:8px;margin:0 -8px}
+.desk-viewport .meja-ikonan .meja-grup,.desk-viewport .meja-ikonan .meja-grup>div{display:contents}
+.desk-viewport .meja .meja-grup button{width:100%;gap:4px;padding:4px 0!important;font-size:11.5px!important}
+.desk-viewport .meja-ikon{width:42px;height:42px}
+.desk-viewport .meja .meja-nama{font-size:11.5px;white-space:nowrap}
+.desk-viewport .meja .meja-nama-lebar{display:none}.meja .meja-nama-hp{display:block}
+
+  /* widget 365 Days */
+.desk-viewport .w365{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:28px;border:1px solid rgba(255,255,255,.9);box-shadow:0 18px 40px rgba(120,80,50,.14);font-family:'Outfit',sans-serif;color:#2C2621;
+    background:radial-gradient(circle at 0 0,rgba(var(--color-terracotta-rgb),.55),transparent 52%),radial-gradient(circle at 100% 22%,rgba(246,190,100,.6),transparent 52%),radial-gradient(circle at 0 88%,rgba(150,178,125,.6),transparent 52%),radial-gradient(circle at 100% 100%,rgba(232,148,150,.55),transparent 52%),#FBF3EA}
+.desk-viewport .w365-kepala{display:flex;align-items:center;gap:8px}
+.desk-viewport .w365 h2{margin:0;font:800 17px 'Outfit',sans-serif!important;color:#2C2621}
+.desk-viewport .w365-tahun{display:flex;align-items:center;font-size:14px;color:#5D5248}
+.desk-viewport .w365 .w365-tahun button{width:28px;height:28px;min-height:0!important;padding:0!important;border:0;background:none;color:#5D5248;font-size:18px!important;cursor:pointer}
+.desk-viewport .w365-jumlah{margin-left:auto;font-size:12px;font-weight:600;color:#5D5248}
+.desk-viewport .w365-kaca{display:grid;grid-template-columns:repeat(21,minmax(0,1fr));gap:3.5px;padding:10px 8px;border-radius:20px;background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.85);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
+.desk-viewport .w365 .w365-titik{display:block;width:100%;height:auto;min-width:0!important;min-height:0!important;aspect-ratio:1;box-sizing:border-box;padding:0!important;border-radius:50%!important;border:1px solid #D9CCC0;background:#FDFBF7;cursor:pointer}
+.desk-viewport .w365 .w365-titik.nanti{border-color:#EFE8E1}
+.desk-viewport .w365 .w365-titik.isi{border:0}
+.desk-viewport .w365 .w365-titik.w0{background:var(--color-terracotta)}
+.desk-viewport .w365 .w365-titik.w1{background:#DDA15E}
+.desk-viewport .w365 .w365-titik.w2{background:#A3B18A}
+.desk-viewport .w365 .w365-titik.pilih{border:2px solid #2C2621;box-shadow:0 0 0 3px rgba(var(--color-terracotta-rgb),.3)}
+.desk-viewport .w365 .w365-preview{display:flex;align-items:center;gap:12px;width:100%;min-height:76px;padding:10px!important;text-align:left;border-radius:18px;background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.9);color:#2C2621;cursor:pointer;font-family:inherit}
+.desk-viewport .w365-foto{width:56px;height:56px;flex-shrink:0;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#F6E2CF;color:#8A5A1F;font-size:22px}
+.desk-viewport .w365-foto img{width:100%;height:100%;object-fit:cover}
+.desk-viewport .w365-teks{min-width:0;display:flex;flex-direction:column;gap:3px}
+.desk-viewport .w365-teks b{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8F4526}
+.desk-viewport .w365-teks>span{font-size:13.5px;font-weight:500;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.desk-viewport .meja .meja-tengah{margin:0}
+.desk-viewport .meja .desk-title{font-size:min(9.5vw,56px)!important}
+.desk-viewport .meja .desk-quote-text{font-size:max(11px,2.8vw)}
+.desk-viewport .meja>.w365,.desk-viewport .meja>.meja-ikonan{width:100%;max-width:520px;align-self:center}
+.desk-viewport .floating-action-dock .desk-config-floating-btn,.desk-viewport .desk-notif-float .desk-notif-float-btn{width:44px;height:44px;min-height:0!important;padding:0!important;border-radius:50%!important;font-size:20px!important;line-height:1}
 .desk-viewport .floating-action-dock .quick-shortcut-group,.desk-viewport .floating-action-dock .desk-settings-group{position:static}
-.desk-viewport .floating-action-dock .quick-shortcut-menu,.desk-viewport .floating-action-dock .desk-settings-submenu,.desk-viewport .floating-action-dock .lain .desk-settings-submenu{position:absolute;top:auto;bottom:calc(100% + 10px);right:0;margin:0;width:max-content;align-items:flex-end}
-.desk-viewport .floating-action-dock .quick-shortcut-label{font-size:max(13px,2.8vw)}
-}
-@media (max-width:700px),(pointer:coarse) and (orientation:portrait){
-.desk-viewport .floating-action-dock .desk-config-floating-btn,.desk-viewport .desk-notif-float .desk-notif-float-btn{font-size:max(18px,4vw)!important;line-height:1}
+.desk-viewport .floating-action-dock .quick-shortcut-menu,.desk-viewport .floating-action-dock .desk-settings-submenu,.desk-viewport .floating-action-dock .lain .desk-settings-submenu{left:0;right:auto}
+.desk-viewport .desk-notif-float::before{display:none}
 }
 </style>`);
 
