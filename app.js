@@ -143,7 +143,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .manif li button:hover{color:var(--color-terracotta)}
 .manif-kosong{margin-top:28px;text-align:center;color:var(--text-muted);font-size:14px}
 @media (max-width:700px),(pointer:coarse) and (orientation:portrait){
-.desk-viewport{--tb:max(44px,10vw)}
+.desk-viewport{--tb:max(40px,8vw)}
 .desk-viewport .meja{inset:0 0 calc(var(--tb) + 40px);display:flex;flex-direction:column;justify-content:safe center;gap:4vw;overflow-y:auto;padding:16px 8px}
 .desk-viewport .meja>*{flex-shrink:0}
 .desk-viewport .meja-tengah{order:-1;align-self:stretch;margin-bottom:6vw}
@@ -153,8 +153,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .desk-viewport .meja .meja-grup>div{justify-content:center;flex-wrap:nowrap;gap:0}
 .desk-viewport .meja .meja-grup button{width:25%;max-width:200px;min-width:0;padding:6px 2px!important;gap:1.5vw}
 .desk-viewport .meja .meja-grup.meja-lain>div{flex-wrap:wrap}
-.desk-viewport .meja .meja-ikon{width:var(--tb);height:var(--tb)}
-.desk-viewport .meja .meja-nama{font-size:max(11px,2.4vw)}
+.desk-viewport .meja .meja-ikon{width:max(28px,6.5vw);height:max(28px,6.5vw)}
+.desk-viewport .meja .meja-nama{font-size:max(10px,2vw)}
 .desk-viewport .floating-action-dock{top:auto;bottom:20px;right:calc(50% - var(--tb) * 1.5 - 12px);align-items:flex-end}
 .desk-viewport .desk-notif-float{top:16px;bottom:auto;right:16px}
 .desk-viewport .desk-notif-float::before{display:none}

@@ -366,9 +366,9 @@ const CpnsPrep = {
             </div>
             <div class="cpx-susun">
             <div class="cpx-seg cpx-rentang" role="group" aria-label="Rentang jadwal">
-              <button type="button" v-for="[n, nama] in [[7, '7 hari'], [30, '30 hari'], [0, 'Semua']]" :key="n" :aria-pressed="rentangHari === n" @click="rentangHari = n">{{ nama }}</button>
+              <button type="button" v-for="[n, nama] in [[7, '7 hari'], [30, '30 hari'], [0, 'Semua'], [-1, 'Arsip']]" :key="n" :aria-pressed="rentangHari === n" @click="rentangHari = n">{{ nama }}</button>
             </div>
-            <p v-if="!daftarAjar.length" class="cpx-kosong">{{ d.belajar.length ? 'Tidak ada jadwal di rentang ini.' : 'Belum ada jadwal belajar.' }}</p>
+            <p v-if="!daftarAjar.length" class="cpx-kosong">{{ rentangHari < 0 ? 'Belum ada arsip. Sesi yang sudah dicentang pindah ke sini mulai besoknya.' : d.belajar.length ? 'Tidak ada jadwal di rentang ini.' : 'Belum ada jadwal belajar.' }}</p>
             <div v-for="g in daftarAjar" :key="g.key" class="cpx-grup" :class="g.kelas">
               <h4 v-if="g.kelas === 'tanpa'">Belum terjadwal <small>{{ g.isi.length }}</small></h4>
               <div class="cpx-tgl" v-if="g.atas"><small>{{ g.atas }}</small><b>{{ g.angka }}</b><small>{{ g.bawah }}</small></div>
@@ -931,7 +931,7 @@ const CpnsPrep = {
         lbl: date === today ? 'Hari ini' : date === geser(today, 1) ? 'Besok' : this.tgl(date).replace(/ \d{4}$/, ''),
       });
       manuals.forEach(m => {
-        for (let i = 0; i < (this.rentangHari || 1); i++) {
+        for (let i = 0; i < Math.max(this.rentangHari, 1); i++) {
           const ds = geser(today, i);
           if (reminderOccursOnDate(m, ds)) entri.push(buat(m, ds, false));
         }
@@ -950,7 +950,42 @@ const CpnsPrep = {
         hariIni: depan.filter(e => e.date === today && !e.done).length, sisa: depan.filter(e => !e.done).length,
       };
     },
+    // Sesi yang sudah dicentang dan harinya sudah lewat, terbaru di atas. Hanya membaca, tidak mengubah data.
+    arsipAjar() {
+      void this.tick;
+      let manuals = [];
+      try { manuals = JSON.parse(WorkspaceStorage.getItem('ws_manual_notifs') || '[]'); } catch (_e) { /* biarkan kosong */ }
+      // seri berulang yang dihentikan diberi akhiran _sTANGGAL, centangnya memakai id lama
+      const pengingatnya = new Map(manuals.map(m => [String(m.id).replace(/_s\d{4}-\d{2}-\d{2}$/, ''), m]));
+      const cari = (id) => this.d.belajar.find(x => String(x.id) === String(id));
+      const hasil = new Map();
+      const tambah = (date, idBelajar, m) => {
+        if (date >= this.hariIni || hasil.has(date + '|' + idBelajar)) return;
+        const b = cari(idBelajar);
+        const jam = m && m.time ? m.time + (m.endTime ? '–' + m.endTime : '') : '';
+        const ket = m ? (m.subtitle !== 'Belajar mandiri CPNS' ? m.subtitle : '') : (b && b.ket) || '';
+        hasil.set(date + '|' + idBelajar, {
+          date, key: 'arsip' + date + idBelajar, done: true, ket: ket || '',
+          judul: m ? m.title.replace('[Belajar] ', '') : b ? b.materi : 'Sesi belajar (jadwalnya sudah dihapus)',
+          waktu: '✓ Selesai' + (jam ? ' · ' + jam : ''),
+        });
+      };
+      Object.entries(this.statusNotif()).forEach(([date, st]) => Object.keys(st).forEach(id => {
+        if (st[id] === true && id.startsWith('manual_cpns_belajar_')) tambah(date, id.split('_')[3], pengingatnya.get(id));
+      }));
+      Object.entries(this.d.log).forEach(([date, l]) => Object.keys(l.sesi || {}).forEach(id => tambah(date, id)));
+      return [...hasil.values()].sort((a, b) => b.date.localeCompare(a.date));
+    },
     daftarAjar() {
+      if (this.rentangHari < 0) {
+        return [...new Set(this.arsipAjar.map(e => e.date))].map(date => {
+          const t = new Date(date + 'T12:00');
+          return {
+            key: 'arsip' + date, kelas: '', atas: t.toLocaleDateString('id-ID', { weekday: 'short' }), angka: t.getDate(),
+            bawah: t.toLocaleDateString('id-ID', { month: 'short' }), isi: this.arsipAjar.filter(e => e.date === date),
+          };
+        });
+      }
       const cari = (id) => this.d.belajar.find(x => String(x.id) === String(id));
       const tanpa = this.d.belajar.filter(b => !b.mulai)
         .map(b => ({ key: 'b' + b.id, b, judul: b.materi, waktu: 'Belum ada tanggal', ket: b.ket || '' }));
@@ -1464,7 +1499,7 @@ const CpnsPrep = {
     },
     bukaPengumuman(p) {
       if (p.tahap) this.pilihTahap = this.kunci(p.tahap);
-      if (p.tab === 'belajar') { if (!this.rentangHari) this.rentangHari = 7; this.itemBuka = p.key; }
+      if (p.tab === 'belajar') { if (this.rentangHari < 1) this.rentangHari = 7; this.itemBuka = p.key; }
       this.tab = p.tab;
     },
     bukaDailyN() { globalThis.dispatchEvent(new CustomEvent('navigate-to-page', { detail: 'googleCalendar' })); },
