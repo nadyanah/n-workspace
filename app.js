@@ -153,16 +153,19 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .desk-viewport .meja .meja-grup>div{justify-content:center;flex-wrap:nowrap;gap:0}
 .desk-viewport .meja .meja-grup button{width:25%;max-width:200px;min-width:0;padding:6px 2px!important;gap:1.5vw}
 .desk-viewport .meja .meja-grup.meja-lain>div{flex-wrap:wrap}
-.desk-viewport .meja .meja-ikon{width:min(14vw,110px);height:min(14vw,110px)}
-.desk-viewport .meja .meja-nama{font-size:max(12px,2.8vw)}
-.desk-viewport .floating-action-dock{top:auto;bottom:20px;right:calc(50% - var(--tb) + 1px);align-items:flex-end}
-.desk-viewport .desk-notif-float{top:auto;bottom:20px;right:calc(50% - var(--tb) * 2 - 25px)}
-.desk-viewport .desk-notif-float::before{content:"";position:absolute;left:-13px;top:25%;height:50%;border-left:1.5px solid var(--color-sand)}
+.desk-viewport .meja .meja-ikon{width:var(--tb);height:var(--tb)}
+.desk-viewport .meja .meja-nama{font-size:max(11px,2.4vw)}
+.desk-viewport .floating-action-dock{top:auto;bottom:20px;right:calc(50% - var(--tb) * 1.5 - 12px);align-items:flex-end}
+.desk-viewport .desk-notif-float{top:16px;bottom:auto;right:16px}
+.desk-viewport .desk-notif-float::before{display:none}
 .desk-viewport .floating-action-dock .desk-config-floating-btn,.desk-viewport .desk-notif-float .desk-notif-float-btn{width:var(--tb);height:var(--tb);min-height:0!important;padding:0!important;border-radius:50%!important;font-size:max(20px,4.5vw)}
 .desk-viewport .floating-action-dock .quick-shortcut-toggle-icon{width:max(18px,4.5vw);height:max(18px,4.5vw)}
 .desk-viewport .floating-action-dock .quick-shortcut-group,.desk-viewport .floating-action-dock .desk-settings-group{position:static}
 .desk-viewport .floating-action-dock .quick-shortcut-menu,.desk-viewport .floating-action-dock .desk-settings-submenu,.desk-viewport .floating-action-dock .lain .desk-settings-submenu{position:absolute;top:auto;bottom:calc(100% + 10px);right:0;margin:0;width:max-content;align-items:flex-end}
 .desk-viewport .floating-action-dock .quick-shortcut-label{font-size:max(13px,2.8vw)}
+}
+@media (max-width:700px),(pointer:coarse) and (orientation:portrait){
+.desk-viewport .floating-action-dock .desk-config-floating-btn,.desk-viewport .desk-notif-float .desk-notif-float-btn{font-size:max(18px,4vw)!important;line-height:1}
 }
 </style>`);
 
