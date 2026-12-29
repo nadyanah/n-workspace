@@ -289,6 +289,26 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .desk-viewport .floating-action-dock .quick-shortcut-menu,.desk-viewport .floating-action-dock .desk-settings-submenu,.desk-viewport .floating-action-dock .lain .desk-settings-submenu{left:0;right:auto}
 .desk-viewport .desk-notif-float::before{display:none}
 }
+
+/* ── HP: konten di tengah, tidak mepet atas & bawah ── */
+@media (max-width:700px),(pointer:coarse) and (orientation:portrait){
+.desk-viewport .meja{justify-content:flex-start;gap:22px;padding-bottom:max(env(safe-area-inset-bottom),32px)}
+.desk-viewport .meja>.meja-tengah{margin-top:auto}
+.desk-viewport .meja>.meja-ikonan{margin:0 auto auto;box-sizing:border-box;padding:14px 6px;row-gap:12px;border-radius:24px;background:var(--bg-card);border:1px solid var(--color-sand);box-shadow:var(--shadow-md)}
+.desk-viewport .floating-action-dock{top:calc(env(safe-area-inset-top) + 16px);left:20px}
+.desk-viewport .desk-notif-float{top:calc(env(safe-area-inset-top) + 16px);right:20px}
+}
+/* ── HP yang layout-nya terbaca lebar (tampilan jadi kecil di tengah) ── */
+@media (min-width:600px) and (pointer:coarse) and (orientation:portrait){
+.desk-viewport .meja{inset:calc(env(safe-area-inset-top) + 96px) 0 0}
+.desk-viewport .meja>.w365,.desk-viewport .meja>.meja-ikonan{zoom:1.35}
+.desk-viewport .meja .desk-title{font-size:76px!important}
+.desk-viewport .meja .desk-quote-text{font-size:19px}
+.desk-viewport .floating-action-dock{left:max(20px,calc(50% - 351px))}
+.desk-viewport .desk-notif-float{right:max(20px,calc(50% - 351px))}
+.desk-viewport .floating-action-dock .desk-config-floating-btn,.desk-viewport .desk-notif-float .desk-notif-float-btn{width:58px;height:58px;font-size:26px!important}
+.desk-viewport .floating-action-dock .quick-shortcut-label{font-size:17px}
+}
 </style>`);
 
 const App = {
