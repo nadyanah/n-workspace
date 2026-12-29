@@ -76,9 +76,9 @@ const DeskRapi = {
 };
 
 document.head.insertAdjacentHTML('beforeend', `<style>
-.meja{position:absolute;inset:20px 24px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto;grid-template-areas:'harian karier' 'tengah tengah' 'konten inspirasi';gap:16px;z-index:20}
+.meja{position:absolute;inset:20px 24px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto;grid-template-areas:'harian .' 'tengah tengah' 'konten karier';gap:16px;z-index:20}
 .meja-tengah{grid-area:tengah;align-self:center;text-align:center;min-width:0}
-.meja-harian{grid-area:harian;justify-self:start}.meja-karier{grid-area:karier;justify-self:end;text-align:right;margin-right:64px}
+.meja-harian{grid-area:harian;justify-self:start}.meja-karier{grid-area:karier;justify-self:end;text-align:right}
 .meja-konten{grid-area:konten;justify-self:start}.meja-inspirasi{grid-area:inspirasi;justify-self:end;text-align:right}
 .meja .meja-grup h2{font:700 11px/1.4 'Outfit',sans-serif!important;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted);margin:0 8px 6px}
 .meja-grup>div{display:flex;flex-wrap:wrap;gap:4px}
@@ -109,6 +109,12 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .atur-baris b{display:block;font:600 14px 'Outfit',sans-serif}
 .atur-baris small{display:block;font:400 12px 'Outfit',sans-serif;color:var(--text-muted)}
 .meja .desk-title{font-size:92px!important}
+@media (min-width:701px){
+.desk-viewport .floating-action-dock{top:20px;bottom:auto;right:93px;align-items:flex-start}
+.desk-viewport .desk-notif-float::before{content:"";position:absolute;left:-13px;top:8px;height:28px;border-left:1.5px solid var(--color-sand)}
+.desk-viewport .floating-action-dock .quick-shortcut-menu,.desk-viewport .floating-action-dock .desk-settings-submenu{position:absolute;top:100%;bottom:auto;margin:10px 0 0;width:max-content}
+.desk-viewport .floating-action-dock .quick-shortcut-menu,.desk-viewport .floating-action-dock .lain .desk-settings-submenu{right:0}
+}
 @media (max-width:700px){
   .meja{inset:68px 0 0;display:flex;flex-direction:column;overflow-y:auto;padding:4px 12px 140px}
   .meja>*{flex-shrink:0}
