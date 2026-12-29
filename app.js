@@ -15,9 +15,23 @@
 const KELOMPOK_MEJA = [
   ['harian', 'Harian', ['googleCalendar', 'habitTracker', 'dailyNutrition']],
   ['karier', 'Karier', ['jobLogbook', 'careerFoundation', 'interviewPractice']],
-  ['konten', 'Konten', ['contentTracker']],
-  ['uang', 'Uang', ['financialTracker']],
+  ['konten', 'Karya & Impian', ['contentTracker', 'financialTracker', 'bucketList', 'inspirationBoard']],
 ];
+// Ikon halaman tambahan di meja (tidak ditulis ke storage)
+const IKON_BARU = {
+  googleCalendar: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2291%22%20rx%3D%2232%22%20ry%3D%225%22%20fill%3D%22%233D2E22%22%20opacity%3D%22.1%22/%3E%3Crect%20x%3D%2216%22%20y%3D%2220%22%20width%3D%2268%22%20height%3D%2265%22%20rx%3D%228%22%20fill%3D%22%23F4EFEA%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M16%2040V28a8%208%200%200%201%208-8h52a8%208%200%200%201%208%208v12z%22%20fill%3D%22%23D67B52%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2229%22%20y%3D%2211%22%20width%3D%228%22%20height%3D%2218%22%20rx%3D%224%22%20fill%3D%22%23E3B55B%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2263%22%20y%3D%2211%22%20width%3D%228%22%20height%3D%2218%22%20rx%3D%224%22%20fill%3D%22%23E3B55B%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2227%22%20y%3D%2248%22%20width%3D%2211%22%20height%3D%2210%22%20rx%3D%223%22%20fill%3D%22%23FEFAE0%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2227%22%20y%3D%2264%22%20width%3D%2211%22%20height%3D%2210%22%20rx%3D%223%22%20fill%3D%22%23FEFAE0%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2244%22%20y%3D%2248%22%20width%3D%2211%22%20height%3D%2210%22%20rx%3D%223%22%20fill%3D%22%23FEFAE0%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2244%22%20y%3D%2264%22%20width%3D%2211%22%20height%3D%2210%22%20rx%3D%223%22%20fill%3D%22%23FEFAE0%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2261%22%20y%3D%2248%22%20width%3D%2211%22%20height%3D%2210%22%20rx%3D%223%22%20fill%3D%22%23FEFAE0%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2261%22%20y%3D%2264%22%20width%3D%2211%22%20height%3D%2210%22%20rx%3D%223%22%20fill%3D%22%23606C38%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E',
+  habitTracker: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2291%22%20rx%3D%2232%22%20ry%3D%225%22%20fill%3D%22%233D2E22%22%20opacity%3D%22.1%22/%3E%3Cpath%20d%3D%22M31%2060h38l-5%2026H36z%22%20fill%3D%22%23D67B52%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2227%22%20y%3D%2253%22%20width%3D%2246%22%20height%3D%2211%22%20rx%3D%224%22%20fill%3D%22%23E8B4A0%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M50%2053V30%22%20fill%3D%22none%22%20stroke%3D%22%23606C38%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M50%2042C34%2044%2024%2035%2024%2022c15-2%2026%207%2026%2020z%22%20fill%3D%22%23B7C09A%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M50%2034c-1-14%209-23%2026-22%201%2015-11%2024-26%2022z%22%20fill%3D%22%23606C38%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E',
+  dailyNutrition: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2291%22%20rx%3D%2232%22%20ry%3D%225%22%20fill%3D%22%233D2E22%22%20opacity%3D%22.1%22/%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2231%22%20r%3D%2218%22%20fill%3D%22%23E3B55B%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2242%22%20y%3D%2247%22%20width%3D%2216%22%20height%3D%2210%22%20rx%3D%223%22%20fill%3D%22%23C99A6B%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M45%2047V36l-4-6M55%2047V36l4-6M45%2036h10%22%20fill%3D%22none%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M22%2031h6M72%2031h6M27%2011l5%205M73%2011l-5%205M50%204v4%22%20fill%3D%22none%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M10%2060c15-6%2029-4%2040%205%2011-9%2025-11%2040-5v24c-15-5-29-3-40%204-11-7-25-9-40-4z%22%20fill%3D%22%23D67B52%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M15%2057c14-4%2026-1%2035%207v18c-10-7-22-9-35-6z%22%20fill%3D%22%23F4EFEA%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M85%2057c-14-4-26-1-35%207v18c10-7%2022-9%2035-6z%22%20fill%3D%22%23F4EFEA%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M22%2065c7-1%2014%200%2020%204M78%2065c-7-1-14%200-20%204%22%20fill%3D%22none%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E',
+  jobLogbook: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2291%22%20rx%3D%2232%22%20ry%3D%225%22%20fill%3D%22%233D2E22%22%20opacity%3D%22.1%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2214%22%20width%3D%2256%22%20height%3D%2272%22%20rx%3D%228%22%20fill%3D%22%23606C38%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2231%22%20y%3D%2214%22%20width%3D%2249%22%20height%3D%2266%22%20rx%3D%226%22%20fill%3D%22%23B7C09A%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2240%22%20y%3D%2226%22%20width%3D%2231%22%20height%3D%2218%22%20rx%3D%223%22%20fill%3D%22%23FEFAE0%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M46%2033h19M46%2038h12%22%20fill%3D%22none%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M20%2030h10M20%2046h10M20%2062h10%22%20fill%3D%22none%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M62%2014h10v46l-5-6-5%206z%22%20fill%3D%22%23C84B31%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E',
+  careerFoundation: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2291%22%20rx%3D%2232%22%20ry%3D%225%22%20fill%3D%22%233D2E22%22%20opacity%3D%22.1%22/%3E%3Cpath%20d%3D%22M38%2031v-8a5%205%200%200%201%205-5h14a5%205%200%200%201%205%205v8%22%20fill%3D%22none%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2214%22%20y%3D%2230%22%20width%3D%2272%22%20height%3D%2254%22%20rx%3D%228%22%20fill%3D%22%23D67B52%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M14%2038a8%208%200%200%201%208-8h56a8%208%200%200%201%208%208v13L50%2062%2014%2051z%22%20fill%3D%22%23C99A6B%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2242%22%20y%3D%2254%22%20width%3D%2216%22%20height%3D%2214%22%20rx%3D%223%22%20fill%3D%22%23E3B55B%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E',
+  interviewPractice: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2291%22%20rx%3D%2232%22%20ry%3D%225%22%20fill%3D%22%233D2E22%22%20opacity%3D%22.1%22/%3E%3Cpath%20d%3D%22M28%2044v5a22%2022%200%200%200%2044%200v-5M50%2071v13M35%2084h30%22%20fill%3D%22none%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2236%22%20y%3D%2211%22%20width%3D%2228%22%20height%3D%2250%22%20rx%3D%2214%22%20fill%3D%22%23E8B4A0%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M37%2027h9M37%2037h9M63%2027h-9M63%2037h-9%22%20fill%3D%22none%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2236%22%20y%3D%2245%22%20width%3D%2228%22%20height%3D%227%22%20rx%3D%222%22%20fill%3D%22%23C84B31%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E',
+  contentTracker: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2291%22%20rx%3D%2232%22%20ry%3D%225%22%20fill%3D%22%233D2E22%22%20opacity%3D%22.1%22/%3E%3Crect%20x%3D%2215%22%20y%3D%2218%22%20width%3D%2270%22%20height%3D%2249%22%20rx%3D%228%22%20fill%3D%22%23F4EFEA%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2222%22%20y%3D%2225%22%20width%3D%2256%22%20height%3D%2235%22%20rx%3D%223%22%20fill%3D%22%23E8B4A0%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M43%2033l18%2010-18%2010z%22%20fill%3D%22%23FEFAE0%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M8%2070h84l-4%209a5%205%200%200%201-4%203H16a5%205%200%200%201-4-3z%22%20fill%3D%22%23D67B52%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M42%2074h16%22%20fill%3D%22none%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E',
+  financialTracker: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2291%22%20rx%3D%2232%22%20ry%3D%225%22%20fill%3D%22%233D2E22%22%20opacity%3D%22.1%22/%3E%3Cpath%20d%3D%22M25%2034l42-17%2010%2022z%22%20fill%3D%22%23B7C09A%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2214%22%20y%3D%2232%22%20width%3D%2272%22%20height%3D%2252%22%20rx%3D%228%22%20fill%3D%22%23606C38%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2258%22%20y%3D%2248%22%20width%3D%2232%22%20height%3D%2222%22%20rx%3D%227%22%20fill%3D%22%23D67B52%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%2269%22%20cy%3D%2259%22%20r%3D%224%22%20fill%3D%22%23FEFAE0%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%2227%22%20cy%3D%2222%22%20r%3D%2211%22%20fill%3D%22%23E3B55B%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M27%2017v10%22%20fill%3D%22none%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E',
+};
+const IKON_TAMBAHAN = {
+  bucketList: { label: 'Bucket List', customUrl: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2291%22%20rx%3D%2232%22%20ry%3D%225%22%20fill%3D%22%233D2E22%22%20opacity%3D%22.1%22/%3E%3Crect%20x%3D%2222%22%20y%3D%2216%22%20width%3D%2256%22%20height%3D%2270%22%20rx%3D%228%22%20fill%3D%22%23D67B52%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22/%3E%3Crect%20x%3D%2227%22%20y%3D%2224%22%20width%3D%2246%22%20height%3D%2257%22%20rx%3D%224%22%20fill%3D%22%23F4EFEA%22/%3E%3Crect%20x%3D%2238%22%20y%3D%2210%22%20width%3D%2224%22%20height%3D%2214%22%20rx%3D%224%22%20fill%3D%22%23606C38%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22/%3E%3Crect%20x%3D%2231%22%20y%3D%2234%22%20width%3D%229%22%20height%3D%229%22%20rx%3D%222%22%20fill%3D%22%23FEFAE0%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222%22/%3E%3Cpath%20d%3D%22M48%2039h22%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22/%3E%3Crect%20x%3D%2231%22%20y%3D%2250%22%20width%3D%229%22%20height%3D%229%22%20rx%3D%222%22%20fill%3D%22%23FEFAE0%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222%22/%3E%3Cpath%20d%3D%22M48%2055h22%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22/%3E%3Crect%20x%3D%2231%22%20y%3D%2266%22%20width%3D%229%22%20height%3D%229%22%20rx%3D%222%22%20fill%3D%22%23FEFAE0%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222%22/%3E%3Cpath%20d%3D%22M48%2071h22%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M32%2038l3%203%207-9%22%20fill%3D%22none%22%20stroke%3D%22%23C84B31%22%20stroke-width%3D%223.5%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E' },
+  inspirationBoard: { label: 'Word Affirmation', customUrl: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2291%22%20rx%3D%2232%22%20ry%3D%225%22%20fill%3D%22%233D2E22%22%20opacity%3D%22.1%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2214%22%20width%3D%2276%22%20height%3D%2270%22%20rx%3D%228%22%20fill%3D%22%23C99A6B%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22/%3E%3Crect%20x%3D%2220%22%20y%3D%2225%22%20width%3D%2230%22%20height%3D%2230%22%20fill%3D%22%23FEFAE0%22%20transform%3D%22rotate%28-6%2035%2040%29%22/%3E%3Crect%20x%3D%2254%22%20y%3D%2222%22%20width%3D%2226%22%20height%3D%2224%22%20fill%3D%22%23E8B4A0%22%20transform%3D%22rotate%285%2067%2034%29%22/%3E%3Crect%20x%3D%2242%22%20y%3D%2252%22%20width%3D%2236%22%20height%3D%2224%22%20fill%3D%22%23B7C09A%22%20transform%3D%22rotate%28-3%2060%2064%29%22/%3E%3Cg%20fill%3D%22%23C84B31%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%221.5%22%3E%3Ccircle%20cx%3D%2235%22%20cy%3D%2226%22%20r%3D%224%22/%3E%3Ccircle%20cx%3D%2267%22%20cy%3D%2224%22%20r%3D%224%22/%3E%3Ccircle%20cx%3D%2260%22%20cy%3D%2254%22%20r%3D%224%22/%3E%3C/g%3E%3Cpath%20d%3D%22M27%2039h16M27%2046h11M50%2063h20M50%2069h13%22%20stroke%3D%22%234A3F35%22%20stroke-width%3D%222.5%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E' },
+};
 // Nama pendek di bawah ikon. Halaman baru yang belum ada di sini memakai label aslinya.
 const NAMA_MEJA = {
   googleCalendar: 'Daily N', habitTracker: 'Habit', dailyNutrition: 'Nutrition', pomodoroTimer: 'Pomodoro',
@@ -34,7 +48,6 @@ const DeskRapi = {
       <slot></slot>
     </div>
     <section v-for="g in kelompok" :key="g.kunci" class="meja-grup" :class="'meja-' + g.kunci" :aria-label="g.nama">
-      <h2>{{ g.nama }}</h2>
       <div>
         <button type="button" v-for="x in g.isi" :key="x.kunci" @click="$emit('open', x.kunci)">
           <span class="meja-ikon" aria-hidden="true"><img v-if="x.cfg.customUrl" :src="x.cfg.customUrl" alt=""><i v-else v-html="pool[x.cfg.iconId] && pool[x.cfg.iconId].svg"></i></span>
@@ -45,9 +58,10 @@ const DeskRapi = {
   </div>`,
   computed: {
     kelompok() {
-      const sisa = Object.keys(this.icons).filter(k => k !== 'pomodoroTimer'); // ada di tombol ✦
+      const ikon = { ...this.icons, ...IKON_TAMBAHAN };
+      const sisa = Object.keys(ikon).filter(k => k !== 'pomodoroTimer'); // ada di tombol ✦
       const buat = (kunci) => {
-        const cfg = this.icons[kunci];
+        const cfg = IKON_BARU[kunci] ? { ...ikon[kunci], customUrl: IKON_BARU[kunci] } : ikon[kunci];
         return { kunci, cfg, nama: NAMA_MEJA[kunci] || String(cfg.label || kunci).replace(/^\s*\d+\.\s*/, '') };
       };
       const hasil = KELOMPOK_MEJA.map(([kunci, nama, daftar]) => ({
@@ -62,13 +76,13 @@ const DeskRapi = {
 };
 
 document.head.insertAdjacentHTML('beforeend', `<style>
-.meja{position:absolute;inset:80px 40px 100px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto;grid-template-areas:'harian karier' 'tengah tengah' 'konten uang';gap:16px;z-index:20}
+.meja{position:absolute;inset:20px 24px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto;grid-template-areas:'harian karier' 'tengah tengah' 'konten inspirasi';gap:16px;z-index:20}
 .meja-tengah{grid-area:tengah;align-self:center;text-align:center;min-width:0}
-.meja-harian{grid-area:harian;justify-self:start}.meja-karier{grid-area:karier;justify-self:end;text-align:right}
-.meja-konten{grid-area:konten;justify-self:start}.meja-uang{grid-area:uang;justify-self:end;text-align:right}
+.meja-harian{grid-area:harian;justify-self:start}.meja-karier{grid-area:karier;justify-self:end;text-align:right;margin-right:64px}
+.meja-konten{grid-area:konten;justify-self:start}.meja-inspirasi{grid-area:inspirasi;justify-self:end;text-align:right}
 .meja .meja-grup h2{font:700 11px/1.4 'Outfit',sans-serif!important;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted);margin:0 8px 6px}
 .meja-grup>div{display:flex;flex-wrap:wrap;gap:4px}
-.meja-karier>div,.meja-uang>div{justify-content:flex-end}
+.meja-karier>div,.meja-inspirasi>div{justify-content:flex-end}
 .meja .meja-grup button{width:96px;min-height:0!important;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border:1px solid transparent;border-radius:16px;background:none;cursor:pointer;color:var(--text-dark)}
 .meja .meja-grup button:hover,.meja .meja-grup button:focus-visible{background:var(--bg-card);border-color:var(--color-sand)}
 .meja-ikon{width:56px;height:56px;display:flex;align-items:center;justify-content:center}
@@ -94,16 +108,34 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .atur-baris i{font-style:normal;font-size:20px}
 .atur-baris b{display:block;font:600 14px 'Outfit',sans-serif}
 .atur-baris small{display:block;font:400 12px 'Outfit',sans-serif;color:var(--text-muted)}
+.meja .desk-title{font-size:92px!important}
 @media (max-width:700px){
   .meja{inset:68px 0 0;display:flex;flex-direction:column;overflow-y:auto;padding:4px 12px 140px}
   .meja>*{flex-shrink:0}
-  .meja-tengah{order:-1;align-self:stretch}.meja .desk-title{font-size:34px}
-  .meja-grup,.meja-karier,.meja-uang{justify-self:auto;text-align:left}
-  .meja-karier>div,.meja-uang>div{justify-content:flex-start}
+  .meja-tengah{order:-1;align-self:stretch}.meja .desk-title{font-size:44px!important}
+  .meja-grup,.meja-karier,.meja-inspirasi{margin-right:0;justify-self:auto;text-align:left}
+  .meja-karier>div,.meja-inspirasi>div{justify-content:flex-start}
   .meja .meja-grup button{width:80px;padding:8px 2px!important}
   .meja-ikon{width:48px;height:48px}
 }
-@media (min-width:701px) and (max-height:760px){.meja .desk-title{font-size:48px}.meja-ikon{width:44px;height:44px}.meja{inset:72px 32px 96px}}
+@media (min-width:701px) and (max-height:760px){.meja .desk-title{font-size:64px!important}.meja-ikon{width:44px;height:44px}.meja{inset:16px 20px}}
+.bl100-overlay.sebagai-halaman{position:static!important;background:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:0!important;z-index:auto!important}
+.sebagai-halaman .bl100-sheet{width:100%;max-width:900px;max-height:none;box-shadow:var(--shadow-lg);animation:none}
+.sebagai-halaman .bl100-close{display:none}
+.manif{font-family:'Outfit',sans-serif;color:var(--text-dark)}
+.manif header{border-bottom:2px solid var(--color-sand);padding-bottom:16px;margin-bottom:24px}
+.manif h2{font-size:24px;font-weight:800;margin:0 0 4px}
+.manif header p{margin:0;font-size:13.5px;color:var(--text-muted)}
+.manif-tulis{display:flex;gap:10px;background:var(--bg-card);border:1px solid var(--color-sand);border-radius:12px;padding:8px}
+.manif-tulis input{flex:1;min-width:0;border:0;background:none;padding:0 8px;font:400 14px 'Outfit',sans-serif;color:var(--text-dark)}
+.manif-tulis button:disabled{opacity:.45;cursor:default}
+.manif ul{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.manif li{display:flex;flex-direction:column;justify-content:space-between;gap:14px;padding:16px;border-radius:12px;background:var(--bg-card);border:1px solid var(--color-sand)}
+.manif blockquote{margin:0;padding:0;border:0;background:none;font-size:15px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.manif li footer{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:12px;color:var(--text-muted)}
+.manif li button{border:0;background:none;color:var(--text-muted);font:500 12px 'Outfit',sans-serif;cursor:pointer;padding:6px}
+.manif li button:hover{color:var(--color-terracotta)}
+.manif-kosong{margin-top:28px;text-align:center;color:var(--text-muted);font-size:14px}
 </style>`);
 
 const App = {
@@ -114,13 +146,10 @@ const App = {
     // --- 1. STATE NAVIGASI & DIALOG ---
     // activePage menentukan halaman mana yang sedang aktif ('dashboard' atau key halaman sub-program)
     const activePage = ref('dashboard');
-    const showSettings = ref(false);
     const showNavDrawer = ref(false);
     const showNotifPanel = ref(false);
-    const showInspirationModal = ref(false);
     const showJournalModal = ref(false);
     const showDzikirModal = ref(false);
-    const showBucketListModal = ref(false);
     const showQuranModal = ref(false);
     const showWishListModal = ref(false);
     const showDailyStokModal = ref(false);
@@ -168,6 +197,14 @@ const App = {
       googleCalendar: {
         label: 'Daily N',
         icon: _lc('<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/>')
+      },
+      bucketList: {
+        label: 'Bucket List',
+        icon: _lc('<path d="M9 6h12M9 12h12M9 18h12M3 6l1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/>')
+      },
+      inspirationBoard: {
+        label: 'Word Affirmation',
+        icon: _lc('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>')
       },
       financialTracker: {
         label: 'Financial',
@@ -611,6 +648,11 @@ const App = {
     // lewat globalThis.__wsPendingQuickAction.
     // ══════════════════════════════════════════════════════════════
     const showQuickShortcut = ref(false);
+    // Hanya satu menu mengambang yang boleh terbuka
+    const menuMengambang = [showQuickShortcut, showSettingsGroup, showRefleksi];
+    menuMengambang.forEach((menu) => Vue.watch(menu, (buka) => {
+      if (buka) menuMengambang.forEach((lain) => { if (lain !== menu) lain.value = false; });
+    }));
     const quickShortcutActions = [
       {
         key: 'setReminder',
@@ -842,13 +884,10 @@ const App = {
 
     return {
       activePage,
-      showSettings,
       showNavDrawer,
       showNotifPanel,
-      showInspirationModal,
       showJournalModal,
       showDzikirModal,
-      showBucketListModal,
       showQuranModal,
       showWishListModal,
       showDailyStokModal,
@@ -1435,7 +1474,6 @@ app.component('daily-nutrition', DailyNutrition);
 app.component('habit-tracker', HabitTracker);
 app.component('pomodoro-timer', PomodoroTimer);
 app.component('google-calendar', GoogleCalendar);
-app.component('icon-manager', IconManager);
 app.component('floating-countdown-timer', FloatingCountdownTimer);
 app.component('financial-tracker', FinancialTracker);
 app.component('career-foundation', CareerFoundation);

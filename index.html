@@ -1175,12 +1175,7 @@
 
                 <div class="lain-baris"><span class="quick-shortcut-label">Pomodoro</span><button class="desk-config-floating-btn desk-submenu-btn" @click="navigateTo('pomodoroTimer'); showSettingsGroup = false" title="Jam Pasir Pomodoro" aria-label="Jam Pasir Pomodoro">⏳</button></div>
 
-                <div class="lain-baris"><span class="quick-shortcut-label">Bucket List</span><button class="desk-config-floating-btn desk-submenu-btn" @click="showBucketListModal = true; showSettingsGroup = false" title="Bucket List 100">📋</button></div>
 
-                <!-- Sub-btn C: Papan Inspirasi -->
-                <div class="lain-baris"><span class="quick-shortcut-label">Papan Inspirasi</span><button class="desk-config-floating-btn desk-submenu-btn" @click="showInspirationModal = true; showSettingsGroup = false" title="Papan Inspirasi">
-                  💬
-                </button></div>
 
                 <!-- Sub-btn D: Wish List 2026 -->
                 <div class="lain-baris"><span class="quick-shortcut-label">Wish List</span><button class="desk-config-floating-btn desk-submenu-btn" @click="showWishListModal = true; showSettingsGroup = false" title="Wish List 2026">
@@ -1219,7 +1214,6 @@
               <label class="atur-kustom" title="Warna kustom"><input type="color" class="custom-color-picker-field" v-model="dominantColor" @input="setDominantColor(dominantColor)" aria-label="Warna kustom"></label>
             </div>
 
-            <button type="button" class="atur-baris" @click="showPengaturan = false; showSettings = true"><i>🖼️</i><span><b>Pengaturan ikon</b><small>Ganti gambar ikon di meja</small></span></button>
             <button type="button" class="atur-baris" @click="showPengaturan = false; showNotifSoundModal = true"><i>🔔</i><span><b>Notifikasi</b><small>Suara dan tampilan popup pengingat</small></span></button>
             <button type="button" class="atur-baris" id="_ws_backup_btn" @click="showPengaturan = false"><i>💾</i><span><b>Backup data</b><small>Unduh semua data workspace</small></span></button>
             <button type="button" class="atur-baris" @click="showPengaturan = false; showPageGuideModal = true"><i>🧭</i><span><b>Petunjuk page</b><small>Letak tiap halaman</small></span></button>
@@ -1510,6 +1504,8 @@
         <pomodoro-timer v-if="activePage === 'pomodoroTimer'"></pomodoro-timer>
         <google-calendar v-if="activePage === 'googleCalendar'" @navigate="navigateTo"></google-calendar>
         <financial-tracker v-if="activePage === 'financialTracker'"></financial-tracker>
+        <bucket-list-yearly v-if="activePage === 'bucketList'" :show="true" :as-page="true"></bucket-list-yearly>
+        <inspiration-board v-if="activePage === 'inspirationBoard'" :show="true" :as-page="true"></inspiration-board>
         <!-- Dynamic Month state passed to Habit Tracker component -->
         <missed-tasks-page v-if="activePage === 'missedTasksPage'"></missed-tasks-page>
         <career-foundation v-if="activePage === 'careerFoundation'"></career-foundation>
@@ -1537,10 +1533,6 @@
         </footer>
       </div>
       <!-- Icon Config Side Drawer mapping menu -->
-      <inspiration-board
-        :show="showInspirationModal"
-        @close="showInspirationModal = false">
-      </inspiration-board>
 
       <journal-question-board
         :show="showJournalModal"
@@ -1557,10 +1549,6 @@
         @close="showQuranModal = false">
       </quran-reader>
 
-      <bucket-list-yearly
-        :show="showBucketListModal"
-        @close="showBucketListModal = false">
-      </bucket-list-yearly>
 
       <page-guide
         :show="showPageGuideModal"
@@ -1585,14 +1573,6 @@
         @close="showDailyStokModal = false">
       </daily-stok>
 
-      <icon-manager v-if="showSettings" 
-                    :assigned-icons="assignedIcons" 
-                    :available-icons="availableIconsList"
-                    :pool="iconPool"
-                    @close="showSettings = false"
-                    @update-mapping="handleUpdateMapping"
-                    @reset-layout="resetLayout">
-      </icon-manager>
       <!-- Notification Panel -->
       <notification-panel
         :show="showNotifPanel"
