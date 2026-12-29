@@ -8,8 +8,109 @@
 
     const { createApp, ref, reactive, onMounted } = Vue;
 
+// ============================================================================
+// MEJA RAPI: nama di bawah ikon, ikon dikelompokkan.
+// Hanya MEMBACA data (posisi ikon lama tidak ditulis ulang).
+// ============================================================================
+const KELOMPOK_MEJA = [
+  ['harian', 'Harian', ['googleCalendar', 'habitTracker', 'dailyNutrition', 'pomodoroTimer']],
+  ['karier', 'Karier', ['jobLogbook', 'careerFoundation', 'interviewPractice']],
+  ['konten', 'Konten', ['contentTracker']],
+  ['uang', 'Uang', ['financialTracker']],
+];
+// Nama pendek di bawah ikon. Halaman baru yang belum ada di sini memakai label aslinya.
+const NAMA_MEJA = {
+  googleCalendar: 'Daily N', habitTracker: 'Habit', dailyNutrition: 'Nutrition', pomodoroTimer: 'Pomodoro',
+  jobLogbook: 'Job Logbook', careerFoundation: 'Career', interviewPractice: 'Interview',
+  contentTracker: 'Content Plan', financialTracker: 'Financial',
+};
+const DeskRapi = {
+  props: ['icons', 'pool'],
+  emits: ['open'],
+  template: `
+  <div class="meja">
+    <div class="meja-tengah">
+      <h1 class="desk-title">n daily workspace</h1>
+      <slot></slot>
+    </div>
+    <section v-for="g in kelompok" :key="g.kunci" class="meja-grup" :class="'meja-' + g.kunci" :aria-label="g.nama">
+      <h2>{{ g.nama }}</h2>
+      <div>
+        <button type="button" v-for="x in g.isi" :key="x.kunci" @click="$emit('open', x.kunci)">
+          <span class="meja-ikon" aria-hidden="true"><img v-if="x.cfg.customUrl" :src="x.cfg.customUrl" alt=""><i v-else v-html="pool[x.cfg.iconId] && pool[x.cfg.iconId].svg"></i></span>
+          <span class="meja-nama">{{ x.nama }}</span>
+        </button>
+      </div>
+    </section>
+  </div>`,
+  computed: {
+    kelompok() {
+      const sisa = Object.keys(this.icons);
+      const buat = (kunci) => {
+        const cfg = this.icons[kunci];
+        return { kunci, cfg, nama: NAMA_MEJA[kunci] || String(cfg.label || kunci).replace(/^\s*\d+\.\s*/, '') };
+      };
+      const hasil = KELOMPOK_MEJA.map(([kunci, nama, daftar]) => ({
+        kunci, nama, isi: daftar.filter(k => sisa.includes(k)).map(buat),
+      }));
+      const dikenal = KELOMPOK_MEJA.flatMap(k => k[2]);
+      const lain = sisa.filter(k => !dikenal.includes(k)).map(buat);
+      if (lain.length) hasil.push({ kunci: 'lain', nama: 'Lainnya', isi: lain });
+      return hasil.filter(g => g.isi.length);
+    },
+  },
+};
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+.meja{position:absolute;inset:80px 40px 100px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto;grid-template-areas:'harian karier' 'tengah tengah' 'konten uang';gap:16px;z-index:20}
+.meja-tengah{grid-area:tengah;align-self:center;text-align:center;min-width:0}
+.meja-harian{grid-area:harian;justify-self:start}.meja-karier{grid-area:karier;justify-self:end;text-align:right}
+.meja-konten{grid-area:konten;justify-self:start}.meja-uang{grid-area:uang;justify-self:end;text-align:right}
+.meja .meja-grup h2{font:700 11px/1.4 'Outfit',sans-serif!important;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted);margin:0 8px 6px}
+.meja-grup>div{display:flex;flex-wrap:wrap;gap:4px}
+.meja-karier>div,.meja-uang>div{justify-content:flex-end}
+.meja .meja-grup button{width:96px;min-height:0!important;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border:1px solid transparent;border-radius:16px;background:none;cursor:pointer;color:var(--text-dark)}
+.meja .meja-grup button:hover,.meja .meja-grup button:focus-visible{background:var(--bg-card);border-color:var(--color-sand)}
+.meja-ikon{width:56px;height:56px;display:flex;align-items:center;justify-content:center}
+.meja-ikon img,.meja-ikon i,.meja-ikon svg{width:100%;height:100%;object-fit:contain;display:block}
+.meja-nama{font:600 12px/1.3 'Outfit',sans-serif;text-align:center;overflow-wrap:anywhere}
+.lain .desk-settings-submenu{position:absolute;right:0;bottom:100%;margin-bottom:10px;align-items:flex-end;width:max-content}
+.lain-baris{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+.meja .desk-quote-ticker{position:static;max-width:min(560px,100%);min-height:40px;margin:4px auto 0}
+.meja .desk-quote-text{justify-content:center;text-align:center}
+.atur-latar{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(44,38,33,.35)}
+.atur{width:min(380px,100%);max-height:calc(100dvh - 32px);overflow-y:auto;padding:20px;border-radius:16px;background:var(--bg-card);box-shadow:var(--shadow-lg);font-family:'Outfit',sans-serif;color:var(--text-dark);text-align:left}
+.atur-kepala{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.atur .atur-kepala h3{margin:0;font:700 16px 'Outfit',sans-serif!important}
+.atur h4{margin:0 0 8px;font:600 12px 'Outfit',sans-serif!important;color:var(--text-muted)}
+.atur .atur-tutup{width:34px;height:34px;min-height:0!important;padding:0!important;border-radius:8px;border:1px solid var(--color-sand);background:none;color:var(--text-muted);cursor:pointer}
+.atur-warna{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}
+.atur .atur-warna .theme-preset-dot{width:30px;height:30px;min-height:0!important;padding:0!important;display:flex;align-items:center;justify-content:center}
+.atur-kustom{display:flex;cursor:pointer}
+.atur .atur-warna .theme-preset-dot{border-radius:50%!important;min-width:30px!important}
+.atur .atur-kustom input{width:30px!important;height:30px!important;min-height:0!important;padding:0!important;border-radius:8px}
+.atur .atur-baris{display:flex;width:100%;align-items:center;gap:12px;margin-top:6px;padding:10px 12px!important;border-radius:12px;border:1px solid var(--color-sand);background:none;text-align:left;color:var(--text-dark);cursor:pointer}
+.atur .atur-baris:hover{border-color:var(--color-terracotta)}
+.atur-baris i{font-style:normal;font-size:20px}
+.atur-baris b{display:block;font:600 14px 'Outfit',sans-serif}
+.atur-baris small{display:block;font:400 12px 'Outfit',sans-serif;color:var(--text-muted)}
+@media (max-width:700px){
+  .meja{inset:68px 0 0;display:flex;flex-direction:column;overflow-y:auto;padding:4px 12px 140px}
+  .meja>*{flex-shrink:0}
+  .meja-tengah{order:-1;align-self:stretch}.meja .desk-title{font-size:34px}
+  .meja-grup,.meja-karier,.meja-uang{justify-self:auto;text-align:left}
+  .meja-karier>div,.meja-uang>div{justify-content:flex-start}
+  .meja .meja-grup button{width:80px;padding:8px 2px!important}
+  .meja-ikon{width:48px;height:48px}
+}
+@media (min-width:701px) and (max-height:760px){.meja .desk-title{font-size:48px}.meja-ikon{width:44px;height:44px}.meja{inset:72px 32px 96px}}
+</style>`);
+
 const App = {
   setup() {
+    const showRefleksi = ref(false);
+    const showPengaturan = ref(false);
+    globalThis.addEventListener('keydown', (e) => { if (e.key === 'Escape') showPengaturan.value = false; });
     // --- 1. STATE NAVIGASI & DIALOG ---
     // activePage menentukan halaman mana yang sedang aktif ('dashboard' atau key halaman sub-program)
     const activePage = ref('dashboard');
@@ -771,6 +872,8 @@ const App = {
       presetColors,
       setDominantColor,
       stars,
+      showRefleksi,
+      showPengaturan,
       iconPool,
       availableIconsList,
       assignedIcons,
@@ -1323,6 +1426,7 @@ const app = createApp(App);
 app.config.globalProperties.$ph = (v) => (globalThis.PhotoStorage ? PhotoStorage.url(v) : v);
 
 // Register individual modular components
+app.component('desk-rapi', DeskRapi);
 app.component('job-logbook', JobLogbook);
 app.component('calendar-moment', CalendarMoment);
 app.component('content-tracker', ContentTracker);

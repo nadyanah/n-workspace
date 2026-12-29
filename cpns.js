@@ -528,7 +528,7 @@ const CpnsPrep = {
               <p v-if="!salahSaring.length" class="cpx-panel cpx-kosong">Belum ada evaluasi di bagian ini.</p>
               <div v-else class="cpx-dua cpx-panelgrid">
                 <div class="cpx-panel">
-                  <div class="cpx-panel-judul"><h4>Penyebab utama</h4><small>{{ salahSaring.length }} catatan</small></div>
+                  <div class="cpx-panel-judul"><h4>Penyebab utama</h4><small>{{ salahSaring.length }} evaluasi</small></div>
                   <button type="button" v-for="(r, i) in rekapSebab" :key="r.nama" class="cpx-sebab" :class="{ utama: i === 0 }" :aria-pressed="saringSebab === r.nama" @click="saringSebab = saringSebab === r.nama ? '' : r.nama">
                     <span>{{ r.nama }}</span><b>{{ r.n }}</b><i><em :style="{ width: r.lebar + '%' }"></em></i>
                   </button>
@@ -539,12 +539,25 @@ const CpnsPrep = {
                   </template>
                 </div>
                 <div class="cpx-panel">
-                  <div class="cpx-panel-judul"><h4>Riwayat evaluasi</h4><button type="button" class="cpx-link" v-if="saringSebab" @click="saringSebab = ''">Tampilkan semua</button></div>
-                  <article v-for="x in daftarSalah.slice(0, semuaSalah ? 999 : 10)" :key="x.id" class="cpx-rank">
+                  <div class="cpx-panel-judul">
+                    <h4>Riwayat evaluasi</h4>
+                    <div class="cpx-seg" role="group" aria-label="Saring status">
+                      <button type="button" v-for="[k, n] in [['', 'Semua'], ['belum', 'Belum beres'], ['beres', 'Beres']]" :key="k" :aria-pressed="saringStatus === k" @click="saringStatus = k">{{ n }}</button>
+                    </div>
+                  </div>
+                  <button type="button" class="cpx-link" v-if="saringSebab" @click="saringSebab = ''">Tampilkan semua penyebab</button>
+                  <p v-if="!daftarSalah.length" class="cpx-kosong">Tidak ada evaluasi di saringan ini.</p>
+                  <article v-for="x in daftarSalah.slice(0, semuaSalah ? 999 : 10)" :key="x.id" class="cpx-rank" :class="{ beres: statusEval(x).kunci === 'beres' }">
                     <span><b>{{ x.topik || x.subtes || 'Umum' }}</b><small>{{ tgl(x.tgl) }}{{ x.subtes && x.topik ? ' · ' + x.subtes : '' }}{{ x.asal ? ' · ' + x.asal : '' }}</small></span>
                     <span class="cpx-aksi"><button type="button" class="cpx-ikon" @click="ubahSalah(x)" aria-label="Ubah evaluasi" v-html="ikon.ubah"></button><button type="button" class="cpx-ikon" @click="hapusSalah(x.id)" aria-label="Hapus evaluasi" v-html="ikon.hapus"></button></span>
                     <div class="cpx-rank-kaki"><span class="cpx-jenis" v-for="n in sebabDari(x)" :key="n">{{ n }}</span></div>
                     <p class="cpx-uraian" v-if="x.ket">{{ x.ket }}</p>
+                    <div class="cpx-tindak">
+                      <span class="cpx-status-eval" :class="statusEval(x).kunci">{{ statusEval(x).teks }}</span>
+                      <button type="button" class="cf-btn-ghost" v-if="statusEval(x).kunci === 'belum'" @click="jadwalkanEval(x)">+ Jadwalkan</button>
+                      <button type="button" class="cf-btn-ghost" v-if="statusEval(x).kunci === 'jadwal'" @click="lihatJadwalEval(x)">Buka jadwal</button>
+                      <button type="button" class="cpx-link" @click="tandaiEval(x)">{{ statusEval(x).kunci === 'beres' ? 'Belum beres' : 'Tandai beres' }}</button>
+                    </div>
                   </article>
                   <button type="button" class="cpx-link" v-if="daftarSalah.length > 10" @click="semuaSalah = !semuaSalah">{{ semuaSalah ? 'Ringkas' : 'Tampilkan semua (' + daftarSalah.length + ')' }}</button>
                 </div>
@@ -782,7 +795,7 @@ const CpnsPrep = {
   data() {
     return {
       d: null, bukaTopik: false, aktif: -1, modal: null, errS: '', ft: {}, namaHari: NAMA_HARI, ikon: IKON, kisi: KISI, tab: 'jadwal', pilihTahap: '', agendaOpen: false, itemBuka: '', rentangHari: 7, tick: 0, statusNama: STATUS, ambang: AMBANG, maks: MAKS,
-      sebab: SEBAB, paket: null, fs: {}, errC: '', saringSubtes: '', saringSebab: '', semuaSalah: false,
+      sebab: SEBAB, paket: null, fs: {}, errC: '', saringSubtes: '', saringSebab: '', saringStatus: '', semuaSalah: false,
       ftes: {}, errT: '', rayakan: null, tagihan: null, editS: null,
       jenisNilai: 'to', urutNilai: true, semua: false, errL: '', fl: { id: null, subtes: 'TWK', topik: '', nama: '', tgl: isoLokal(new Date()), nilai: '', maks: '' }, editBawaan: false, baruBawaan: '', fokusTiu: FOKUS_TIU, cakupan: CAKUPAN, subtesList: SUBTES, subtes: 'TIU', durasi: 25, sekarang: Date.now(), pesan: '', kuis: null,
       f: { twk: '', tiu: '', tkp: '' },
@@ -999,6 +1012,7 @@ const CpnsPrep = {
     },
     daftarSalah() {
       return this.salahSaring.filter(x => !this.saringSebab || sebabDari(x).includes(this.saringSebab))
+        .filter(x => !this.saringStatus || (this.statusEval(x).kunci === 'beres') === (this.saringStatus === 'beres'))
         .sort((a, b) => b.tgl.localeCompare(a.tgl) || b.id - a.id);
     },
     rekapSebab() {
@@ -1304,6 +1318,25 @@ const CpnsPrep = {
     salahDariLatihan(x, otomatis) { this.catatSalah({ asal: 'Latihan', tgl: x.tgl, sesi: x.sesi || '', nilaiId: x.id, subtes: x.subtes, topik: x.topik || '', otomatis: !!otomatis }); },
     ubahSalah(x) { this.bukaPaket({ catatan: x, bagian: 'salah' }); },
     sebabDari,
+    // Beres kalau jadwal tindak lanjutnya sudah dicentang, atau ditandai sendiri
+    statusEval(x) {
+      const selesai = x.tindak && Object.values(this.d.log).some(l => l.sesi && l.sesi[x.tindak]);
+      if (x.beres === true || (x.beres !== false && selesai)) return { kunci: 'beres', teks: '✓ Beres' };
+      const b = x.tindak && this.d.belajar.find(v => v.id === x.tindak);
+      if (b && !selesai) return { kunci: 'jadwal', teks: (b.jenis === 'Tryout' ? 'TO' : 'Belajar') + (b.mulai ? ' ' + this.tglPendek(b.mulai) : ', belum ada tanggal') };
+      return { kunci: 'belum', teks: 'Belum beres' };
+    },
+    jadwalkanEval(x) {
+      this.bukaBelajar();
+      const skb = x.subtes === 'SKB';
+      Object.assign(this.fb, { evalId: x.id, ujian: skb ? 'SKB' : 'SKD', subtes: skb ? '' : x.subtes || 'TIU', topik: x.topik || '',
+        ket: ['Evaluasi: ' + sebabDari(x).join(', '), x.ket].filter(Boolean).join('\n') });
+    },
+    lihatJadwalEval(x) {
+      const b = this.d.belajar.find(v => v.id === x.tindak);
+      if (b) this.bukaPaket({ b, tgl: b.mulai, bagian: 'jadwal' });
+    },
+    tandaiEval(x) { x.beres = this.statusEval(x).kunci !== 'beres'; },
     pilihSebab(n) {
       const p = this.fs.pilih;
       this.fs.pilih = p.includes(n) ? p.filter(x => x !== n) : [...p, n];
@@ -1318,6 +1351,7 @@ const CpnsPrep = {
       const baru = { id: f.id || Date.now(), tgl: f.tgl, asal: f.asal, subtes: f.subtes, topik: (f.topik || '').trim(), jenis, ket: (f.ket || '').trim(), sesi: f.sesi || (this.paket && this.paket.kunci) || '', nilaiId: f.nilaiId || (this.paket && this.paket.nilaiId) || null };
       if (!this.d.salah) this.d.salah = [];
       const i = this.d.salah.findIndex(v => v.id === baru.id);
+      if (i >= 0) ['tindak', 'beres'].forEach(k => { if (k in this.d.salah[i]) baru[k] = this.d.salah[i][k]; });
       if (i >= 0) this.d.salah.splice(i, 1, baru); else this.d.salah.push(baru);
       if (lagi) {
         this.errC = '';
@@ -1542,11 +1576,13 @@ const CpnsPrep = {
     batalBelajar() {
       this.modal = null;
       this.errB = '';
-      this.fb = { ...this.fb, id: null, salin: false, jenis: 'Mandiri', ujian: 'SKD', subtes: 'TIU', topik: '', ket: '', sumber: '', materi: '', hari: [], mulai: '', jam: '', jamAkhir: '', akhir: '' };
+      this.fb = { ...this.fb, id: null, salin: false, evalId: null, jenis: 'Mandiri', ujian: 'SKD', subtes: 'TIU', topik: '', ket: '', sumber: '', materi: '', hari: [], mulai: '', jam: '', jamAkhir: '', akhir: '' };
     },
     simpanBelajar() {
       const b = { ...this.fb, hari: [...this.fb.hari].sort() };
       delete b.salin;
+      const evalId = b.evalId;
+      delete b.evalId;
       b.materi = [b.jenis === 'Tryout' ? 'Tryout' : '', b.ujian, b.ujian === 'SKD' ? b.subtes : ''].filter(Boolean).join(' ');
       b.topik = (b.topik || '').trim();
       b.ket = (b.ket || '').trim();
@@ -1562,7 +1598,12 @@ const CpnsPrep = {
       if (b.mulai && !tetap && !sesiPertama(b, isoLokal(new Date()))) { this.errB = 'Tanggalnya sudah lewat. Pilih hari ini atau sesudahnya.'; return; }
       const i = this.d.belajar.findIndex(x => x.id === b.id);
       if (i >= 0) this.d.belajar.splice(i, 1, b);
-      else this.d.belajar.push({ ...b, id: Date.now() });
+      else {
+        const id = Date.now();
+        this.d.belajar.push({ ...b, id });
+        const x = evalId && (this.d.salah || []).find(v => v.id === evalId);
+        if (x) { x.tindak = id; delete x.beres; }
+      }
       this.pesan = b.mulai ? 'Jadwal tersimpan dan masuk ke Daily N.' : 'Tersimpan tanpa tanggal. Isi tanggalnya supaya masuk ke Daily N.';
       if (this.paket) { this.tandaiTersimpan('jadwal'); return; }
       this.batalBelajar();
@@ -1811,6 +1852,12 @@ fieldset>.cpx-dua{gap:12px}
 .cpx .cpx-rentang{width:fit-content;margin-bottom:16px}
 @media (max-width:560px){.cpx .cpx-rentang{width:auto}}
 .cpx-kosong{color:var(--text-muted)}
+.cpx-tindak{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:10px;border-top:1px dashed var(--garis)}
+.cpx-status-eval{font-size:var(--xs);font-weight:700;padding:3px 12px;border-radius:99px;background:#fbe9e7;color:#a12d2d}
+.cpx-status-eval.jadwal{background:#fff3d6;color:#7a5200}
+.cpx-status-eval.beres{background:#e8f3e6;color:#2f5f2d}
+.cpx:not(#_) .cpx-tindak .cpx-link{margin-left:auto;min-height:32px!important;padding:0!important}
+.cpx-rank.beres>span:first-child b{text-decoration:line-through;color:var(--text-muted)}
 .cpx-popup:has(.cpx-bagian){width:min(520px,100%)}
 .cpx .cpx-bagian{margin:0 0 14px}
 .cpx .cpx-bagian button{flex:1}

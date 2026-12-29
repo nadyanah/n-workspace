@@ -1089,6 +1089,18 @@
     <div class="app-container">
       <!-- View 1: Main Landing Dashboard (Desk) -->
       <div v-if="activePage === 'dashboard'" class="desk-viewport" ref="deskViewport">
+
+        <desk-rapi :icons="visibleAssignedIcons" :pool="iconPool" @open="navigateTo">
+          <!-- Tulisan berjalan dari Papan Inspirasi, tampil di bawah judul -->
+          <div class="desk-quote-ticker" v-if="deskQuoteVisible">
+            <transition name="desk-quote-fade" mode="out-in">
+              <div :key="deskQuoteIndex" class="desk-quote-text">
+                <span class="desk-quote-mark">✦</span>
+                <span class="desk-quote-body">{{ deskCurrentQuote }}</span>
+              </div>
+            </transition>
+          </div>
+        </desk-rapi>
         
         <!-- Decorative Stars scattered inside desk (Visual details matching Image 5) -->
         <span v-for="(star, idx) in stars" 
@@ -1097,29 +1109,6 @@
               :style="{ left: star.x + '%', top: star.y + '%' }">
           ★
         </span>
-        <!-- Center Desk Title & Menu Button (Visual layout matching Image 2 & 5) -->
-        <div class="desk-title-block">
-          <h1 class="desk-title">What's on My Desk</h1>
-          <p class="desk-subtitle">a hidden room of visuals, unlocked through creativity</p>
-        </div>
-        <!-- Scattered Icons/Objects mapping to Pages -->
-        <!-- Drag-and-drop is supported; positions are saved automatically in localStorage -->
-        <div v-for="(cfg, pageKey) in visibleAssignedIcons" 
-             :key="pageKey" 
-             class="desk-item" 
-             :style="{ left: cfg.x + '%', top: cfg.y + '%' }"
-             @mousedown="startDrag($event, pageKey)"
-             @touchstart="startDrag($event, pageKey)"
-             @click="handleIconClick(pageKey)"> <span class="desk-item-number text-mono">({{ cfg.num }})</span>
-          
-          <div class="desk-item-svg" :style="{ width: Math.round((iconPool[cfg.iconId]?.width || 80) * 0.65) + 'px', height: Math.round((iconPool[cfg.iconId]?.width || 80) * 0.65) + 'px' }">
-            <img v-if="cfg.customUrl" :src="cfg.customUrl" style="width: 100%; height: 100%; object-fit: contain; pointer-events: none;" alt="Icon">
-            <div v-else style="width: 100%; height: 100%; pointer-events: none;" v-html="iconPool[cfg.iconId]?.svg"></div>
-          </div>
-          
-          <div class="desk-item-label">{{ cfg.label }} <span style="font-weight: normal; opacity: 0.6; display: block; font-size: 9px; margin-top: 2px;">(Klik / Tap untuk Buka)</span></div>
-        </div>
-
         <!-- Floating Bell Notif in top-right corner of Desk -->
         <div class="desk-notif-float" @click.stop>
           <button class="desk-notif-float-btn" @click="showNotifPanel = !showNotifPanel" title="Notifikasi Hari Ini">
@@ -1130,16 +1119,6 @@
         </div>
 
 
-
-        <!-- Inspiration Quote Ticker — bottom left inside desk border -->
-        <div class="desk-quote-ticker" v-if="deskQuoteVisible">
-          <transition name="desk-quote-fade" mode="out-in">
-            <div :key="deskQuoteIndex" class="desk-quote-text">
-              <span class="desk-quote-mark">✦</span>
-              <span class="desk-quote-body">{{ deskCurrentQuote }}</span>
-            </div>
-          </transition>
-        </div>
 
         <!-- Daily Question pill style lama — kode tetap ada, disembunyikan dari layar -->
         <div style="display:none;" aria-hidden="true">
@@ -1177,99 +1156,41 @@
             </button>
           </div>
 
-          <!-- 1. Dzikir Harian Button -->
-          <button class="desk-config-floating-btn" @click="showDzikirModal = true" title="Dzikir Harian">
-            📿
-          </button>
-
-          <!-- 2. Al-Qur'an Harian Button -->
-          <button class="desk-config-floating-btn" @click="showQuranModal = true" title="Baca Al-Qur'an Harian">
-            🕌
-          </button>
-
-          <!-- 3. Daily Journaling Question Button -->
-          <button class="desk-config-floating-btn" @click="showJournalModal = true" title="Daily Journaling Question — Pertanyaan Jurnal Harian">
-            🔮
-          </button>
-
-          <!-- 4. Bucket List 100 Button -->
-          <button class="desk-config-floating-btn" @click="showBucketListModal = true" title="Bucket List 100">
-            📋
-          </button>
-
-          <!-- 5. Petunjuk Page: peta/arah "page ini ada di mana" (isi bisa dicustom sendiri) -->
-          <button class="desk-config-floating-btn" @click="showPageGuideModal = true" title="Petunjuk Page — ini page-nya ada di mana">
-            🧭
-          </button>
+          <div class="desk-settings-group" @click.stop>
+            <transition name="desk-settings-expand">
+              <div v-if="showRefleksi" class="desk-settings-submenu">
+                <button class="desk-config-floating-btn desk-submenu-btn" @click="showDzikirModal = true; showRefleksi = false" title="Dzikir Harian">📿</button>
+                <button class="desk-config-floating-btn desk-submenu-btn" @click="showQuranModal = true; showRefleksi = false" title="Baca Al-Qur'an Harian">🕌</button>
+                <button class="desk-config-floating-btn desk-submenu-btn" @click="showJournalModal = true; showRefleksi = false" title="Daily Journaling Question">🔮</button>
+              </div>
+            </transition>
+            <button class="desk-config-floating-btn" @click="showRefleksi = !showRefleksi; showSettingsGroup = false" title="Dzikir, Al-Qur'an & Jurnal" :aria-expanded="showRefleksi">🌙</button>
+          </div>
 
           <!-- ✦ Grouped: Pengaturan & Tema — 1 toggle button -->
-          <div class="desk-settings-group" @click.stop>
+          <div class="desk-settings-group lain" @click.stop>
             <!-- Sub-menu vertikal (muncul ke atas saat toggle aktif) -->
             <transition name="desk-settings-expand">
               <div v-if="showSettingsGroup" class="desk-settings-submenu">
 
-                <!-- Sub-btn A: Pengaturan Ikon -->
-                <button class="desk-config-floating-btn desk-submenu-btn" @click="showSettings = !showSettings" title="Pengaturan Ikon & Meja Kerja">
-                  ⚙️
-                </button>
-
-                <!-- Sub-btn B: My Mood Colour -->
-                <div class="color-picker-widget-container" style="position: relative;">
-                  <button class="color-picker-btn desk-submenu-btn" @click="showColorPicker = !showColorPicker" title="Ubah Warna Tema Dominan">
-                    🎨
-                  </button>
-                  <div v-if="showColorPicker" class="color-picker-popover">
-                    <div class="color-picker-title">
-                      <span>🎨</span> My mood colour web
-                    </div>
-                    <div class="theme-preset-grid">
-                      <span v-for="color in presetColors" 
-                            :key="color.hex" 
-                            class="theme-preset-dot" 
-                            :class="{ active: dominantColor === color.hex }"
-                            :style="{ backgroundColor: color.hex }" 
-                            :title="color.label"
-                            @click="setDominantColor(color.hex)">
-                      </span>
-                    </div>
-                    <div class="custom-color-input-wrapper">
-                      <span style="font-size: 11px;">Warna Kustom:</span>
-                      <div style="display: flex; align-items: center; gap: 6px;">
-                        <span class="text-mono" style="font-size: 11.5px; color: var(--text-dark);">{{ dominantColor }}</span>
-                        <input type="color" class="custom-color-picker-field" v-model="dominantColor" @input="setDominantColor(dominantColor)" />
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <div class="lain-baris"><span class="quick-shortcut-label">Bucket List</span><button class="desk-config-floating-btn desk-submenu-btn" @click="showBucketListModal = true; showSettingsGroup = false" title="Bucket List 100">📋</button></div>
 
                 <!-- Sub-btn C: Papan Inspirasi -->
-                <button class="desk-config-floating-btn desk-submenu-btn" @click="showInspirationModal = true; showSettingsGroup = false" title="Papan Inspirasi">
+                <div class="lain-baris"><span class="quick-shortcut-label">Papan Inspirasi</span><button class="desk-config-floating-btn desk-submenu-btn" @click="showInspirationModal = true; showSettingsGroup = false" title="Papan Inspirasi">
                   💬
-                </button>
+                </button></div>
 
                 <!-- Sub-btn D: Wish List 2026 -->
-                <button class="desk-config-floating-btn desk-submenu-btn" @click="showWishListModal = true; showSettingsGroup = false" title="Wish List 2026">
+                <div class="lain-baris"><span class="quick-shortcut-label">Wish List</span><button class="desk-config-floating-btn desk-submenu-btn" @click="showWishListModal = true; showSettingsGroup = false" title="Wish List 2026">
                   🛒
-                </button>
+                </button></div>
 
                 <!-- Sub-btn E: Daily Stok -->
-                <button class="desk-config-floating-btn desk-submenu-btn" @click="showDailyStokModal = true; showSettingsGroup = false" title="Daily Stok — kategori barang & tanggal expired">
+                <div class="lain-baris"><span class="quick-shortcut-label">Daily Stok</span><button class="desk-config-floating-btn desk-submenu-btn" @click="showDailyStokModal = true; showSettingsGroup = false" title="Daily Stok — kategori barang & tanggal expired">
                   📦
-                </button>
+                </button></div>
 
-                <!-- Sub-btn F: Backup Data — download semua data workspace sebagai JSON -->
-                <!-- id="_ws_backup_btn" dipakai workspace-safety-ui.js untuk pasang event listener
-                     manual, karena triggerWorkspaceBackup() adalah fungsi global (bukan method
-                     komponen Vue) sehingga tidak bisa dipanggil langsung lewat @click di sini. -->
-                <button id="_ws_backup_btn" class="desk-config-floating-btn desk-submenu-btn" @click="showSettingsGroup = false" title="Backup Data — download semua data workspace">
-                  💾
-                </button>
-
-                <!-- Sub-btn G: Suara Notifikasi — pilih suara pengingat & centang -->
-                <button class="desk-config-floating-btn desk-submenu-btn" @click="showNotifSoundModal = true; showSettingsGroup = false" title="Pengaturan Notifikasi — suara & tampilan popup pengingat">
-                  🔔
-                </button>
-
+                <div class="lain-baris"><span class="quick-shortcut-label">Pengaturan</span><button class="desk-config-floating-btn desk-submenu-btn" @click="showPengaturan = true; showSettingsGroup = false; showQuickShortcut = false" title="Pengaturan" aria-label="Pengaturan">⚙️</button></div>
               </div>
             </transition>
 
@@ -1277,10 +1198,29 @@
             <button 
               class="desk-config-floating-btn desk-settings-toggle-btn" 
               :class="{ 'is-open': showSettingsGroup }"
-              @click="showSettingsGroup = !showSettingsGroup; if(!showSettingsGroup){ showColorPicker = false; }" 
-              title="Pengaturan & Tema">
+              @click="showSettingsGroup = !showSettingsGroup; showRefleksi = false" 
+              title="Lainnya" aria-label="Lainnya" :aria-expanded="showSettingsGroup">
               <span class="desk-settings-toggle-icon">✦</span>
             </button>
+          </div>
+        
+        </div>
+      
+        <!-- Satu popup untuk semua pengaturan -->
+        <div v-if="showPengaturan" class="atur-latar" @click.self="showPengaturan = false">
+          <div class="atur" role="dialog" aria-modal="true" aria-label="Pengaturan">
+            <div class="atur-kepala"><h3>Pengaturan</h3><button type="button" class="atur-tutup" @click="showPengaturan = false" aria-label="Tutup">✕</button></div>
+
+            <h4>Warna tema</h4>
+            <div class="atur-warna">
+              <button type="button" v-for="color in presetColors" :key="color.hex" class="theme-preset-dot" :class="{ active: dominantColor === color.hex }" :style="{ backgroundColor: color.hex }" :title="color.label" :aria-label="color.label" @click="setDominantColor(color.hex)"></button>
+              <label class="atur-kustom" title="Warna kustom"><input type="color" class="custom-color-picker-field" v-model="dominantColor" @input="setDominantColor(dominantColor)" aria-label="Warna kustom"></label>
+            </div>
+
+            <button type="button" class="atur-baris" @click="showPengaturan = false; showSettings = true"><i>🖼️</i><span><b>Pengaturan ikon</b><small>Ganti gambar ikon di meja</small></span></button>
+            <button type="button" class="atur-baris" @click="showPengaturan = false; showNotifSoundModal = true"><i>🔔</i><span><b>Notifikasi</b><small>Suara dan tampilan popup pengingat</small></span></button>
+            <button type="button" class="atur-baris" id="_ws_backup_btn" @click="showPengaturan = false"><i>💾</i><span><b>Backup data</b><small>Unduh semua data workspace</small></span></button>
+            <button type="button" class="atur-baris" @click="showPengaturan = false; showPageGuideModal = true"><i>🧭</i><span><b>Petunjuk page</b><small>Letak tiap halaman</small></span></button>
           </div>
         </div>
       </div>
@@ -1705,7 +1645,7 @@
       // Dynamically load app scripts setelah storage ready
       const loadScript = (src) => new Promise((resolve) => {
         const s = document.createElement('script');
-        s.src = src + '?v=20261228n'; // cache-busting: naikkan angka v saat file JS diganti
+        s.src = src + '?v=20261229f'; // cache-busting: naikkan angka v saat file JS diganti
         s.onload = resolve;
         document.body.appendChild(s);
       });
