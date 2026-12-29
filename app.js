@@ -142,6 +142,28 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .manif li button{border:0;background:none;color:var(--text-muted);font:500 12px 'Outfit',sans-serif;cursor:pointer;padding:6px}
 .manif li button:hover{color:var(--color-terracotta)}
 .manif-kosong{margin-top:28px;text-align:center;color:var(--text-muted);font-size:14px}
+@media (max-width:700px),(pointer:coarse) and (orientation:portrait){
+.desk-viewport{--tb:max(44px,10vw)}
+.desk-viewport .meja{inset:0 0 calc(var(--tb) + 40px);display:flex;flex-direction:column;justify-content:safe center;gap:4vw;overflow-y:auto;padding:16px 8px}
+.desk-viewport .meja>*{flex-shrink:0}
+.desk-viewport .meja-tengah{order:-1;align-self:stretch;margin-bottom:6vw}
+.desk-viewport .meja .desk-title{font-size:min(9.5vw,96px)!important}
+.desk-viewport .meja .desk-quote-text{font-size:max(12px,2.8vw)}
+.desk-viewport .meja .meja-grup{margin:0;justify-self:auto;align-self:stretch;text-align:center}
+.desk-viewport .meja .meja-grup>div{justify-content:center;flex-wrap:nowrap;gap:0}
+.desk-viewport .meja .meja-grup button{width:25%;max-width:200px;min-width:0;padding:6px 2px!important;gap:1.5vw}
+.desk-viewport .meja .meja-grup.meja-lain>div{flex-wrap:wrap}
+.desk-viewport .meja .meja-ikon{width:min(14vw,110px);height:min(14vw,110px)}
+.desk-viewport .meja .meja-nama{font-size:max(12px,2.8vw)}
+.desk-viewport .floating-action-dock{top:auto;bottom:20px;right:calc(50% - var(--tb) + 1px);align-items:flex-end}
+.desk-viewport .desk-notif-float{top:auto;bottom:20px;right:calc(50% - var(--tb) * 2 - 25px)}
+.desk-viewport .desk-notif-float::before{content:"";position:absolute;left:-13px;top:25%;height:50%;border-left:1.5px solid var(--color-sand)}
+.desk-viewport .floating-action-dock .desk-config-floating-btn,.desk-viewport .desk-notif-float .desk-notif-float-btn{width:var(--tb);height:var(--tb);min-height:0!important;padding:0!important;border-radius:50%!important;font-size:max(20px,4.5vw)}
+.desk-viewport .floating-action-dock .quick-shortcut-toggle-icon{width:max(18px,4.5vw);height:max(18px,4.5vw)}
+.desk-viewport .floating-action-dock .quick-shortcut-group,.desk-viewport .floating-action-dock .desk-settings-group{position:static}
+.desk-viewport .floating-action-dock .quick-shortcut-menu,.desk-viewport .floating-action-dock .desk-settings-submenu,.desk-viewport .floating-action-dock .lain .desk-settings-submenu{position:absolute;top:auto;bottom:calc(100% + 10px);right:0;margin:0;width:max-content;align-items:flex-end}
+.desk-viewport .floating-action-dock .quick-shortcut-label{font-size:max(13px,2.8vw)}
+}
 </style>`);
 
 const App = {
