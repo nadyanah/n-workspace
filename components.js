@@ -12472,6 +12472,7 @@ const GoogleCalendar = {
                   <div>
                     <label class="gcal-label">Judul Pengingat *</label>
                     <input type="text" class="gcal-input" v-model="localNewReminder.title" placeholder="cth., Minum obat, Hubungi klien..." maxlength="60" />
+                    <quest-picker :reminder="localNewReminder"></quest-picker>
                   </div>
                   <div>
                     <label class="gcal-label">Keterangan (opsional)</label>
@@ -15692,6 +15693,10 @@ const GoogleCalendar = {
         const raw = WorkspaceStorage.getItem('ws_manual_notifs');
         manuals = raw ? JSON.parse(raw) : [];
       } catch(_e) { manuals = []; }
+      // Quest Bank: asal quest ikut terbawa saat tugas diedit
+      const _prevId = editId || this.localNewReminder._excludeFromSeriesId || this.localNewReminder._splitFromSeriesId;
+      const _prevQuest = (manuals.find(m => m.id === _prevId) || {}).questId || null;
+      const _questId = this.localNewReminder.questId === undefined ? _prevQuest : (this.localNewReminder.questId || null);
       // Hapus entri lama (jika edit mode)
       if (editId) manuals = manuals.filter(m => m.id !== editId);
 
@@ -15737,9 +15742,11 @@ const GoogleCalendar = {
         customRecurrence: (this.localNewReminder.recurrence === 'custom' && this.customRecurrenceSaved) ? { ...this.customRecurrenceSaved } : null,
         excludedDates: [],
         isHabit: false,
-        isManual: true
+        isManual: true,
+        questId: _questId
       });
       WorkspaceStorage.setItem('ws_manual_notifs', JSON.stringify(manuals));
+      if (_questId && _questId !== _prevQuest && typeof qbRecordUse === 'function') qbRecordUse(_questId, id);
       // Edit "acara ini saja" / "dan seterusnya" membuat id baru → checklist lama ikut disalin
       try {
         const _oldCl = this.localNewReminder._excludeFromSeriesId || this.localNewReminder._splitFromSeriesId;
