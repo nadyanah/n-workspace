@@ -11850,6 +11850,7 @@ const GoogleCalendar = {
           >
             <div class="gcal-week-list-date" @click="localSelectedDate=d.dateStr; localView='agenda'" title="Buka agenda hari ini">
               <span class="gcal-week-list-dow">{{ d.dowLabel }}</span>
+              <span class="gcal-week-list-month">{{ d.monthLabel }}</span>
               <span :class="['gcal-week-list-num', d.isToday && 'gcal-week-list-num-today']">{{ d.dayNum }}</span>
             </div>
             <div class="gcal-week-list-items">
@@ -11865,10 +11866,13 @@ const GoogleCalendar = {
                   opacity: item.done ? 0.5 : 1
                 }"
                 :title="item.title + (item.startMin !== null ? ' · ' + localFmtMin(item.startMin) : '')"
-                @click.stop="localSelectedDate=d.dateStr; localView='agenda'"
+                @click.stop="localOpenWeekDetail(d.dateStr, item)"
               >
                 <svg v-if="item.missed" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                <svg v-else-if="item.done" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><polyline points="8 12 11 15 16 9"/></svg>
+                <span v-if="(item.done || item.missed) && item.startMin !== null" class="gcal-week-list-sep"></span>
                 <span v-if="item.startMin !== null" class="gcal-week-list-pill-time">{{ localFmtMin(item.startMin) }}</span>
+                <span v-if="item.startMin !== null || item.done || item.missed" class="gcal-week-list-sep"></span>
                 <span class="gcal-week-list-pill-title" :style="item.missed ? 'text-decoration:line-through; text-decoration-color:#EF4444;' : (item.done ? 'text-decoration:line-through;' : '')">{{ item.title }}</span>
               </div>
             </div>
@@ -13525,7 +13529,7 @@ const GoogleCalendar = {
       for (let i = 0; i < 7; i++) {
         const dt = new Date(d); dt.setDate(d.getDate() + i);
         const ds = this.localFmtDate(dt);
-        days.push({ dateStr: ds, dowLabel: dow[i], dayNum: dt.getDate(), isToday: ds===todayStr });
+        days.push({ dateStr: ds, dowLabel: dow[i], dayNum: dt.getDate(), monthLabel: ['JAN','FEB','MAR','APR','MEI','JUN','JUL','AGU','SEP','OKT','NOV','DES'][dt.getMonth()], isToday: ds===todayStr });
       }
       return days;
     },
@@ -14872,6 +14876,14 @@ const GoogleCalendar = {
     localToggleAlldayNote(dateStr, item) {
       const k = dateStr + '|' + item.id;
       this.allDayNoteOpen = { ...this.allDayNoteOpen, [k]: !this.allDayNoteOpen[k] };
+    },
+
+    // Klik task di tampilan Minggu: buka popup detail tanpa pindah ke Agenda
+    localOpenWeekDetail(dateStr, item) {
+      this.localSelectedDate = dateStr;
+      const g = this.localAgendaItems[0];
+      const found = [...g.allDayItems, ...g.timedBlocks, ...g.dailyStrips].find(b => b.id === item.id);
+      this.localShowAgendaDetail(found || item);
     },
 
     localShowAgendaDetail(block) {
