@@ -19051,7 +19051,7 @@ const BucketList100 = {
             <button class="bl100-close" @click="$emit('close')" title="Tutup">✕</button>
 
             <div class="bl100-header-top">
-              <h2 class="bl100-title">ii . bucket list.</h2>
+              <h2 class="bl100-title">{{ view === 'kotak' ? '27 things to do in ' + year : 'ii . bucket list.' }}</h2>
               <div class="bl100-year-switch">
                 <button @click="changeYear(-1)" title="Tahun sebelumnya">‹</button>
                 <span>{{ year }}</span>
@@ -19061,28 +19061,37 @@ const BucketList100 = {
             <div class="bl100-hr"></div>
             <p class="bl100-subtitle">Random things? Fun things? Other little things! The ones I wanna try in {{ year }}...</p>
 
-            <div class="bl100-grid">
-              <div v-for="(it, idx) in items" :key="idx"
-                class="bl100-cell"
-                :class="{ 'is-done': it.done, 'bl100-cell-hovered': hoveredIdx === idx }"
-                @mouseenter="hoveredIdx = idx"
-                @mouseleave="hoveredIdx = null">
+            <div class="bl100-view-switch" role="group" aria-label="Pilih tampilan">
+              <button :class="{ active: view === 'kotak' }" :aria-pressed="view === 'kotak'" @click="setView('kotak')">27 Kotak</button>
+              <button :class="{ active: view === 'daftar' }" :aria-pressed="view === 'daftar'" @click="setView('daftar')">Daftar 100</button>
+            </div>
 
-                <!-- Nomor dengan animasi pop saat hover -->
-                <span class="bl100-num" :class="{ 'bl100-num-hovered': hoveredIdx === idx && !it.done }">{{ idx + 1 }}</span>
+            <div v-if="view === 'daftar'" class="bl100-progress">
+              <div class="bl100-progress-bar"><span :style="{ width: doneCount + '%' }"></span></div>
+              <span class="bl100-progress-text">{{ doneCount }}/100 terealisasi · {{ pickedCount }}/27 dipilih</span>
+            </div>
 
-                <!-- Sparkle decoration saat hover (kosong & belum done) -->
-                <span v-if="hoveredIdx === idx && !it.done && !it.text" class="bl100-hover-hint">tulis di sini ✦</span>
+            <ol v-if="view === 'daftar'" class="bl100-list is-list">
+              <li v-for="(it, idx) in items" :key="year + '-' + idx" class="bl100-item" :class="{ 'is-done': it.done, 'is-dating': dateInputFor === idx }">
+                <span class="bl100-num">{{ idx + 1 }}</span>
 
-                <textarea v-if="!it.done" v-model="it.text" @change="saveToStorage" class="bl100-input"
-                  placeholder=""></textarea>
-                <div v-else class="bl100-done-text" @click="onCellTextClick(idx)">{{ it.text || '—' }}</div>
+                <div class="bl100-content">
+                  <div v-if="!it.done" class="bl100-field" :data-value="it.text">
+                    <textarea v-model="it.text" @change="onListChange(idx)" class="bl100-input" rows="1"
+                      :aria-label="'Impian nomor ' + (idx + 1)" placeholder="Tulis impianmu..."></textarea>
+                  </div>
+                  <div v-else class="bl100-done-text" @click="onCellTextClick(idx)">{{ it.text || '—' }}</div>
+                  <div v-if="it.done && it.completedDate" class="bl100-date"><span class="bl100-date-label">Terealisasi </span>{{ formatDate(it.completedDate) }}</div>
+                </div>
 
-                <div v-if="it.done && it.completedDate" class="bl100-date">✓ {{ formatDate(it.completedDate) }}</div>
+                <button class="bl100-pick" :class="{ active: it.slot !== null }" :aria-pressed="it.slot !== null" @click="togglePick(idx)"
+                  :title="it.slot !== null ? 'Keluarkan dari 27 things' : 'Masukkan ke 27 things'">
+                  {{ it.slot !== null ? '★ Masuk 27' : '☆ Masuk 27?' }}
+                </button>
 
                 <button class="bl100-toggle" :class="{ 'is-done': it.done }" @click="onToggleClick(idx)"
                   :title="it.done ? 'Batalkan status terealisasi' : 'Tandai sudah terealisasi'">
-                  <svg v-if="it.done" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                 </button>
 
                 <div v-if="dateInputFor === idx" class="bl100-date-popover" @click.stop>
@@ -19093,10 +19102,41 @@ const BucketList100 = {
                     <button class="bl100-btn-cancel" @click="dateInputFor = null">Batal</button>
                   </div>
                 </div>
-              </div>
-            </div>
+              </li>
+            </ol>
 
-            <div class="bl100-counter-wrap">
+            <ol v-if="view === 'kotak'" class="bl100-list is-grid">
+              <li v-for="box in boxes" :key="year + '-box-' + box.slot" class="bl100-item"
+                :class="{ 'is-done': box.item && box.item.done, 'is-dating': box.item && dateInputFor === box.idx }">
+                <span class="bl100-num">{{ box.slot + 1 }}</span>
+                <button v-if="box.item" class="bl100-remove" @click="togglePick(box.idx)" title="Keluarkan dari 27 (tetap ada di daftar)">✕</button>
+
+                <div class="bl100-content">
+                  <div v-if="!box.item || !box.item.done" class="bl100-field" :data-value="boxText(box)">
+                    <textarea :value="boxText(box)" @input="onBoxInput(box, $event)" @change="commitBox(box)" class="bl100-input" rows="1"
+                      :aria-label="'Kotak nomor ' + (box.slot + 1)" placeholder="Tulis di sini..."></textarea>
+                  </div>
+                  <div v-else class="bl100-done-text" @click="onCellTextClick(box.idx)">{{ box.item.text || '—' }}</div>
+                </div>
+                <div v-if="box.item && box.item.done && box.item.completedDate" class="bl100-date">{{ formatDate(box.item.completedDate) }}</div>
+
+                <button class="bl100-toggle" :class="{ 'is-done': box.item && box.item.done }" @click="onBoxToggle(box)"
+                  :title="box.item && box.item.done ? 'Batalkan status terealisasi' : 'Tandai sudah terealisasi'">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </button>
+
+                <div v-if="box.item && dateInputFor === box.idx" class="bl100-date-popover" @click.stop>
+                  <label>Tanggal terealisasi</label>
+                  <input type="date" v-model="tempDate" :max="todayStr" />
+                  <div class="bl100-date-popover-actions">
+                    <button class="bl100-btn-save" @click="confirmDone(box.idx)">Simpan</button>
+                    <button class="bl100-btn-cancel" @click="dateInputFor = null">Batal</button>
+                  </div>
+                </div>
+              </li>
+            </ol>
+
+            <div v-if="view === 'kotak'" class="bl100-counter-wrap">
               <div class="bl100-counter">
                 <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
                   <!-- Kelopak bunga 6 arah, fill transparan, stroke rosy -->
@@ -19111,7 +19151,7 @@ const BucketList100 = {
                     <circle cx="0" cy="0" r="28" fill="var(--color-paper, #FAF8EF)" stroke="rgba(180,130,130,0.65)" stroke-width="2.2"/>
                   </g>
                 </svg>
-                <div class="bl100-counter-text">{{ doneCount }}/100</div>
+                <div class="bl100-counter-text">{{ pickedDone }}/27</div>
               </div>
             </div>
 
@@ -19122,14 +19162,27 @@ const BucketList100 = {
   `,
   data() {
     return {
-      year: new Date().getFullYear(),
+      year: Math.max(new Date().getFullYear(), 2027),
+      drafts: {},
       items: [],
       dateInputFor: null,
       tempDate: '',
-      hoveredIdx: null,
+      view: 'kotak',
     };
   },
   computed: {
+    boxes() {
+      return Array.from({ length: 27 }, (_, slot) => {
+        const idx = this.items.findIndex(it => it.slot === slot);
+        return { slot, idx, item: idx < 0 ? null : this.items[idx] };
+      });
+    },
+    pickedCount() {
+      return this.boxes.filter(b => b.item).length;
+    },
+    pickedDone() {
+      return this.boxes.filter(b => b.item && b.item.done).length;
+    },
     doneCount() {
       return this.items.filter(it => it.done).length;
     },
@@ -19139,12 +19192,16 @@ const BucketList100 = {
     },
   },
   methods: {
+    setView(v) {
+      this.view = v;
+      try { localStorage.setItem('bl100_view', v); } catch (_e) {}
+    },
     storageKey(y) {
       return 'bucketlist100_' + y;
     },
     blankItems() {
       const arr = [];
-      for (let i = 0; i < 100; i++) arr.push({ text: '', done: false, completedDate: null });
+      for (let i = 0; i < 100; i++) arr.push({ text: '', done: false, completedDate: null, slot: null });
       return arr;
     },
     loadYear(y) {
@@ -19155,6 +19212,7 @@ const BucketList100 = {
           // Pastikan selalu 100 slot meski data lama lebih pendek
           while (parsed.length < 100) parsed.push({ text: '', done: false, completedDate: null });
           this.items = parsed.slice(0, 100);
+          this.items.forEach(it => { if (!Number.isInteger(it.slot)) it.slot = null; });
         } else {
           this.items = this.blankItems();
           this.saveToStorage();
@@ -19181,8 +19239,56 @@ const BucketList100 = {
     },
     changeYear(delta) {
       this.dateInputFor = null;
+      this.drafts = {};
       this.year += delta;
       this.loadYear(this.year);
+    },
+    freeSlot() {
+      const box = this.boxes.find(b => !b.item);
+      return box ? box.slot : null;
+    },
+    togglePick(idx) {
+      const it = this.items[idx];
+      if (it.slot !== null) {
+        it.slot = null;
+      } else {
+        if (!it.text || !it.text.trim()) { alert('Isi dulu list-nya sebelum dimasukkan ke 27 ya.'); return; }
+        const slot = this.freeSlot();
+        if (slot === null) { alert('27 kotak sudah penuh. Keluarkan satu dulu ya.'); return; }
+        it.slot = slot;
+      }
+      this.saveToStorage();
+    },
+    onListChange(idx) {
+      const it = this.items[idx];
+      if (!it.text.trim()) it.slot = null;
+      this.saveToStorage();
+    },
+    boxText(box) {
+      return box.item ? box.item.text : (this.drafts[box.slot] || '');
+    },
+    onBoxInput(box, e) {
+      if (box.item) box.item.text = e.target.value;
+      else this.drafts[box.slot] = e.target.value;
+    },
+    // Tulisan di kotak kosong disimpan ke baris kosong pertama di Daftar 100
+    commitBox(box) {
+      if (box.item) {
+        if (!box.item.text.trim()) box.item.slot = null;
+      } else {
+        const text = this.drafts[box.slot] || '';
+        if (!text.trim()) return;
+        const target = this.items.find(it => !it.done && it.slot === null && !(it.text || '').trim());
+        if (!target) { alert('Daftar 100 sudah penuh. Pilih dari daftar, atau hapus satu dulu ya.'); return; }
+        target.text = text;
+        target.slot = box.slot;
+        delete this.drafts[box.slot];
+      }
+      this.saveToStorage();
+    },
+    onBoxToggle(box) {
+      if (!box.item) { alert('Isi dulu kotaknya sebelum ditandai selesai ya.'); return; }
+      this.onToggleClick(box.idx);
     },
     onToggleClick(idx) {
       if (this.items[idx].done) {
@@ -19225,6 +19331,7 @@ const BucketList100 = {
     },
   },
   async mounted() {
+    try { if (localStorage.getItem('bl100_view') === 'daftar') this.view = 'daftar'; } catch (_e) {}
     await globalThis._workspaceStorageReady;
     this.loadYear(this.year);
   },
