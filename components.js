@@ -11752,7 +11752,7 @@ const GoogleCalendar = {
 
         <!-- Toolbar: month nav + view toggle + "Buat Acara" -->
         <div class="gcal-toolbar">
-          <div style="display:flex; align-items:center; gap:10px;">
+          <div v-show="localView!=='progress'" style="display:flex; align-items:center; gap:10px;">
             <button class="gcal-today-btn" @click="localGoToday()">Hari ini</button>
             <button class="gcal-nav-btn" @click="localView==='agenda' ? localPrevDay() : localPrevMonth()">&#8249;</button>
             <button class="gcal-nav-btn" @click="localView==='agenda' ? localNextDay() : localNextMonth()">&#8250;</button>
@@ -11763,6 +11763,7 @@ const GoogleCalendar = {
               <button :class="['gcal-view-btn', localView==='month' && 'active']" @click="localView='month'">Bulan</button>
               <button :class="['gcal-view-btn', localView==='week' && 'active']" @click="localView='week'">Minggu</button>
               <button :class="['gcal-view-btn', localView==='agenda' && 'active']" @click="localView='agenda'">Agenda</button>
+              <button :class="['gcal-view-btn', localView==='progress' && 'active']" @click="localView='progress'">Progres</button>
             </div>
             <!-- Buat PDF: bulan / minggu / agenda + rentang tanggal (lihat daily-pdf-export.js) -->
             <button class="gcal-pdf-btn" @click="showPdfDialog = true" title="Buat PDF dari Daily N">
@@ -11771,7 +11772,7 @@ const GoogleCalendar = {
             </button>
             <daily-pdf-dialog
               :show="showPdfDialog"
-              :view="localView"
+              :view="localView==='progress' ? 'month' : localView"
               :anchor="localFmtDate(localCurDate)"
               :selected="localSelectedDate"
               @close="showPdfDialog = false"
@@ -11877,6 +11878,99 @@ const GoogleCalendar = {
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- ========== PROGRESS VIEW ========== -->
+        <div v-if="localView==='progress'" class="gp-wrap">
+          <div class="gp-filters">
+            <button v-for="r in [['7','7 hari'],['30','30 hari'],['month','Bulan ini'],['year','Tahun ini'],['custom','Pilih tanggal']]" :key="r[0]" type="button" :class="['gp-chip', progRange===r[0] && 'gp-on']" @click="progRange=r[0]">{{ r[1] }}</button>
+            <template v-if="progRange==='custom'">
+              <input type="date" v-model="progFrom" class="gp-input" aria-label="Dari tanggal">
+              <input type="date" v-model="progTo" class="gp-input" aria-label="Sampai tanggal">
+            </template>
+            <select v-model="progCat" class="gp-input" aria-label="Kategori">
+              <option value="all">Semua kategori</option>
+              <option v-for="c in progStats.options" :key="c.key" :value="c.key">{{ c.label }}</option>
+            </select>
+          </div>
+
+          <p v-if="!progStats.total" class="gp-empty">Belum ada task di rentang ini. Coba perlebar rentang atau ganti kategori.</p>
+          <template v-else>
+            <div class="gp-summary">
+              <div><b>{{ progStats.pct }}%</b><span>progres</span></div>
+              <div><b>{{ progStats.done }}</b><span>selesai</span></div>
+              <div><b>{{ progStats.missed }}</b><span>terlewat</span></div>
+              <div><b>{{ progStats.total - progStats.done - progStats.missed }}</b><span>belum ditandai</span></div>
+            </div>
+
+            <div class="gp-filters" role="group" aria-label="Jenis grafik">
+              <button v-for="t in [['bar','Batang'],['heat','Heatmap'],['line','Garis tren'],['donut','Donat']]" :key="t[0]" type="button" :class="['gp-chip', progChart===t[0] && 'gp-on']" @click="progChart=t[0]; progHover=''">{{ t[1] }}</button>
+            </div>
+            <template v-if="progChart==='bar'">
+              <h4 class="gp-title">Per {{ progStats.unit }}</h4>
+              <div class="gp-legend"><i class="gp-done"></i>Selesai <i class="gp-miss"></i>Terlewat <i class="gp-open"></i>Belum</div>
+            <div class="gp-scroll">
+              <div class="gp-chart">
+                <div v-for="b in progStats.buckets" :key="b.key" class="gp-col"  tabindex="0" @mouseenter="progHover='b:'+b.key" @focus="progHover='b:'+b.key" @click="progHover='b:'+b.key">
+                  <div class="gp-bar" :style="{ height: (b.total / progStats.max * 140) + 'px' }">
+                    <i class="gp-open" :style="{ flexGrow: b.total - b.done - b.missed }"></i>
+                    <i class="gp-miss" :style="{ flexGrow: b.missed }"></i>
+                    <i class="gp-done" :style="{ flexGrow: b.done }"></i>
+                  </div>
+                  <span>{{ b.label }}</span>
+                </div>
+              </div>
+            </div>
+            </template>
+            <template v-else-if="progChart==='heat'">
+              <h4 class="gp-title">Konsistensi harian (makin pekat, makin banyak yang selesai)</h4>
+              <div class="gp-scroll">
+                <div class="gp-heat">
+                  <button v-for="(d, n) in progStats.days" :key="d.key" type="button" :aria-label="d.label + ': ' + d.done + ' dari ' + d.total" :style="{ gridRowStart: n === 0 ? d.row : 'auto', background: d.total ? 'rgba(94,156,118,' + (0.18 + 0.82 * d.done / d.total) + ')' : 'transparent' }" @mouseenter="progHover='d:'+d.key" @focus="progHover='d:'+d.key" @click="progHover='d:'+d.key">{{ d.num }}</button>
+                </div>
+              </div>
+              <p class="gp-empty">Baris dari atas: Senin sampai Minggu. Kotak kosong berarti tidak ada task.</p>
+            </template>
+            <template v-else-if="progChart==='line'">
+              <h4 class="gp-title">Persentase selesai per {{ progStats.unit }}</h4>
+              <div class="gp-scroll">
+                <svg :width="progStats.line.width" height="180" role="img" aria-label="Grafik garis persentase selesai">
+                  <g v-for="v in [0, 50, 100]" :key="v">
+                    <line x1="34" :x2="progStats.line.width" :y1="150 - v * 1.3" :y2="150 - v * 1.3" stroke="var(--color-sand)"/>
+                    <text x="0" :y="154 - v * 1.3" font-size="10" fill="currentColor">{{ v }}%</text>
+                  </g>
+                  <polyline :points="progStats.line.path" fill="none" stroke="#5E9C76" stroke-width="2.5"/>
+                  <g v-for="pt in progStats.line.points" :key="pt.key" style="cursor:pointer" @mouseenter="progHover='b:'+pt.key" @click="progHover='b:'+pt.key">
+                    <circle :cx="pt.x" :cy="pt.y" r="5" fill="#5E9C76"/>
+                    <circle :cx="pt.x" :cy="pt.y" r="14" fill="transparent"/>
+                    <text :x="pt.x" y="172" font-size="10" text-anchor="middle" fill="currentColor">{{ pt.label }}</text>
+                  </g>
+                </svg>
+              </div>
+            </template>
+            <template v-else>
+              <h4 class="gp-title">Porsi task per kategori</h4>
+              <div class="gp-donut" :style="{ background: progStats.donut }"><span>{{ progStats.total }}<small>task</small></span></div>
+              <p class="gp-empty">Warna sesuai daftar kategori di bawah.</p>
+            </template>
+
+            <p v-if="!progInfo" class="gp-empty">Arahkan kursor atau tap batang/kategori untuk melihat judul tasknya.</p>
+            <div v-else class="gp-info">
+              <b>{{ progInfo.label }}: {{ progInfo.done }}/{{ progInfo.total }} selesai</b>
+              <p v-if="!progInfo.total">Tidak ada task.</p>
+              <ul v-else>
+                <li v-for="(t, n) in progInfo.items" :key="n" :class="t.done ? 'is-done' : (t.missed ? 'is-miss' : '')">
+                  <span>{{ t.done ? '✓' : (t.missed ? '✕' : '○') }}</span><span class="gp-date">{{ t.date }}</span><span>{{ t.title }}</span>
+                </li>
+              </ul>
+            </div>
+
+            <h4 class="gp-title">Per kategori</h4>
+            <button v-for="c in progStats.cats" :key="c.key" type="button" class="gp-cat" :title="c.items.slice(0, 15).map(t => (t.done ? '✓ ' : (t.missed ? '✕ ' : '○ ')) + t.date + ' ' + t.title).join('\\n') + (c.items.length > 15 ? '\\n+' + (c.items.length - 15) + ' lainnya' : '')" @mouseenter="progHover='c:'+c.key" @focus="progHover='c:'+c.key" @click="progCat = progCat===c.key ? 'all' : c.key">
+              <span class="gp-cat-head"><span>{{ c.label }}</span><span>{{ c.done }}/{{ c.total }} ({{ Math.round(c.done / c.total * 100) }}%)</span></span>
+              <span class="gp-track"><span :style="{ width: (c.done / c.total * 100) + '%', background: c.color }"></span></span>
+            </button>
+          </template>
         </div>
 
         <!-- ========== AGENDA VIEW ========== -->
@@ -13229,6 +13323,7 @@ const GoogleCalendar = {
       },
       filterGroup: 'all', // 'all', 'today', 'week'
       // --- Local Calendar State ---
+      progChart: 'bar', progHover: '', progRange: '7', progCat: 'all', progFrom: '', progTo: '',
       localView: 'agenda',
       showPdfDialog: false, // dialog Buat PDF (daily-pdf-export.js)
       localCurDate: new Date(),
@@ -13487,6 +13582,63 @@ const GoogleCalendar = {
       const dt = new Date(this.localSelectedDate + 'T12:00:00');
       const label = dows[dt.getDay()] + ', ' + dt.getDate() + ' ' + months[dt.getMonth()] + ' ' + dt.getFullYear();
       return this.localSelectedDate === todayStr ? 'Hari Ini · ' + label : label;
+    },
+    progStats() {
+      const now = new Date(); const today = this.localFmtDate(now);
+      const back = n => { const d = new Date(); d.setDate(d.getDate() - n); return this.localFmtDate(d); };
+      let from = back(6), to = today;
+      if (this.progRange === '30') from = back(29);
+      if (this.progRange === 'month') from = today.slice(0, 8) + '01';
+      if (this.progRange === 'year') from = today.slice(0, 5) + '01-01';
+      if (this.progRange === 'custom') { from = this.progFrom || from; to = this.progTo || today; }
+      // Tanggal yang belum tiba tidak dihitung supaya persentase tidak turun semu
+      if (to > today) to = today;
+      const dates = [];
+      for (let d = new Date(from + 'T12:00:00'); this.localFmtDate(d) <= to && dates.length < 1100; d.setDate(d.getDate() + 1)) dates.push(new Date(d));
+      const unit = dates.length <= 31 ? 'hari' : (dates.length <= 120 ? 'minggu' : 'bulan');
+      const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+      const names = { task: 'Work : 8-4 Job', habit: 'Habit', manual: 'Tanpa kategori' };
+      const days = [];
+      const buckets = new Map(), cats = new Map(), options = new Map();
+      const sum = { total: 0, done: 0, missed: 0 };
+      const add = (o, it) => { o.total++; if (it.done) o.done++; else if (it.missed) o.missed++; };
+      dates.forEach(dt => {
+        const start = new Date(dt);
+        if (unit === 'minggu') start.setDate(dt.getDate() - ((dt.getDay() + 6) % 7));
+        const key = unit === 'bulan' ? dt.getFullYear() + '-' + dt.getMonth() : this.localFmtDate(start);
+        const label = unit === 'bulan' ? months[dt.getMonth()] + ' ' + String(dt.getFullYear()).slice(2) : start.getDate() + ' ' + months[start.getMonth()];
+        if (!buckets.has(key)) buckets.set(key, { key, label, total: 0, done: 0, missed: 0, items: [] });
+        const day = { key: this.localFmtDate(dt), label: dt.getDate() + ' ' + months[dt.getMonth()], num: dt.getDate(), row: ((dt.getDay() + 6) % 7) + 1, total: 0, done: 0, missed: 0, items: [] };
+        days.push(day);
+        this.localAllItemsForDate(day.key).forEach(it => {
+          if (it.type === 'event' || this.isDailyPinnedItem(it)) return;
+          const k = it.category && it.category !== 'manual' ? it.category : it.type;
+          const lbl = names[k] || this.localCategoryLabel(k);
+          options.set(k, { key: k, label: lbl });
+          if (this.progCat !== 'all' && this.progCat !== k) return;
+          if (!cats.has(k)) cats.set(k, { key: k, label: lbl, color: it.color, total: 0, done: 0, missed: 0, items: [] });
+          add(sum, it); add(buckets.get(key), it); add(cats.get(k), it);
+          const row = { title: it.title, date: dt.getDate() + ' ' + months[dt.getMonth()], done: it.done, missed: it.missed };
+          buckets.get(key).items.push(row); cats.get(k).items.push(row);
+          add(day, it); day.items.push(row);
+        });
+      });
+      const list = [...buckets.values()];
+      const points = list.map((b, n) => ({ ...b, x: 56 + n * 44 })).filter(b => b.total)
+        .map(b => ({ key: b.key, label: b.label, x: b.x, y: 150 - (b.done / b.total) * 130 }));
+      let angle = 0;
+      const slices = [...cats.values()].map(c => { const a = angle; angle += c.total / sum.total * 100; return c.color + ' ' + a + '% ' + angle + '%'; });
+      return { ...sum, unit, days,
+        line: { points, path: points.map(p => p.x + ',' + p.y).join(' '), width: 80 + list.length * 44 },
+        donut: 'conic-gradient(' + slices.join(', ') + ')', buckets: list, options: [...options.values()],
+        cats: [...cats.values()].sort((a, b) => b.total - a.total),
+        max: Math.max(1, ...list.map(b => b.total)),
+        pct: sum.total ? Math.round(sum.done / sum.total * 100) : 0 };
+    },
+    progInfo() {
+      const key = this.progHover; if (!key) return null;
+      const list = key[0] === 'b' ? this.progStats.buckets : (key[0] === 'd' ? this.progStats.days : this.progStats.cats);
+      return list.find(x => x.key === key.slice(2)) || null;
     },
     localMonthCells() {
       const yr = this.localCurDate.getFullYear();
